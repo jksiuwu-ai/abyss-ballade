@@ -53,14 +53,30 @@ var _scroll_floor_mat: StandardMaterial3D = null
 var _scroll_runner_mat: StandardMaterial3D = null
 var _scroll_cliff_mat: StandardMaterial3D = null
 var _scroll_cliff_far_mat: StandardMaterial3D = null
+var _scroll_apron_mat: StandardMaterial3D = null
+var _scroll_banner_warm_mat: StandardMaterial3D = null
+var _scroll_banner_violet_mat: StandardMaterial3D = null
 var _scroll_lantern_mat: StandardMaterial3D = null
+var _scroll_crystal_rose_mat: StandardMaterial3D = null
 var _scroll_glow_warm_mat: StandardMaterial3D = null
 var _scroll_glow_teal_mat: StandardMaterial3D = null
 var _scroll_glow_violet_mat: StandardMaterial3D = null
+var _scroll_glow_magenta_mat: StandardMaterial3D = null
+var _scroll_glow_gold_mat: StandardMaterial3D = null
 var _scroll_built: bool = false
 
-## Scrolling-mode side scenery cycles through five deterministic compositions.
-const SCROLL_SIDE_VARIANTS := 5
+## Scrolling-mode side scenery: 7 deterministic compositions covering every pooled tile.
+const SCROLL_SIDE_VARIANTS := 7
+## Clear horizontal/vertical bands keep apron clutter, monuments and cliffs from overlapping.
+const SCROLL_APRON_X0 := 6.80
+const SCROLL_APRON_X1 := 7.80
+const SCROLL_INNER_SHELF_X0 := 7.80
+const SCROLL_INNER_SHELF_X1 := 12.10
+const SCROLL_INNER_SHELF_TOP := 1.30
+const SCROLL_OUTER_SHELF_X0 := 12.10
+const SCROLL_OUTER_SHELF_X1 := 16.80
+const SCROLL_OUTER_SHELF_TOP := 2.20
+const SCROLL_HERO_BAY_HALF := 2.10
 
 var _floor_mat: StandardMaterial3D
 var _floor_center_mat: StandardMaterial3D
@@ -722,8 +738,11 @@ func _setup_scroll_materials() -> void:
 		return
 	_scroll_floor_mat = PixelArt.material(Color(0.78, 0.80, 0.92), {"tex": "floor", "uv": Vector3(FLOOR_WIDTH / TILE_PERIOD, SCROLL_TILE_LEN / TILE_PERIOD, 1.0), "roughness": 0.96})
 	_scroll_runner_mat = PixelArt.material(Color(0.95, 0.9, 0.84), {"tex": "floor_center", "uv": Vector3(3.16 / TILE_PERIOD, SCROLL_TILE_LEN / TILE_PERIOD, 1.0), "roughness": 0.9})
-	_scroll_cliff_mat = PixelArt.material(Color(0.23, 0.24, 0.44), {"tex": "rock", "roughness": 0.98, "specular": 0.16})
-	_scroll_cliff_far_mat = PixelArt.material(Color(0.10, 0.11, 0.24), {"tex": "rock", "roughness": 1.0, "specular": 0.08})
+	_scroll_cliff_mat = PixelArt.material(Color(0.30, 0.31, 0.58), {"tex": "rock", "roughness": 0.96, "specular": 0.18})
+	_scroll_cliff_far_mat = PixelArt.material(Color(0.17, 0.18, 0.40), {"tex": "rock", "roughness": 0.98, "specular": 0.10})
+	_scroll_apron_mat = PixelArt.material(Color(0.38, 0.36, 0.62), {"tex": "floor", "uv": Vector3((SCROLL_APRON_X1 - SCROLL_APRON_X0) / TILE_PERIOD, SCROLL_TILE_LEN / TILE_PERIOD, 1.0), "roughness": 0.95})
+	_scroll_banner_warm_mat = PixelArt.material(Color(1.0, 0.80, 0.58), {"tex": "banner", "alpha_scissor": true, "mipmaps": false, "double_sided": true, "roughness": 0.9, "emission": Color("#c98235"), "energy": 0.22})
+	_scroll_banner_violet_mat = PixelArt.material(Color(0.86, 0.68, 1.0), {"tex": "banner", "alpha_scissor": true, "mipmaps": false, "double_sided": true, "roughness": 0.9, "emission": Color("#8a4fd8"), "energy": 0.24})
 	_scroll_flame_mat = PixelArt.material(Color(1, 1, 1), {"tex": "flame", "unshaded": true, "alpha": true, "double_sided": true, "billboard": true, "mipmaps": false, "priority": 2})
 	_scroll_embers_mat = PixelArt.material(Color("#ff8a32"), {"tex": "speckle", "emission": Color("#ff7a24"), "energy": 2.3, "roughness": 0.6})
 	_scroll_energy_mat = PixelArt.material(Color("#63f1e4"), {"tex": "speckle", "emission": Color("#39d9cc"), "energy": 1.5, "roughness": 0.4, "mipmaps": false, "unshaded": true, "alpha": true, "double_sided": true})
@@ -731,9 +750,14 @@ func _setup_scroll_materials() -> void:
 	_scroll_energy_glow_mat = PixelArt.glow_material("glow_soft", Color(0.32, 0.95, 0.92, 0.12), {"vertex_color": false, "billboard": false, "priority": 2, "mipmaps": false})
 	_scroll_gate_glow_mat = PixelArt.material(Color("#b98cff"), {"tex": "speckle", "emission": Color("#8a4cf0"), "energy": 1.4, "roughness": 0.4, "mipmaps": false, "unshaded": true, "alpha": true, "double_sided": true})
 	_scroll_lantern_mat = PixelArt.material(Color("#ffd28a"), {"tex": "speckle", "emission": Color("#ff9a3d"), "energy": 3.4, "roughness": 0.35, "mipmaps": false})
-	_scroll_glow_warm_mat = PixelArt.glow_material("glow_soft", Color(1.0, 0.55, 0.22, 0.52), {"vertex_color": false, "billboard": true, "priority": 1})
+	_scroll_crystal_rose_mat = PixelArt.material(Color("#ff7ad9"), {"tex": "speckle", "emission": Color("#ff4fd8"), "energy": 1.3, "roughness": 0.25, "mipmaps": false})
+	_scroll_glow_warm_mat = PixelArt.glow_material("glow_soft", Color(1.0, 0.55, 0.22, 0.60), {"vertex_color": false, "billboard": true, "priority": 1})
 	_scroll_glow_teal_mat = PixelArt.glow_material("glow_soft", Color(0.24, 0.86, 0.84, 0.42), {"vertex_color": false, "billboard": true, "priority": 1})
-	_scroll_glow_violet_mat = PixelArt.glow_material("glow_soft", Color(0.68, 0.36, 1.0, 0.46), {"vertex_color": false, "billboard": true, "priority": 1})
+	_scroll_glow_violet_mat = PixelArt.glow_material("glow_soft", Color(0.68, 0.36, 1.0, 0.56), {"vertex_color": false, "billboard": true, "priority": 1})
+	_scroll_glow_magenta_mat = PixelArt.glow_material("glow_soft", Color(1.0, 0.31, 0.84, 0.54), {"vertex_color": false, "billboard": true, "priority": 1})
+	_scroll_glow_gold_mat = PixelArt.glow_material("glow_soft", Color(1.0, 0.78, 0.36, 0.56), {"vertex_color": false, "billboard": true, "priority": 1})
+	_register_pulse(_scroll_lantern_mat, 3.4, 0.5, 2.1, 0.4)
+	_register_pulse(_scroll_crystal_rose_mat, 1.3, 0.35, 2.4, 1.1)
 
 
 ## Called by CombatScene whenever the layout mode changes. FixedArena is untouched.
@@ -782,22 +806,26 @@ func _tile_mi(parent: Node, mesh: Mesh, mat: Material, pos: Vector3, rot: Vector
 	return mi
 
 
+func _scroll_hero_z(variant: int) -> float:
+	return -0.35 + float(variant % 3) * 0.30
+
+
 func _build_scroll_tile(variant: int, _index: int) -> Node3D:
 	var tile := Node3D.new()
 	tile.name = "ScrollTile_%d" % _index
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7710 + variant * 977
 	var half_l: float = SCROLL_TILE_LEN * 0.5
+	var hz: float = _scroll_hero_z(variant)
 	# Lane floor + center runner (texture repeats exactly 2x along 9.2u so seams vanish).
 	_tile_mi(tile, PixelArt.quad_plane(FLOOR_WIDTH, SCROLL_TILE_LEN), _scroll_floor_mat, Vector3(0, 0.0, 0), Vector3.ZERO, Vector3.ONE, "LaneFloor")
 	_tile_mi(tile, PixelArt.quad_plane(3.16, SCROLL_TILE_LEN), _scroll_runner_mat, Vector3(0, 0.015, 0), Vector3.ZERO, Vector3.ONE, "CenterRunner")
-	for side in [-1.0, 1.0]:
+	for side_v in [-1.0, 1.0]:
+		var side: float = float(side_v)
 		_tile_mi(tile, PixelArt.box(Vector3(0.24, 0.13, SCROLL_TILE_LEN + 0.06)), _stone_dark_mat, Vector3(side * 6.68, 0.065, 0), Vector3.ZERO, Vector3.ONE, "Curb", true)
-		# curb blocks at 2.3u subdivisions (aligned inside the tile, clear of seams)
 		for bi in 4:
 			var bz: float = -half_l + 1.15 + float(bi) * 2.3
 			_tile_mi(tile, PixelArt.box(Vector3(0.34, 0.2, 0.42)), _stone_mat, Vector3(side * 6.68, 0.1, bz), Vector3.ZERO, Vector3.ONE, "CurbBlock")
-		# glowing rune ticks along both curbs
 		for ti in 4:
 			var tz: float = -half_l + 1.15 + float(ti) * 2.3
 			var tick_mat: StandardMaterial3D = _rune_teal_mat if ((ti + variant) % 4 != 3) else _rune_gold_mat
@@ -805,36 +833,52 @@ func _build_scroll_tile(variant: int, _index: int) -> Node3D:
 			_tile_mi(tile, PixelArt.box(Vector3(0.075, 0.02, w)), tick_mat, Vector3(side * 6.4, 0.03, tz), Vector3.ZERO, Vector3.ONE, "RuneTick")
 			if ti % 2 == 0:
 				_tile_mi(tile, PixelArt.box(Vector3(0.18, 0.02, 0.075)), tick_mat, Vector3(side * 6.33, 0.03, tz), Vector3.ZERO, Vector3.ONE, "RuneTickNub")
-	# Cliffs: overlapping shelf boxes seal every tile seam; columns add a jagged silhouette.
-	for side_v in [-1.0, 1.0]:
-		var side: float = float(side_v)
-		_tile_mi(tile, PixelArt.box(Vector3(4.5, 2.2, SCROLL_TILE_LEN + 0.24)), _scroll_cliff_mat, Vector3(side * 9.0, 0.36, 0.0), Vector3.ZERO, Vector3.ONE, "CliffShelfInner", true)
-		_tile_mi(tile, PixelArt.box(Vector3(5.6, 3.3, SCROLL_TILE_LEN + 0.24)), _scroll_cliff_far_mat, Vector3(side * 13.0, 0.62, 0.0), Vector3.ZERO, Vector3.ONE, "CliffShelfFar", false)
-		for layer in 3:
-			var cols: int = 6 if layer == 0 else (5 if layer == 1 else 3)
-			for j in cols:
-				var lz: float = -half_l + 0.82 + (float(j) / float(maxi(1, cols - 1))) * (SCROLL_TILE_LEN - 1.64) + rng.randf_range(-0.22, 0.22)
-				var base_r: float = rng.randf_range(0.92, 1.30) if layer == 0 else rng.randf_range(1.25, 1.75)
-				var top_r: float = base_r * rng.randf_range(0.42, 0.62)
-				var height: float = rng.randf_range(1.65, 2.65) if layer == 0 else (rng.randf_range(2.6, 3.7) if layer == 1 else rng.randf_range(3.5, 4.9))
-				var shade: float = rng.randf_range(0.86, 1.06) * (1.0 if layer == 0 else (0.88 if layer == 1 else 0.72))
-				var cb := Color(0.24, 0.24, 0.44) * shade
-				var ct := Color(0.46, 0.47, 0.76) * shade
-				var cc := Color(0.32, 0.56, 0.53) * shade
-				var col_data: Dictionary = _make_rock_column(base_r, top_r, height, 6 if layer == 0 else 7, cb, ct, cc)
-				var cx: float = side * ((7.05 + base_r * 0.62) if layer == 0 else ((9.8 + base_r + rng.randf_range(0.0, 0.8)) if layer == 1 else (13.6 + base_r + rng.randf_range(0.2, 1.3))))
-				_tile_mi(tile, col_data.mesh, _rock_mat, Vector3(cx, 0.0, lz), Vector3.ZERO, Vector3.ONE, "Cliff_L%d" % layer, layer == 0)
-				# teal crystal cluster on some inner cliff tops
-				if layer == 0 and (j + variant) % 2 == 0:
-					_add_tile_crystal(tile, Vector3(cx, height * 0.9, lz), side, rng, 0.55 + rng.randf_range(0.0, 0.25), variant)
-		# rubble hugging the cliff feet
-		for ri in 3:
-			var rz: float = rng.randf_range(-half_l + 0.7, half_l - 0.7)
-			var rr: float = rng.randf_range(0.22, 0.4)
-			_tile_mi(tile, PixelArt.sphere(1.0, 5, 2), _lump_mat, Vector3(side * (7.08 + rr * 0.8 + rng.randf_range(0.0, 0.25)), rr * 0.42, rz), Vector3(rng.randf_range(-20, 20), rng.randf_range(0, 360), rng.randf_range(-20, 20)), Vector3(rr * 1.2, rr * 0.8, rr * 1.3), "RubbleRock")
-		# Richer side environment: one merged landmark/clutter mesh per flank, plus sparse emissive accents.
-		_add_scroll_side_scenery(tile, side, variant, rng)
-	# Side-only props (none intrude the playable lane x within +/-6.6).
+		# Low apron floor outside the curb (x 6.80..7.80): all ground-level clutter stands here.
+		var apron_w: float = SCROLL_APRON_X1 - SCROLL_APRON_X0
+		_tile_mi(tile, PixelArt.quad_plane(apron_w, SCROLL_TILE_LEN), _scroll_apron_mat, Vector3(side * (SCROLL_APRON_X0 + apron_w * 0.5), -0.012, 0.0), Vector3.ZERO, Vector3.ONE, "ApronFloor")
+		# Two clear solid tiers: inner plateau top y=1.30 (x 7.80..12.10), outer plateau top y=2.20 (x 12.10..16.80).
+		var inner_w: float = SCROLL_INNER_SHELF_X1 - SCROLL_INNER_SHELF_X0
+		var inner_h: float = SCROLL_INNER_SHELF_TOP + 0.70
+		_tile_mi(tile, PixelArt.box(Vector3(inner_w, inner_h, SCROLL_TILE_LEN + 0.24)), _scroll_cliff_mat, Vector3(side * (SCROLL_INNER_SHELF_X0 + inner_w * 0.5), (SCROLL_INNER_SHELF_TOP - 0.70) * 0.5, 0.0), Vector3.ZERO, Vector3.ONE, "CliffShelfInner", true)
+		var outer_w: float = SCROLL_OUTER_SHELF_X1 - SCROLL_OUTER_SHELF_X0
+		var outer_h: float = SCROLL_OUTER_SHELF_TOP + 0.60
+		_tile_mi(tile, PixelArt.box(Vector3(outer_w, outer_h, SCROLL_TILE_LEN + 0.24)), _scroll_cliff_far_mat, Vector3(side * (SCROLL_OUTER_SHELF_X0 + outer_w * 0.5), (SCROLL_OUTER_SHELF_TOP - 0.60) * 0.5, 0.0), Vector3.ZERO, Vector3.ONE, "CliffShelfFar", false)
+		# Inner plateau rocks: exactly two columns, one in each z pocket outside the hero bay.
+		for slot in 2:
+			var base_r: float = rng.randf_range(0.76, 0.94)
+			var zc: float = (hz - SCROLL_HERO_BAY_HALF - base_r - 0.24) if slot == 0 else (hz + SCROLL_HERO_BAY_HALF + base_r + 0.24)
+			var cx_abs: float = 8.25 + base_r * 0.80 + rng.randf_range(0.0, 0.45)
+			var height: float = rng.randf_range(1.45, 2.05)
+			var shade: float = rng.randf_range(0.9, 1.06)
+			var col_data: Dictionary = _make_rock_column(base_r, base_r * rng.randf_range(0.44, 0.60), height, 6, Color(0.38, 0.34, 0.62) * shade, Color(0.68, 0.58, 0.94) * shade, Color(0.34, 0.64, 0.52) * shade)
+			var ny: float = SCROLL_INNER_SHELF_TOP - 0.18
+			_tile_mi(tile, col_data.mesh, _rock_mat, Vector3(side * cx_abs, ny, zc), Vector3.ZERO, Vector3.ONE, "Cliff_L0", true)
+			if (slot + variant + (0 if side < 0.0 else 1)) % 2 == 0:
+				_add_tile_crystal(tile, Vector3(side * cx_abs, ny, zc) + (col_data.top as Vector3), side, rng, rng.randf_range(0.58, 0.78), variant)
+		# Outer plateau rocks: three evenly spaced columns (z spacing 3.15 > max diameter, no mutual overlap).
+		for j in 3:
+			var z1: float = -3.15 + float(j) * 3.15
+			var r1: float = rng.randf_range(0.90, 1.14)
+			var cx1: float = 12.25 + r1 + rng.randf_range(0.0, 0.65)
+			var h1: float = rng.randf_range(2.1, 2.85)
+			var sh1: float = rng.randf_range(0.84, 1.0)
+			var cd1: Dictionary = _make_rock_column(r1, r1 * rng.randf_range(0.44, 0.60), h1, 7, Color(0.32, 0.30, 0.58) * sh1, Color(0.58, 0.52, 0.88) * sh1, Color(0.28, 0.55, 0.48) * sh1)
+			var ny1: float = SCROLL_OUTER_SHELF_TOP - 0.18
+			_tile_mi(tile, cd1.mesh, _rock_mat, Vector3(side * cx1, ny1, z1), Vector3.ZERO, Vector3.ONE, "Cliff_L1", false)
+			if j == 1 and (variant + (0 if side < 0.0 else 1)) % 3 == 0:
+				_add_tile_crystal(tile, Vector3(side * cx1, ny1, z1) + (cd1.top as Vector3), side, rng, rng.randf_range(0.62, 0.82), variant)
+		# Distant ridge columns beyond the outer plateau.
+		for j in 2:
+			var z2: float = -2.35 + float(j) * 4.70
+			var r2: float = rng.randf_range(1.30, 1.60)
+			var cx2: float = 16.95 + r2 + rng.randf_range(0.0, 0.80)
+			var h2: float = rng.randf_range(3.0, 3.9)
+			var sh2: float = rng.randf_range(0.66, 0.82)
+			var cd2: Dictionary = _make_rock_column(r2, r2 * rng.randf_range(0.4, 0.58), h2, 7, Color(0.24, 0.24, 0.48) * sh2, Color(0.44, 0.42, 0.76) * sh2, Color(0.24, 0.42, 0.46) * sh2)
+			_tile_mi(tile, cd2.mesh, _rock_mat, Vector3(side * cx2, 1.32, z2), Vector3.ZERO, Vector3.ONE, "Cliff_L2", false)
+		# One merged landmark + apron clutter batch per flank, plus sparse emissive accents.
+		_add_scroll_side_scenery(tile, side, variant, hz, rng)
+	# Tall apron props (braziers / pillars / banners) are placed in their own reserved z slots.
 	_scroll_tile_props(tile, variant, rng)
 	return tile
 
@@ -878,66 +922,67 @@ func _add_scroll_pillar(tile: Node3D, pos: Vector3, h: float, tilt: float) -> vo
 	root.name = "ScrollPillar"
 	root.position = pos
 	tile.add_child(root)
-	_tile_mi(root, PixelArt.box(Vector3(1.0, 0.22, 1.0)), _stone_dark_mat, Vector3(0, 0.11, 0), Vector3.ZERO, Vector3.ONE, "PillarPlinth", true)
-	_tile_mi(root, PixelArt.box(Vector3(0.82, 0.14, 0.82)), _stone_mat, Vector3(0, 0.29, 0))
-	_tile_mi(root, PixelArt.cylinder(0.34, 0.4, h, 6), _stone_mat, Vector3(0, 0.36 + h * 0.5, 0))
-	_tile_mi(root, PixelArt.cylinder(0.38, 0.38, 0.12, 6), _stone_dark_mat, Vector3(0, 0.75, 0))
-	_tile_mi(root, PixelArt.cylinder(0.3, 0.36, 0.34, 6), _stone_dark_mat, Vector3(0.04, 0.36 + h + 0.1, 0.02), Vector3(0, 20, tilt * 2.0))
-	_tile_mi(root, PixelArt.cylinder(0.02, 0.09, 0.38, 5), _rune_teal_mat, Vector3(0.12, 0.36 + h + 0.28, 0.06), Vector3(0, 0, -14))
+	_tile_mi(root, PixelArt.box(Vector3(0.9, 0.2, 0.9)), _stone_dark_mat, Vector3(0, 0.1, 0), Vector3.ZERO, Vector3.ONE, "PillarPlinth", true)
+	_tile_mi(root, PixelArt.box(Vector3(0.72, 0.13, 0.72)), _stone_mat, Vector3(0, 0.26, 0))
+	_tile_mi(root, PixelArt.cylinder(0.31, 0.36, h, 6), _stone_mat, Vector3(0, 0.33 + h * 0.5, 0))
+	_tile_mi(root, PixelArt.cylinder(0.35, 0.35, 0.11, 6), _trim_gold_mat, Vector3(0, 0.68, 0))
+	_tile_mi(root, PixelArt.cylinder(0.27, 0.33, 0.3, 6), _stone_dark_mat, Vector3(0.04, 0.33 + h + 0.09, 0.02), Vector3(0, 20, tilt * 2.0))
+	_tile_mi(root, PixelArt.cylinder(0.02, 0.085, 0.36, 5), _rune_teal_mat, Vector3(0.12, 0.33 + h + 0.25, 0.06), Vector3(0, 0, -14))
+
+
+func _add_scroll_banner_post(tile: Node3D, pos: Vector3, side: float, rng: RandomNumberGenerator) -> void:
+	var root := Node3D.new()
+	root.name = "ScrollBanner"
+	root.position = pos
+	tile.add_child(root)
+	_tile_mi(root, PixelArt.cylinder(0.14, 0.18, 0.22, 6), _stone_dark_mat, Vector3(0, 0.11, 0))
+	_tile_mi(root, PixelArt.cylinder(0.06, 0.09, 3.95, 6), _wood_mat, Vector3(0, 2.02, 0))
+	_tile_mi(root, PixelArt.sphere(0.1, 5, 2), _trim_gold_mat, Vector3(0, 4.02, 0))
+	# Arm + cloth extend toward the lane; x stays inside the 6.80..7.80 apron.
+	_tile_mi(root, PixelArt.box(Vector3(0.82, 0.07, 0.07)), _wood_mat, Vector3(-side * 0.4, 3.8, 0.0))
+	_tile_mi(root, PixelArt.sphere(0.08, 5, 2), _trim_gold_mat, Vector3(-side * 0.8, 3.8, 0.0))
+	var pivot := Node3D.new()
+	pivot.name = "SideBannerPivot"
+	pivot.position = Vector3(-side * 0.42, 3.75, 0.04)
+	root.add_child(pivot)
+	var cloth := QuadMesh.new()
+	cloth.size = Vector2(0.62, 1.02)
+	var cmat: StandardMaterial3D = _banner_mat
+	if side > 0.0:
+		cmat = _scroll_banner_warm_mat
+	else:
+		cmat = _scroll_banner_violet_mat
+	cloth.material = cmat
+	_tile_mi(pivot, cloth, cmat, Vector3(0, -0.55, 0.02), Vector3.ZERO, Vector3.ONE, "BannerCloth")
+	_spin_nodes.append({"node": pivot, "base": Vector3.ZERO, "type": "banner", "phase": rng.randf() * TAU})
 
 
 func _scroll_tile_props(tile: Node3D, variant: int, rng: RandomNumberGenerator) -> void:
-	# Alternating sides per variant; all x magnitudes stay beyond the curb at 6.68.
-	if variant == 0:
-		_add_scroll_brazier(tile, Vector3(-7.2, 0, -2.9), 1)
-		_add_scroll_brazier(tile, Vector3(7.2, 0, 0.1), 2)
-		_add_scroll_pillar(tile, Vector3(7.28, 0, 2.85), 1.75, 5.0)
-		_add_scroll_pillar(tile, Vector3(-7.3, 0, -0.4), 2.05, -4.0)
-	elif variant == 1:
-		_add_scroll_brazier(tile, Vector3(7.2, 0, -2.3), 3)
-		_add_scroll_brazier(tile, Vector3(-7.2, 0, 2.0), 4)
-		_add_scroll_pillar(tile, Vector3(-7.28, 0, -2.7), 1.95, -6.0)
-		_add_scroll_pillar(tile, Vector3(7.3, 0, 1.4), 1.45, 7.0)
-		# small banner outside the lane
-		var br := Node3D.new()
-		br.name = "ScrollBanner"
-		br.position = Vector3(7.72, 0, 3.35)
-		tile.add_child(br)
-		_tile_mi(br, PixelArt.cylinder(0.065, 0.1, 4.1, 6), _wood_mat, Vector3(0, 2.05, 0))
-		_tile_mi(br, PixelArt.cylinder(0.14, 0.18, 0.22, 6), _stone_dark_mat, Vector3(0, 0.11, 0))
-		_tile_mi(br, PixelArt.box(Vector3(0.86, 0.07, 0.07)), _wood_mat, Vector3(-0.42, 3.88, 0.0))
-		var cloth := QuadMesh.new()
-		cloth.size = Vector2(0.66, 1.0)
-		cloth.material = _banner_mat
-		_tile_mi(br, cloth, _banner_mat, Vector3(-0.44, 3.34, 0.06), Vector3(0, 0, -3.5))
-	elif variant == 2:
-		_add_scroll_brazier(tile, Vector3(7.2, 0, -3.1), 5)
-		_add_scroll_pillar(tile, Vector3(7.28, 0, -0.5), 2.05, 4.0)
-		_add_scroll_pillar(tile, Vector3(-7.28, 0, 0.9), 1.55, -6.0)
-		_add_scroll_brazier(tile, Vector3(-7.2, 0, 3.0), 6)
-	elif variant == 3:
-		_add_scroll_brazier(tile, Vector3(-7.22, 0, -3.15), 7)
-		_add_scroll_brazier(tile, Vector3(7.22, 0, 2.9), 8)
-		_add_scroll_pillar(tile, Vector3(-7.3, 0, -0.8), 1.85, -5.0)
-		_add_scroll_pillar(tile, Vector3(7.28, 0, 0.25), 2.2, 4.0)
-		_add_scroll_pillar(tile, Vector3(7.4, 0, -2.4), 1.25, 9.0)
-	else:
-		_add_scroll_brazier(tile, Vector3(7.22, 0, 3.05), 9)
-		_add_scroll_brazier(tile, Vector3(-7.22, 0, -2.75), 10)
-		_add_scroll_pillar(tile, Vector3(-7.28, 0, 1.05), 2.15, -4.0)
-		_add_scroll_pillar(tile, Vector3(7.3, 0, -0.9), 1.7, 6.0)
-	# fallen column chunk on outer apron and a crystal tuft near the cliff foot
-	var side: float = -1.0 if (variant % 2) == 0 else 1.0
-	_tile_mi(tile, PixelArt.cylinder(0.3, 0.34, 1.25, 6), _stone_mat, Vector3(side * rng.randf_range(9.0, 9.7), 0.28, rng.randf_range(-2.5, 2.5)), Vector3(84, 25 + float(variant) * 40.0, 0))
-	_tile_mi(tile, PixelArt.cylinder(0.04, 0.11, 0.48, 5), _crystal_teal_mat, Vector3(-side * 7.32, 0.42, rng.randf_range(-2.6, 2.6)), Vector3(0, 0, side * 14.0))
+	# Reserved tall-prop slots at z = +/-3.55 on the apron; low walls/clutter live in the gaps (z -2.1..2.1).
+	var left_kinds: Array = [
+		["brazier", "pillar"], ["pillar", "banner"], ["brazier", "pillar"], ["banner", "brazier"],
+		["pillar", "brazier"], ["brazier", "banner"], ["pillar", "banner"],
+	]
+	var right_kinds: Array = [
+		["pillar", "banner"], ["brazier", "pillar"], ["banner", "brazier"], ["brazier", "pillar"],
+		["brazier", "banner"], ["pillar", "brazier"], ["brazier", "pillar"],
+	]
+	for si in 2:
+		var side: float = -1.0 if si == 0 else 1.0
+		var kinds: Array = left_kinds[variant % left_kinds.size()] if si == 0 else right_kinds[variant % right_kinds.size()]
+		for zi in 2:
+			var zpos: float = -3.55 if zi == 0 else 3.55
+			var kind: String = str(kinds[zi])
+			if kind == "brazier":
+				_add_scroll_brazier(tile, Vector3(side * 7.24, 0.0, zpos), variant * 4 + si * 2 + zi)
+			elif kind == "pillar":
+				_add_scroll_pillar(tile, Vector3(side * 7.30, 0.0, zpos), rng.randf_range(1.45, 1.95), side * rng.randf_range(3.0, 5.5))
+			else:
+				_add_scroll_banner_post(tile, Vector3(side * 7.42, 0.0, zpos), side, rng)
 
 
 # ---------------------------------------------------------------------------
-# Scroll-mode side scenery
-# Each flank gets one merged low-poly static mesh (terraces, broken walls, clutter
-# and a hero landmark) plus a few sparse emissive / animated accents. Everything
-# stays outside |x| >= 7.2 so the playable lane, bounce bounds and readability are
-# untouched. FixedArena is never touched by these helpers.
+# Merged low-poly mesh helpers (one static SurfaceTool batch per flank per tile)
 # ---------------------------------------------------------------------------
 func _sst_vertex(st: SurfaceTool, v: Vector3, n: Vector3, c: Color, uv: Vector2) -> void:
 	st.set_normal(n)
@@ -1026,7 +1071,6 @@ func _sst_prism(st: SurfaceTool, base: Vector3, r0: float, r1: float, h: float, 
 			_sst_vertex(st, base + basis * top[j], cn, col, Vector2(cos(a1) * 0.5 + 0.5, sin(a1) * 0.5 + 0.5))
 
 
-## Arc in the X-Y plane (runs along Z when repeated): leviathan ribs / stone vaults.
 func _sst_rib_arc(st: SurfaceTool, side: float, center_abs_x: float, rx: float, ry: float, y0: float, z: float, depth: float, thick: float, col: Color, a0: float, a1: float, segs: int, skip_from: int = -1, skip_to: int = -1) -> void:
 	var pts: Array[Vector3] = []
 	for i in segs + 1:
@@ -1039,7 +1083,6 @@ func _sst_rib_arc(st: SurfaceTool, side: float, center_abs_x: float, rx: float, 
 		_sst_beam(st, pts[i], pts[i + 1], thick, depth, col * shade)
 
 
-## Arch in the Z-Y plane (runs along Z, fixed X): aqueduct / bridge spans.
 func _sst_z_arch(st: SurfaceTool, side: float, x_abs: float, z0: float, z1: float, y_base: float, rise: float, thick: float, depth: float, col: Color, skip_seg: int = -1, segs: int = 6) -> void:
 	var pts: Array[Vector3] = []
 	for i in segs + 1:
@@ -1052,229 +1095,235 @@ func _sst_z_arch(st: SurfaceTool, side: float, x_abs: float, z0: float, z1: floa
 		_sst_beam_axis(st, pts[i], pts[i + 1], thick, depth, col * shade, Vector3(1, 0, 0))
 
 
-func _sst_colossus(st: SurfaceTool, side: float, variant: int, stone: Color, stone_hi: Color, stone_dk: Color, gold: Color) -> void:
-	var zc: float = -0.45 + float(variant % 3) * 0.18
-	_sst_box(st, Vector3(side * 10.1, 0.5, zc), Vector3(2.7, 0.8, 2.5), Vector3(0, 8, 0), stone_dk)
-	_sst_box(st, Vector3(side * 9.155, 1.02, zc), Vector3(2.15, 0.35, 2.0), Vector3(0, 8, 0), stone)
-	_sst_box(st, Vector3(side * 9.95, 2.05, zc), Vector3(1.55, 1.85, 1.15), Vector3(0, 12, -6.0 * side), stone.lerp(stone_hi, 0.25))
-	_sst_box(st, Vector3(side * 9.75, 3.25, zc + 0.02), Vector3(2.25, 1.1, 1.2), Vector3(4, 16, -8.0 * side), stone_hi)
-	_sst_box(st, Vector3(side * 9.38, 4.15, zc + 0.08), Vector3(0.95, 0.85, 0.9), Vector3(6, 20, -14.0 * side), stone_hi.lightened(0.06))
-	_sst_box(st, Vector3(side * 9.3, 4.65, zc + 0.1), Vector3(1.1, 0.22, 0.72), Vector3(0, 20, -18.0 * side), stone_dk)
-	# inner arm resting on the cliff shelf (stays outside the lane)
-	_sst_box(st, Vector3(side * 8.88, 3.1, zc + 0.46), Vector3(0.66, 1.7, 0.64), Vector3(-10, 18, 12.0 * side), stone)
-	_sst_box(st, Vector3(side * 8.64, 2.12, zc + 0.72), Vector3(0.58, 1.1, 0.58), Vector3(15, 18, 8.0 * side), stone.lerp(stone_hi, 0.3))
-	# broken outer back slab
-	_sst_box(st, Vector3(side * 10.9, 3.0, zc - 0.55), Vector3(1.2, 1.45, 1.0), Vector3(10, -16, 9.0 * side), stone_dk.lerp(stone, 0.4))
-	# gold collar / brow trim and fallen rubble
-	_sst_box(st, Vector3(side * 9.7, 3.79, zc + 0.42), Vector3(1.5, 0.16, 0.18), Vector3(8, 16, -8.0 * side), gold)
-	_sst_box(st, Vector3(side * 9.15, 4.22, zc + 0.5), Vector3(0.42, 0.12, 0.12), Vector3(0, 20, -14.0 * side), gold)
-	_sst_box(st, Vector3(side * 8.65, 0.42, zc - 1.1), Vector3(1.0, 0.72, 0.8), Vector3(8, 30, -12), stone_dk)
+# ---------------------------------------------------------------------------
+# Hero landmarks: every base starts on the inner plateau (y=1.30) inside the
+# reserved hero bay [hz-2.10, hz+2.10], x in [7.80, 12.10].
+# ---------------------------------------------------------------------------
+func _sst_colossus(st: SurfaceTool, side: float, variant: int, hz: float, stone: Color, stone_hi: Color, stone_dk: Color, gold: Color) -> void:
+	var b: float = SCROLL_INNER_SHELF_TOP
+	var zc: float = hz + (float(variant % 3) - 1.0) * 0.12
+	_sst_box(st, Vector3(side * 10.05, b + 0.30, zc), Vector3(2.7, 0.60, 2.45), Vector3(0, 8, 0), stone_dk)
+	_sst_box(st, Vector3(side * 10.0, b + 0.68, zc), Vector3(2.15, 0.18, 2.0), Vector3(0, 8, 0), stone)
+	_sst_box(st, Vector3(side * 9.96, b + 1.70, zc), Vector3(1.55, 1.8, 1.15), Vector3(0, 12, -6.0 * side), stone.lerp(stone_hi, 0.3))
+	_sst_box(st, Vector3(side * 9.78, b + 2.90, zc + 0.02), Vector3(2.25, 1.05, 1.2), Vector3(4, 16, -8.0 * side), stone_hi)
+	_sst_box(st, Vector3(side * 9.38, b + 3.72, zc + 0.06), Vector3(0.95, 0.82, 0.9), Vector3(6, 20, -14.0 * side), stone_hi.lightened(0.08))
+	_sst_box(st, Vector3(side * 9.28, b + 4.18, zc + 0.08), Vector3(1.08, 0.22, 0.72), Vector3(0, 20, -18.0 * side), stone_dk)
+	_sst_box(st, Vector3(side * 8.94, b + 2.62, zc + 0.44), Vector3(0.64, 1.6, 0.62), Vector3(-10, 18, 12.0 * side), stone)
+	_sst_box(st, Vector3(side * 8.68, b + 1.78, zc + 0.68), Vector3(0.56, 1.05, 0.56), Vector3(15, 18, 8.0 * side), stone.lerp(stone_hi, 0.35))
+	_sst_box(st, Vector3(side * 10.92, b + 2.52, zc - 0.55), Vector3(1.2, 1.45, 1.0), Vector3(10, -16, 9.0 * side), stone_dk.lerp(stone, 0.45))
+	_sst_box(st, Vector3(side * 9.7, b + 3.34, zc + 0.44), Vector3(1.5, 0.16, 0.18), Vector3(8, 16, -8.0 * side), gold)
+	_sst_box(st, Vector3(side * 9.12, b + 3.78, zc + 0.48), Vector3(0.42, 0.12, 0.12), Vector3(0, 20, -14.0 * side), gold)
+	_sst_box(st, Vector3(side * 8.72, b + 0.34, zc - 1.15), Vector3(0.95, 0.68, 0.78), Vector3(8, 30, -12), stone_dk.lerp(stone, 0.3))
 
 
-func _sst_ribs(st: SurfaceTool, side: float, bone: Color, dark: Color) -> void:
+func _sst_ribs(st: SurfaceTool, side: float, hz: float, bone: Color, dark: Color) -> void:
+	var b: float = SCROLL_INNER_SHELF_TOP
+	var y0: float = b + 0.08
 	for ri in 4:
-		var rz: float = -2.45 + float(ri) * 1.63
-		var rx: float = 2.62 + (0.16 if ri % 2 == 0 else 0.0)
-		var ry: float = 3.45 + float(ri % 2) * 0.32
+		var rz: float = hz + (-1.53 + float(ri) * 1.02)
+		var rx: float = 2.00 + (0.05 if ri % 2 == 0 else 0.0)
+		var ry: float = 2.95 + float(ri % 2) * 0.24
 		var skip_from: int = 2 if ri == 1 else (0 if ri == 3 else -1)
 		var skip_to: int = 3 if ri == 1 else (1 if ri == 3 else -1)
-		_sst_rib_arc(st, side, 10.25, rx, ry, 0.35, rz, 0.42, 0.34, bone.darkened(0.07 * float(ri)), 0.03, PI - 0.08, 9, skip_from, skip_to)
-		_sst_box(st, Vector3(side * (10.25 + rx), 0.55, rz), Vector3(0.55, 0.55, 0.55), Vector3(0, float(ri) * 17.0, 10), bone.darkened(0.12))
-		_sst_box(st, Vector3(side * (10.25 - rx * 0.88), 0.8, rz), Vector3(0.5, 0.5, 0.5), Vector3(5, float(ri) * 23.0, -12), dark.lerp(bone, 0.35))
-	# broken spine ridge along Z
-	_sst_box(st, Vector3(side * 10.3, 4.08, -0.6), Vector3(0.42, 0.38, 3.4), Vector3(0, 0, side * 4.0), bone.darkened(0.18))
-	_sst_box(st, Vector3(side * 10.55, 3.95, 2.45), Vector3(0.36, 0.34, 2.1), Vector3(0, 0, side * 8.0), bone.darkened(0.25))
+		_sst_rib_arc(st, side, 10.0, rx, ry, y0, rz, 0.34, 0.30, bone.darkened(0.07 * float(ri)), 0.04, PI - 0.08, 9, skip_from, skip_to)
+		_sst_box(st, Vector3(side * (10.0 + rx), b + 0.22, rz), Vector3(0.42, 0.42, 0.42), Vector3(0, float(ri) * 17.0, 10), bone.darkened(0.12))
+		_sst_box(st, Vector3(side * (10.0 - rx * 0.90), b + 0.34, rz), Vector3(0.36, 0.36, 0.36), Vector3(5, float(ri) * 23.0, -12), dark.lerp(bone, 0.4))
+	_sst_box(st, Vector3(side * 10.0, b + 3.08, hz - 0.86), Vector3(0.40, 0.34, 1.72), Vector3(0, 0, side * 4.0), bone.darkened(0.16))
+	_sst_box(st, Vector3(side * 10.0, b + 3.00, hz + 0.98), Vector3(0.36, 0.30, 1.55), Vector3(0, 0, side * 7.0), bone.darkened(0.24))
 	for k in 3:
-		_sst_prism(st, Vector3(side * (10.4 + float(k) * 0.18), 4.25, -1.8 + float(k) * 1.55), 0.16, 0.02, 0.8, 4, Vector3(0, 0, -6.0 * side), bone.darkened(0.1), true)
+		var sh: float = 0.70 if k != 1 else 0.84
+		_sst_prism(st, Vector3(side * (10.0 + float(k) * 0.12), b + 3.20, hz - 1.25 + float(k) * 1.10), 0.15, 0.02, sh, 4, Vector3(0, 0, -6.0 * side), bone.darkened(0.08), true)
 
 
-func _sst_aqueduct(st: SurfaceTool, side: float, stone: Color, stone_hi: Color, stone_dk: Color, moss: Color, gold: Color) -> void:
-	var x_abs: float = 9.75
-	for pi in 3:
-		var pz: float = -3.5 + float(pi) * 3.05
-		_sst_box(st, Vector3(side * x_abs, 0.38, pz), Vector3(1.15, 0.5, 1.15), Vector3.ZERO, stone_dk)
-		_sst_box(st, Vector3(side * x_abs, 0.95, pz), Vector3(0.9, 0.68, 0.9), Vector3.ZERO, stone_dk.lightened(0.06))
-		var lean: float = (side * 4.0) if pi == 2 else 0.0
-		_sst_box(st, Vector3(side * x_abs, 2.72, pz), Vector3(0.72, 3.45, 0.72), Vector3(0, 6.0 * float(pi), lean), stone)
-		_sst_box(st, Vector3(side * x_abs, 4.1, pz), Vector3(1.02, 0.24, 1.02), Vector3.ZERO, stone_hi)
-	# vaulted spans (one intentionally broken)
-	_sst_z_arch(st, side, x_abs, -3.5, -0.55, 3.5, 0.95, 0.34, 0.55, stone.darkened(0.06), -1, 6)
-	_sst_z_arch(st, side, x_abs, -0.55, 2.55, 3.5, 0.95, 0.34, 0.55, stone.darkened(0.06), 3, 6)
-	# broken top channel slabs
-	_sst_box(st, Vector3(side * x_abs, 4.69, -2.35), Vector3(1.05, 0.36, 2.25), Vector3(0, 0, side * 2), stone_dk.lightened(0.12))
-	_sst_box(st, Vector3(side * x_abs, 4.66, 0.9), Vector3(1.05, 0.36, 2.35), Vector3(0, 0, -side * 3), stone_dk.lightened(0.08))
-	# fallen slab on outer shelf
-	_sst_box(st, Vector3(side * (x_abs + 1.45), 0.55, 2.95), Vector3(1.0, 0.34, 1.9), Vector3(21, 12.0 * side, 14), stone_dk.lightened(0.05))
-	# gold keystone + inner banner bracket + moss stripe
-	_sst_box(st, Vector3(side * x_abs, 4.46, -2.02), Vector3(0.52, 0.3, 0.32), Vector3(0, 0, side * 4), gold)
-	_sst_box(st, Vector3(side * 8.9, 4.27, -0.55), Vector3(1.95, 0.2, 0.2), Vector3(0, 0, side * 3), stone_dk.lightened(0.08))
-	_sst_box(st, Vector3(side * (x_abs - 0.42), 2.7, -0.55), Vector3(0.14, 0.9, 0.5), Vector3.ZERO, moss.darkened(0.15))
+func _sst_aqueduct(st: SurfaceTool, side: float, hz: float, stone: Color, stone_hi: Color, stone_dk: Color, moss: Color, gold: Color) -> void:
+	var b: float = SCROLL_INNER_SHELF_TOP
+	var x_abs: float = 10.0
+	var z0: float = hz - 1.5
+	var z1: float = hz + 1.5
+	for pz in [z0, z1]:
+		_sst_box(st, Vector3(side * x_abs, b + 0.22, float(pz)), Vector3(1.12, 0.44, 1.12), Vector3.ZERO, stone_dk)
+		_sst_box(st, Vector3(side * x_abs, b + 0.54, float(pz)), Vector3(0.90, 0.22, 0.90), Vector3.ZERO, stone_dk.lightened(0.08))
+		_sst_box(st, Vector3(side * x_abs, b + 1.42, float(pz)), Vector3(0.68, 1.78, 0.68), Vector3(0, 6.0 * side, 0), stone)
+		_sst_box(st, Vector3(side * x_abs, b + 2.41, float(pz)), Vector3(0.98, 0.22, 0.98), Vector3.ZERO, stone_hi)
+	_sst_z_arch(st, side, x_abs, z0, z1, b + 2.42, 0.74, 0.28, 0.48, stone.darkened(0.04), 3, 6)
+	_sst_box(st, Vector3(side * x_abs, b + 3.24, hz - 0.82), Vector3(0.96, 0.28, 1.5), Vector3(0, 0, side * 2.0), stone_dk.lightened(0.14))
+	_sst_box(st, Vector3(side * x_abs, b + 3.22, hz + 0.80), Vector3(0.96, 0.28, 1.48), Vector3(0, 0, -side * 3.0), stone_dk.lightened(0.10))
+	_sst_box(st, Vector3(side * 9.24, b + 2.96, hz - 0.15), Vector3(1.55, 0.18, 0.18), Vector3(0, 0, side * 3.0), stone_dk.lightened(0.1))
+	_sst_box(st, Vector3(side * 11.25, b + 0.17, hz + 1.35), Vector3(0.85, 0.34, 1.1), Vector3(12, 18.0 * side, -8.0 * side), stone_dk.lerp(stone, 0.4))
+	_sst_box(st, Vector3(side * x_abs, b + 2.46, hz - 0.02), Vector3(0.52, 0.26, 0.34), Vector3.ZERO, gold)
+	_sst_box(st, Vector3(side * (x_abs - 0.38), b + 1.35, z0), Vector3(0.12, 0.8, 0.5), Vector3.ZERO, moss.darkened(0.1))
 
 
-func _sst_shrine(st: SurfaceTool, side: float, stone: Color, stone_hi: Color, stone_dk: Color, moss: Color, gold: Color, iron: Color) -> void:
-	var zc: float = 0.2
-	_sst_box(st, Vector3(side * 9.75, 0.3, zc), Vector3(3.3, 0.52, 3.5), Vector3.ZERO, stone_dk)
-	_sst_box(st, Vector3(side * 9.55, 0.6, zc), Vector3(2.6, 0.2, 2.9), Vector3.ZERO, stone)
-	for px_abs in [8.92, 10.9]:
-		for pz in [zc - 1.25, zc + 1.25]:
-			var broken: bool = float(px_abs) > 10.2 and float(pz) > zc
-			var ph: float = 2.2 if broken else 3.7
-			_sst_box(st, Vector3(side * float(px_abs), 0.95, float(pz)), Vector3(0.92, 0.48, 0.92), Vector3.ZERO, stone_dk)
-			_sst_box(st, Vector3(side * float(px_abs), 1.2 + ph * 0.5, float(pz)), Vector3(0.62, ph, 0.62), Vector3(0, float(pz) * 5.0, 0), stone.lerp(stone_hi, 0.2))
-			_sst_box(st, Vector3(side * float(px_abs), 1.3 + ph, float(pz)), Vector3(0.86, 0.22, 0.86), Vector3(0, 0, side * 11.0 if broken else 0), stone_dk if broken else gold.darkened(0.1))
-	# crossbeams: one full, one broken; longitudinal ridge along Z
-	_sst_box(st, Vector3(side * 9.92, 4.0, zc - 1.25), Vector3(2.5, 0.3, 0.48), Vector3(0, 0, -2.0 * side), stone_dk.lightened(0.08))
-	_sst_box(st, Vector3(side * 9.5, 3.7, zc + 1.25), Vector3(1.55, 0.28, 0.46), Vector3(0, 0, 6.0 * side), stone_dk)
-	_sst_box(st, Vector3(side * 8.92, 4.1, zc), Vector3(0.44, 0.3, 2.9), Vector3.ZERO, stone_hi.darkened(0.25))
-	# altar slab + gold plinth
-	_sst_box(st, Vector3(side * 9.95, 1.05, zc), Vector3(1.15, 0.5, 0.9), Vector3(0, 12.0 * side, 0), stone)
-	_sst_box(st, Vector3(side * 9.95, 1.38, zc), Vector3(0.94, 0.16, 0.72), Vector3(0, 12.0 * side, 0), gold.darkened(0.15))
-	# fixed outer chain + hanging cage (animated lantern added separately)
+func _sst_shrine(st: SurfaceTool, side: float, hz: float, stone: Color, stone_hi: Color, stone_dk: Color, moss: Color, gold: Color, iron: Color) -> void:
+	var b: float = SCROLL_INNER_SHELF_TOP
+	var zc: float = hz
+	_sst_box(st, Vector3(side * 10.0, b + 0.22, zc), Vector3(3.0, 0.44, 2.9), Vector3.ZERO, stone_dk)
+	_sst_box(st, Vector3(side * 9.9, b + 0.53, zc), Vector3(2.35, 0.18, 2.45), Vector3.ZERO, stone)
+	for px_abs in [9.05, 10.95]:
+		for pz in [zc - 1.05, zc + 1.05]:
+			var broken: bool = float(px_abs) > 10.5 and float(pz) > zc
+			var ph: float = 1.55 if broken else 2.55
+			_sst_box(st, Vector3(side * float(px_abs), b + 0.79, float(pz)), Vector3(0.80, 0.34, 0.80), Vector3.ZERO, stone_dk)
+			_sst_box(st, Vector3(side * float(px_abs), b + 0.96 + ph * 0.5, float(pz)), Vector3(0.58, ph, 0.58), Vector3(0, float(pz) * 4.0, 0), stone.lerp(stone_hi, 0.3))
+			_sst_box(st, Vector3(side * float(px_abs), b + 0.96 + ph + 0.11, float(pz)), Vector3(0.82, 0.22, 0.82), Vector3(0, 0, side * 11.0 if broken else 0), stone_dk if broken else gold.darkened(0.1))
+	_sst_box(st, Vector3(side * 10.0, b + 3.88, zc - 1.05), Vector3(2.65, 0.30, 0.46), Vector3.ZERO, stone_dk.lightened(0.1))
+	_sst_box(st, Vector3(side * 9.5, b + 3.86, zc + 1.05), Vector3(1.45, 0.28, 0.44), Vector3(0, 0, -5.0 * side), stone_dk)
+	_sst_box(st, Vector3(side * 9.05, b + 4.17, zc), Vector3(0.40, 0.26, 2.55), Vector3.ZERO, stone_hi.darkened(0.25))
+	_sst_box(st, Vector3(side * 10.0, b + 0.84, zc), Vector3(1.10, 0.44, 0.86), Vector3(0, 10.0 * side, 0), stone)
+	_sst_box(st, Vector3(side * 10.0, b + 1.12, zc), Vector3(0.92, 0.14, 0.70), Vector3(0, 10.0 * side, 0), gold.darkened(0.1))
 	for k in 4:
-		_sst_box(st, Vector3(side * 9.35, 3.72 - float(k) * 0.28, zc - 1.25), Vector3(0.11, 0.22, 0.11), Vector3(0, float(k % 2) * 90.0, 0), iron)
-	_sst_box(st, Vector3(side * 9.35, 2.38, zc - 1.25), Vector3(0.46, 0.55, 0.46), Vector3(0, 45, 0), iron)
-	# offering urn on the platform
-	_sst_prism(st, Vector3(side * 10.55, 0.7, zc + 0.25), 0.22, 0.28, 0.55, 6, Vector3.ZERO, stone_dk.lerp(moss, 0.25), true)
+		_sst_box(st, Vector3(side * 10.45, b + 3.60 - float(k) * 0.26, zc - 1.05), Vector3(0.10, 0.20, 0.10), Vector3(0, float(k % 2) * 90.0, 0), iron)
+	_sst_box(st, Vector3(side * 10.45, b + 2.42, zc - 1.05), Vector3(0.42, 0.50, 0.42), Vector3(0, 45, 0), iron)
+	_sst_prism(st, Vector3(side * 10.5, b + 0.62, zc + 0.70), 0.2, 0.25, 0.5, 6, Vector3.ZERO, stone_dk.lerp(moss, 0.25), true)
 
 
-func _sst_geode_obelisk(st: SurfaceTool, side: float, stone: Color, stone_hi: Color, stone_dk: Color, moss: Color, gold: Color) -> void:
-	# broken dais ring
+func _sst_geode_obelisk(st: SurfaceTool, side: float, hz: float, stone: Color, stone_hi: Color, stone_dk: Color, moss: Color, gold: Color) -> void:
+	var b: float = SCROLL_INNER_SHELF_TOP
 	for k in 6:
-		var a: float = TAU * float(k) / 6.0
 		if k == 4:
 			continue
-		_sst_box(st, Vector3(side * (9.95 + cos(a) * 1.25), 0.38, sin(a) * 1.15), Vector3(0.72, 0.3, 0.64), Vector3(0, rad_to_deg(a) + 90.0, 0), stone_dk.lerp(stone, 0.35))
-	# leaning obelisk
-	_sst_prism(st, Vector3(side * 10.15, 0.45, 0.0), 0.62, 0.46, 1.55, 4, Vector3(0, 45, -4.0 * side), stone, true)
-	_sst_prism(st, Vector3(side * 10.3, 1.95, 0.0), 0.43, 0.24, 2.75, 4, Vector3(0, 63, -7.0 * side), stone.lerp(stone_hi, 0.25), true)
-	_sst_prism(st, Vector3(side * 10.65, 4.62, 0.0), 0.2, 0.03, 0.72, 4, Vector3(0, 63, -18.0 * side), stone_hi, true)
-	_sst_box(st, Vector3(side * 10.32, 1.94, 0.02), Vector3(0.78, 0.15, 0.78), Vector3(0, 45, -4.0 * side), gold.darkened(0.05))
-	# shorter cracked obelisk
-	_sst_prism(st, Vector3(side * 10.6, 0.35, -2.55), 0.48, 0.35, 1.0, 4, Vector3(0, 30, 6.0 * side), stone_dk.lerp(stone, 0.5), true)
-	_sst_prism(st, Vector3(side * 10.78, 1.3, -2.55), 0.32, 0.08, 1.65, 4, Vector3(0, 42, 16.0 * side), stone, true)
-	# rough large crystal fins (emissive clusters added separately)
-	_sst_prism(st, Vector3(side * 9.15, 0.4, 0.55), 0.34, 0.06, 2.35, 5, Vector3(8, 20, 25.0 * side), moss.lerp(Color(0.30, 0.46, 0.72), 0.55), true)
-	_sst_prism(st, Vector3(side * 9.35, 0.3, -0.95), 0.28, 0.05, 1.75, 5, Vector3(-12, 55, 32.0 * side), moss.lerp(Color(0.38, 0.32, 0.76), 0.6), true)
-	_sst_prism(st, Vector3(side * 9.75, 0.3, 1.45), 0.3, 0.06, 1.95, 5, Vector3(16, 80, 18.0 * side), stone_dk.lerp(stone_hi, 0.4), true)
-	_sst_box(st, Vector3(side * 8.0, 0.4, -1.8), Vector3(0.9, 0.55, 1.25), Vector3(6, 20, 8.0 * side), stone_dk.lerp(moss, 0.35))
+		var a: float = TAU * float(k) / 6.0
+		_sst_box(st, Vector3(side * (10.0 + cos(a) * 1.25), b + 0.16, hz + sin(a) * 1.08), Vector3(0.7, 0.32, 0.62), Vector3(0, rad_to_deg(a) + 90.0, 0), stone_dk.lerp(stone, 0.45))
+	_sst_prism(st, Vector3(side * 10.18, b + 0.32, hz), 0.58, 0.44, 1.35, 4, Vector3(0, 45, -4.0 * side), stone, true)
+	_sst_prism(st, Vector3(side * 10.3, b + 1.67, hz), 0.42, 0.24, 2.45, 4, Vector3(0, 63, -7.0 * side), stone.lerp(stone_hi, 0.35), true)
+	_sst_prism(st, Vector3(side * 10.62, b + 4.12, hz), 0.20, 0.03, 0.65, 4, Vector3(0, 63, -18.0 * side), stone_hi, true)
+	_sst_box(st, Vector3(side * 10.34, b + 1.65, hz + 0.02), Vector3(0.78, 0.15, 0.78), Vector3(0, 45, -4.0 * side), gold)
+	_sst_prism(st, Vector3(side * 10.62, b + 0.20, hz - 1.05), 0.44, 0.32, 0.9, 4, Vector3(0, 30, 6.0 * side), stone_dk.lerp(stone, 0.55), true)
+	_sst_prism(st, Vector3(side * 10.78, b + 1.10, hz - 1.05), 0.30, 0.08, 1.35, 4, Vector3(0, 42, 16.0 * side), stone, true)
+	_sst_prism(st, Vector3(side * 10.12, b + 0.18, hz - 0.25), 0.30, 0.06, 2.1, 5, Vector3(8, 20, 22.0 * side), moss.lerp(Color(0.35, 0.55, 0.85), 0.6), true)
+	_sst_prism(st, Vector3(side * 10.32, b + 0.15, hz - 0.78), 0.25, 0.05, 1.55, 5, Vector3(-10, 55, 28.0 * side), stone_dk.lerp(stone_hi, 0.45), true)
+	_sst_prism(st, Vector3(side * 10.62, b + 0.14, hz + 0.95), 0.28, 0.06, 1.8, 5, Vector3(14, 80, 14.0 * side), Color(0.36, 0.32, 0.64).lerp(stone_hi, 0.35), true)
+	_sst_box(st, Vector3(side * 8.7, b + 0.18, hz - 1.45), Vector3(0.85, 0.4, 1.1), Vector3(4, 16, 6.0 * side), stone_dk.lerp(moss, 0.35))
 
 
-func _add_scroll_side_scenery(tile: Node3D, side: float, variant: int, rng: RandomNumberGenerator) -> void:
+func _sst_beast_skull(st: SurfaceTool, side: float, hz: float, bone: Color, bone_hi: Color, bone_dk: Color, stone_dk: Color, moss: Color, gold: Color) -> void:
+	var b: float = SCROLL_INNER_SHELF_TOP
+	var zc: float = hz
+	_sst_box(st, Vector3(side * 10.05, b + 0.22, zc), Vector3(3.1, 0.44, 2.8), Vector3(0, 4.0 * side, 0), stone_dk)
+	_sst_box(st, Vector3(side * 10.0, b + 0.50, zc), Vector3(2.6, 0.20, 2.35), Vector3.ZERO, stone_dk.lerp(moss, 0.2))
+	_sst_box(st, Vector3(side * 10.08, b + 1.32, zc), Vector3(2.05, 1.28, 1.65), Vector3(2, 8.0 * side, -7.0 * side), bone)
+	_sst_box(st, Vector3(side * 9.52, b + 1.02, zc + 0.18), Vector3(1.18, 0.62, 1.35), Vector3(0, 4.0 * side, 10.0 * side), bone_hi)
+	_sst_box(st, Vector3(side * 9.8, b + 1.64, zc + 0.72), Vector3(1.9, 0.26, 0.40), Vector3(0, 0, -9.0 * side), bone_hi)
+	_sst_box(st, Vector3(side * 10.85, b + 1.05, zc - 0.22), Vector3(0.78, 0.95, 1.1), Vector3(6, 12.0 * side, 8.0 * side), bone.darkened(0.08))
+	_sst_box(st, Vector3(side * 9.62, b + 0.54, zc + 0.55), Vector3(1.25, 0.28, 1.2), Vector3(0, 0, 4.0 * side), bone_dk)
+	for k in 4:
+		_sst_prism(st, Vector3(side * (9.22 + float(k) * 0.22), b + 1.02, zc + 0.78), 0.085, 0.02, 0.36, 4, Vector3(180, 0, 8.0 * side), bone_hi, true)
+	# Curved horns: inner horn toward lane, outer horn outward; both stay inside the shelf bay.
+	_sst_beam(st, Vector3(side * 9.55, b + 1.95, zc + 0.05), Vector3(side * 9.20, b + 2.45, zc + 0.04), 0.42, 0.46, bone_dk)
+	_sst_beam(st, Vector3(side * 9.20, b + 2.45, zc + 0.04), Vector3(side * 8.96, b + 3.05, zc + 0.08), 0.30, 0.34, bone)
+	_sst_beam(st, Vector3(side * 8.96, b + 3.05, zc + 0.08), Vector3(side * 8.94, b + 3.52, zc + 0.14), 0.16, 0.20, bone_hi)
+	_sst_beam(st, Vector3(side * 10.82, b + 1.88, zc + 0.05), Vector3(side * 11.30, b + 2.42, zc + 0.02), 0.42, 0.46, bone_dk)
+	_sst_beam(st, Vector3(side * 11.30, b + 2.42, zc + 0.02), Vector3(side * 11.56, b + 3.02, zc + 0.06), 0.28, 0.32, bone)
+	_sst_beam(st, Vector3(side * 11.56, b + 3.02, zc + 0.06), Vector3(side * 11.62, b + 3.42, zc + 0.12), 0.15, 0.18, bone_hi)
+	_sst_box(st, Vector3(side * 9.72, b + 1.84, zc + 0.52), Vector3(0.50, 0.14, 0.16), Vector3(0, 0, -10.0 * side), gold)
+	_sst_box(st, Vector3(side * 8.68, b + 0.24, zc - 1.1), Vector3(0.85, 0.48, 0.9), Vector3(6, 24.0 * side, -8.0 * side), stone_dk.lerp(moss, 0.35))
+
+
+func _sst_bell_tower(st: SurfaceTool, side: float, hz: float, stone: Color, stone_hi: Color, stone_dk: Color, gold: Color, iron: Color) -> void:
+	var b: float = SCROLL_INNER_SHELF_TOP
+	var zc: float = hz
+	_sst_box(st, Vector3(side * 10.0, b + 0.20, zc), Vector3(2.8, 0.40, 2.5), Vector3.ZERO, stone_dk)
+	_sst_box(st, Vector3(side * 10.0, b + 0.46, zc), Vector3(2.2, 0.14, 1.9), Vector3.ZERO, stone)
+	for px_abs in [9.0, 11.0]:
+		var ph: float = 2.45 if float(px_abs) < 10.0 else 2.20
+		_sst_box(st, Vector3(side * float(px_abs), b + 0.72, zc), Vector3(0.82, 0.38, 0.82), Vector3.ZERO, stone_dk)
+		_sst_box(st, Vector3(side * float(px_abs), b + 0.91 + ph * 0.5, zc), Vector3(0.56, ph, 0.56), Vector3(0, 4.0 * side, 0), stone.lerp(stone_hi, 0.3))
+		_sst_box(st, Vector3(side * float(px_abs), b + 0.91 + ph + 0.12, zc), Vector3(0.84, 0.24, 0.84), Vector3.ZERO, gold.darkened(0.1))
+	# Top beam rests on the tall inner column; a timber corbel lifts the outer end to meet it.
+	_sst_box(st, Vector3(side * 11.0, b + 3.44, zc), Vector3(0.62, 0.26, 0.72), Vector3.ZERO, stone_dk)
+	_sst_box(st, Vector3(side * 10.0, b + 3.60, zc), Vector3(2.50, 0.28, 0.54), Vector3.ZERO, stone_dk.lightened(0.1))
+	_sst_box(st, Vector3(side * 9.72, b + 3.88, zc), Vector3(1.75, 0.20, 1.25), Vector3(0, 0, -4.0 * side), stone_dk.lightened(0.14))
+	_sst_box(st, Vector3(side * 10.95, b + 3.80, zc + 0.08), Vector3(0.88, 0.18, 1.0), Vector3(0, 0, 9.0 * side), stone_dk)
+	# Hanging bronze bell + clapper.
+	_sst_box(st, Vector3(side * 10.0, b + 3.40, zc + 0.36), Vector3(0.08, 0.22, 0.08), Vector3.ZERO, iron)
+	_sst_prism(st, Vector3(side * 10.0, b + 2.76, zc + 0.36), 0.44, 0.20, 0.62, 7, Vector3(0, 15.0 * side, 0), gold.darkened(0.28), true)
+	_sst_prism(st, Vector3(side * 10.0, b + 2.68, zc + 0.36), 0.10, 0.05, 0.16, 5, Vector3.ZERO, iron, true)
+	# Inner banner bracket, outer broken chain and fallen block.
+	_sst_box(st, Vector3(side * 8.78, b + 3.12, zc + 0.42), Vector3(0.95, 0.14, 0.14), Vector3.ZERO, stone_dk.lightened(0.1))
+	_sst_box(st, Vector3(side * 11.36, b + 3.04, zc + 0.42), Vector3(1.05, 0.14, 0.14), Vector3.ZERO, stone_dk.lightened(0.1))
+	for k in 3:
+		_sst_box(st, Vector3(side * 10.62, b + 3.25 - float(k) * 0.22, zc - 0.35), Vector3(0.09, 0.18, 0.09), Vector3(0, float(k % 2) * 90.0, 0), iron)
+	_sst_box(st, Vector3(side * 8.65, b + 0.22, zc - 0.95), Vector3(0.90, 0.44, 1.0), Vector3(8, 24.0 * side, -10.0 * side), stone_dk.lerp(stone, 0.35))
+
+
+func _add_scroll_side_scenery(tile: Node3D, side: float, variant: int, hz: float, rng: RandomNumberGenerator) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var stone := Color(0.48, 0.50, 0.80)
-	var stone_hi := Color(0.68, 0.70, 1.0)
-	var stone_dk := Color(0.26, 0.27, 0.52)
-	var bone := Color(0.75, 0.72, 0.78)
-	var wood := Color(0.30, 0.20, 0.30)
-	var iron := Color(0.16, 0.16, 0.28)
-	var moss := Color(0.24, 0.50, 0.48)
-	var gold := Color(0.84, 0.65, 0.32)
-	# Broken outer terraces (alternating chunks so each flank feels hand-built, not tiled).
-	for k in 3:
-		if rng.randf() < 0.14:
-			continue
-		var tz: float = -3.15 + float(k) * 3.15 + rng.randf_range(-0.2, 0.2)
-		var th: float = rng.randf_range(0.55, 0.95)
-		_sst_box(st, Vector3(side * (12.15 + rng.randf_range(0.0, 0.45)), 0.35 + th * 0.5, tz), Vector3(2.8, th, 2.25), Vector3(0, rng.randf_range(-7, 7), 0), stone_dk.lerp(stone, rng.randf_range(0.2, 0.55)))
-		_sst_box(st, Vector3(side * 12.08, 0.4 + th + 0.05, tz), Vector3(3.0, 0.12, 2.42), Vector3(0, 0, rng.randf_range(-2, 2)), moss.darkened(0.18))
-	# Ruined low retaining wall following the inner shelf (x stays beyond 7.7).
-	var zc: float = -4.05
-	var guard: int = 0
-	while zc < 3.9 and guard < 12:
-		guard += 1
-		var wl: float = rng.randf_range(0.75, 1.5)
-		if rng.randf() < 0.82:
-			var wh: float = rng.randf_range(0.35, 0.92)
-			_sst_box(st, Vector3(side * (8.03 + rng.randf_range(0.0, 0.22)), 0.2 + wh * 0.5, zc + wl * 0.5), Vector3(0.42, wh, wl), Vector3(0, rng.randf_range(-4, 4), rng.randf_range(-4, 4)), stone.lerp(stone_dk, rng.randf_range(0.15, 0.65)))
-			if rng.randf() < 0.6:
-				_sst_box(st, Vector3(side * 8.01, 0.24 + wh, zc + wl * 0.5), Vector3(0.56, 0.11, wl * 0.9), Vector3(0, 0, rng.randf_range(-4, 4)), moss.lerp(stone_hi, 0.45))
-		zc += wl + rng.randf_range(0.18, 0.36)
-	# Clutter: offering urns, supply crates and broken column stubs.
-	for p in 3:
-		var pz: float = rng.randf_range(-3.5, 3.5)
-		var px: float = side * (8.42 + rng.randf_range(0.0, 0.45))
-		if p == 0:
-			_sst_prism(st, Vector3(px, 0.2, pz), 0.18, 0.24, 0.55, 6, Vector3.ZERO, stone.lerp(moss, 0.25), true)
-			_sst_box(st, Vector3(px, 0.82, pz), Vector3(0.44, 0.08, 0.44), Vector3.ZERO, stone_dk.lerp(stone_hi, 0.4))
-		elif p == 1:
-			_sst_box(st, Vector3(px, 0.42, pz), Vector3(0.48, 0.42, 0.46), Vector3(0, rng.randf_range(-18, 18), 0), wood.lerp(stone, 0.15))
-			_sst_box(st, Vector3(px, 0.64, pz), Vector3(0.52, 0.045, 0.5), Vector3(0, rng.randf_range(-18, 18), 0), wood.lightened(0.15))
-		else:
-			var ph: float = rng.randf_range(0.65, 1.5)
-			_sst_prism(st, Vector3(px, 0.2, pz), 0.3, 0.28, ph, 6, Vector3(0, rng.randf_range(0, 90), rng.randf_range(-6, 6)), stone_dk.lerp(stone_hi, 0.3), true)
-	# Creeping roots / hanging moss along the shelf wall.
+	var stone := Color(0.52, 0.46, 0.72)
+	var stone_hi := Color(0.80, 0.71, 0.94)
+	var stone_dk := Color(0.27, 0.24, 0.48)
+	var bone := Color(0.88, 0.80, 0.70)
+	var bone_hi := Color(0.98, 0.92, 0.82)
+	var bone_dk := Color(0.56, 0.48, 0.46)
+	var wood := Color(0.42, 0.27, 0.22)
+	var wood_hi := Color(0.62, 0.42, 0.30)
+	var iron := Color(0.16, 0.17, 0.30)
+	var moss := Color(0.22, 0.56, 0.42)
+	var moss_hi := Color(0.38, 0.72, 0.52)
+	var gold := Color(0.96, 0.74, 0.32)
+	var b1: float = SCROLL_INNER_SHELF_TOP
+	var b2: float = SCROLL_OUTER_SHELF_TOP
+	# Plateau front lips + coloured rune inlays on the cliff faces (flush, non-overlapping).
+	_sst_box(st, Vector3(side * 7.86, b1 - 0.08, 0.0), Vector3(0.16, 0.20, SCROLL_TILE_LEN - 0.10), Vector3.ZERO, stone_dk.lerp(moss, 0.4))
+	_sst_box(st, Vector3(side * 12.16, b2 - 0.08, 0.0), Vector3(0.16, 0.20, SCROLL_TILE_LEN - 0.10), Vector3.ZERO, stone_dk.lerp(moss, 0.28))
 	for r in 2:
-		var rz0: float = rng.randf_range(-3.2, 2.8)
-		_sst_beam(st, Vector3(side * 8.15, rng.randf_range(1.3, 1.7), rz0), Vector3(side * 8.38, 0.6, rz0 + rng.randf_range(-0.5, 0.5)), 0.1, 0.12, moss.darkened(0.15))
-	# Hero landmark alternates by flank so left/right never mirror each other.
-	var hero_type: int = variant if side < 0.0 else (variant + 2) % SCROLL_SIDE_VARIANTS
+		var zr: float = (-2.65 if r == 0 else 2.65) + float(variant % 3 - 1) * 0.15
+		var rcol: Color = gold if (r + variant + (0 if side < 0.0 else 1)) % 2 == 0 else Color(0.32, 0.84, 0.82)
+		_sst_box(st, Vector3(side * 7.795, 0.80, zr), Vector3(0.045, 0.36, 0.52), Vector3.ZERO, rcol)
+	_sst_box(st, Vector3(side * 12.105, 1.68, 2.85 if variant % 2 == 0 else -2.85), Vector3(0.045, 0.30, 0.56), Vector3.ZERO, Color(0.86, 0.52, 0.96))
+	# Apron retaining-wall segments at z = +/-1.45 (centre gap reserved for low clutter).
+	for wi in 2:
+		var zc: float = -1.45 if wi == 0 else 1.45
+		var wl: float = rng.randf_range(0.92, 1.18)
+		var wh: float = rng.randf_range(0.42, 0.68) + (0.10 if wi == 1 and variant % 2 == 0 else 0.0)
+		_sst_box(st, Vector3(side * 7.56, wh * 0.5, zc), Vector3(0.28, wh, wl), Vector3(0, rng.randf_range(-2.5, 2.5), rng.randf_range(-3, 3)), stone.lerp(stone_dk, rng.randf_range(0.25, 0.55)))
+		_sst_box(st, Vector3(side * 7.55, wh + 0.055, zc), Vector3(0.40, 0.11, wl * 0.94), Vector3(0, 0, rng.randf_range(-3, 3)), stone_hi.lerp(moss_hi, 0.35))
+	# Pebble pairs at z = +/-2.48 (between walls and the tall props at +/-3.55).
+	for pi in 2:
+		var pz: float = -2.48 if pi == 0 else 2.48
+		for q in 2:
+			var rr: float = 0.17 + 0.06 * float(q)
+			_sst_box(st, Vector3(side * (7.46 + float(q) * 0.18), rr * 0.55, pz + (float(q) - 0.5) * 0.28), Vector3(rr * 1.5, rr, rr * 1.7), Vector3(12, float(q) * 35.0, 18), stone_dk.lerp(moss, 0.25 if q == 0 else 0.45))
+	# One low clutter piece at centre z=0 (between the two wall segments).
+	var ctype: int = (variant + (0 if side < 0.0 else 1)) % 4
+	if ctype == 0:
+		_sst_prism(st, Vector3(side * 7.46, 0.0, 0.0), 0.18, 0.24, 0.55, 6, Vector3.ZERO, stone_dk.lerp(stone, 0.4), true)
+		_sst_box(st, Vector3(side * 7.46, 0.585, 0.0), Vector3(0.42, 0.07, 0.42), Vector3.ZERO, gold.darkened(0.1))
+	elif ctype == 1:
+		_sst_box(st, Vector3(side * 7.46, 0.21, 0.0), Vector3(0.46, 0.42, 0.44), Vector3(0, 10.0 * side, 0), wood.lerp(stone, 0.15))
+		_sst_box(st, Vector3(side * 7.46, 0.43, 0.0), Vector3(0.50, 0.045, 0.48), Vector3(0, 10.0 * side, 0), wood_hi)
+		_sst_box(st, Vector3(side * 7.46, 0.58, 0.05), Vector3(0.34, 0.28, 0.32), Vector3(0, -14.0 * side, 0), wood.lerp(moss, 0.2))
+	elif ctype == 2:
+		_sst_prism(st, Vector3(side * 7.46, 0.0, 0.0), 0.26, 0.22, 0.28, 6, Vector3.ZERO, stone_dk.lerp(moss, 0.3), true)
+		_sst_box(st, Vector3(side * 7.46, 0.29, 0.0), Vector3(0.44, 0.06, 0.44), Vector3.ZERO, gold.darkened(0.15))
+		_sst_prism(st, Vector3(side * 7.46, 0.31, 0.0), 0.11, 0.02, 0.52, 4, Vector3(0, 45, 4.0 * side), Color(0.40, 0.82, 0.82), true)
+	else:
+		_sst_box(st, Vector3(side * 7.46, 0.18, 0.0), Vector3(0.42, 0.36, 0.5), Vector3(0, 20.0 * side, 8.0 * side), stone_hi.darkened(0.1))
+		_sst_prism(st, Vector3(side * 7.50, 0.34, 0.06), 0.12, 0.03, 0.34, 5, Vector3(0, 0, 14.0 * side), moss_hi, true)
+	# Ivy roots hanging over the cliff face at z = +/-2.88 (clear of walls, pebbles and tall props).
+	for rr_i in 2:
+		var rz0: float = -2.88 if rr_i == 0 else 2.88
+		_sst_beam(st, Vector3(side * 7.86, b1 - 0.02, rz0), Vector3(side * 7.72, 0.52, rz0 + 0.12 * float(rr_i * 2 - 1)), 0.10, 0.12, moss.darkened(0.12))
+	# Hero landmark: 7 types, shifted by 3 on the right flank so both sides differ.
+	var hero_type: int = variant if side < 0.0 else (variant + 3) % 7
 	match hero_type:
 		0:
-			_sst_colossus(st, side, variant, stone, stone_hi, stone_dk, gold)
+			_sst_colossus(st, side, variant, hz, stone, stone_hi, stone_dk, gold)
 		1:
-			_sst_ribs(st, side, bone, stone_dk)
+			_sst_ribs(st, side, hz, bone, stone_dk)
 		2:
-			_sst_aqueduct(st, side, stone, stone_hi, stone_dk, moss, gold)
+			_sst_aqueduct(st, side, hz, stone, stone_hi, stone_dk, moss, gold)
 		3:
-			_sst_shrine(st, side, stone, stone_hi, stone_dk, moss, gold, iron)
+			_sst_shrine(st, side, hz, stone, stone_hi, stone_dk, moss, gold, iron)
+		4:
+			_sst_geode_obelisk(st, side, hz, stone, stone_hi, stone_dk, moss, gold)
+		5:
+			_sst_beast_skull(st, side, hz, bone, bone_hi, bone_dk, stone_dk, moss, gold)
 		_:
-			_sst_geode_obelisk(st, side, stone, stone_hi, stone_dk, moss, gold)
+			_sst_bell_tower(st, side, hz, stone, stone_hi, stone_dk, gold, iron)
 	var mesh: ArrayMesh = st.commit()
 	_tile_mi(tile, mesh, _rock_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "SideBatch_L" if side < 0.0 else "SideBatch_R", false)
-	_add_scroll_side_extras(tile, side, variant, hero_type, rng)
-
-
-func _add_scroll_crystal_cluster(tile: Node3D, origin: Vector3, scl: float, violet: bool, rng: RandomNumberGenerator) -> void:
-	var count: int = 3
-	var mat: StandardMaterial3D = _crystal_violet_mat if violet else _crystal_teal_mat
-	for i in count:
-		var h: float = rng.randf_range(0.55, 1.15) * scl
-		var rad: float = rng.randf_range(0.10, 0.17) * scl
-		var off := Vector3((float(i) - float(count - 1) * 0.5) * 0.23 * scl, h * 0.42, rng.randf_range(-0.16, 0.16) * scl)
-		_tile_mi(tile, PixelArt.cylinder(0.025 * scl, rad, h, 5), mat, origin + off, Vector3(rng.randf_range(-26, 26), rng.randf_range(0, 360), rng.randf_range(-28, 28)), Vector3.ONE, "SideCrystal")
-	var glow: StandardMaterial3D = _scroll_glow_violet_mat if violet else _scroll_glow_teal_mat
-	var qm := QuadMesh.new()
-	qm.size = Vector2(2.3 * scl, 2.3 * scl)
-	qm.material = glow
-	_tile_mi(tile, qm, glow, origin + Vector3(0, 0.55 * scl, 0), Vector3.ZERO, Vector3.ONE, "SideCrystalGlow")
-
-
-func _add_scroll_banner(tile: Node3D, top_pos: Vector3, _side: float, rng: RandomNumberGenerator) -> void:
-	var pivot := Node3D.new()
-	pivot.name = "SideBannerPivot"
-	pivot.position = top_pos
-	tile.add_child(pivot)
-	_tile_mi(pivot, PixelArt.box(Vector3(0.82, 0.06, 0.06)), _trim_gold_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "BannerRod")
-	var cloth := QuadMesh.new()
-	cloth.size = Vector2(0.66, 1.12)
-	cloth.material = _banner_mat
-	_tile_mi(pivot, cloth, _banner_mat, Vector3(0, -0.60, 0.03), Vector3.ZERO, Vector3.ONE, "BannerCloth")
-	_spin_nodes.append({"node": pivot, "base": Vector3.ZERO, "type": "banner", "phase": rng.randf() * TAU})
-
-
-func _add_scroll_lantern(tile: Node3D, top_pos: Vector3, chain_len: float, rng: RandomNumberGenerator) -> void:
-	var pivot := Node3D.new()
-	pivot.name = "SideLanternPivot"
-	pivot.position = top_pos
-	tile.add_child(pivot)
-	var links: int = 4
-	var chain_span: float = chain_len * 0.6
-	for i in links:
-		var ly: float = -chain_span * (float(i) + 0.5) / float(links)
-		_tile_mi(pivot, PixelArt.box(Vector3(0.11, 0.24, 0.11)), _iron_mat, Vector3(0, ly, 0), Vector3(0, float(i % 2) * 90.0, 0), Vector3.ONE, "LanternChain")
-	var cy: float = -(chain_span + 0.28)
-	_tile_mi(pivot, PixelArt.box(Vector3(0.36, 0.08, 0.36)), _trim_gold_mat, Vector3(0, cy + 0.25, 0), Vector3.ZERO, Vector3.ONE, "LanternCap")
-	_tile_mi(pivot, PixelArt.box(Vector3(0.3, 0.06, 0.3)), _iron_mat, Vector3(0, cy - 0.25, 0), Vector3.ZERO, Vector3.ONE, "LanternBase")
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
-			_tile_mi(pivot, PixelArt.box(Vector3(0.045, 0.5, 0.045)), _iron_mat, Vector3(float(sx) * 0.17, cy, float(sz) * 0.17), Vector3.ZERO, Vector3.ONE, "LanternPost")
-	_tile_mi(pivot, PixelArt.sphere(0.15, 6, 3), _scroll_lantern_mat, Vector3(0, cy, 0), Vector3.ZERO, Vector3(1.0, 1.15, 1.0), "LanternCore")
-	var qm := QuadMesh.new()
-	qm.size = Vector2(0.95, 0.95)
-	qm.material = _scroll_glow_warm_mat
-	_tile_mi(pivot, qm, _scroll_glow_warm_mat, Vector3(0, cy, 0), Vector3.ZERO, Vector3.ONE, "LanternGlow")
-	_spin_nodes.append({"node": pivot, "base": Vector3.ZERO, "type": "lantern", "phase": rng.randf() * TAU})
+	_add_scroll_side_extras(tile, side, variant, hero_type, hz, rng)
 
 
 func _add_scroll_glow(tile: Node3D, pos: Vector3, size: float, mat: StandardMaterial3D, node_name: String) -> void:
@@ -1284,50 +1333,140 @@ func _add_scroll_glow(tile: Node3D, pos: Vector3, size: float, mat: StandardMate
 	_tile_mi(tile, qm, mat, pos, Vector3.ZERO, Vector3.ONE, node_name)
 
 
-func _add_scroll_side_extras(tile: Node3D, side: float, variant: int, hero_type: int, rng: RandomNumberGenerator) -> void:
+func _add_scroll_crystal_cluster(tile: Node3D, origin: Vector3, scl: float, color_mode: int, rng: RandomNumberGenerator) -> void:
+	var count: int = 3
+	var mats: Array = [_crystal_teal_mat, _crystal_violet_mat, _scroll_crystal_rose_mat]
+	var glows: Array = [_scroll_glow_teal_mat, _scroll_glow_violet_mat, _scroll_glow_magenta_mat]
+	var mat: StandardMaterial3D = mats[color_mode % 3]
+	for i in count:
+		var h: float = rng.randf_range(0.55, 1.12) * scl
+		var rad: float = rng.randf_range(0.10, 0.17) * scl
+		var off := Vector3((float(i) - float(count - 1) * 0.5) * 0.22 * scl, h * 0.42, rng.randf_range(-0.15, 0.15) * scl)
+		_tile_mi(tile, PixelArt.cylinder(0.025 * scl, rad, h, 5), mat, origin + off, Vector3(rng.randf_range(-26, 26), rng.randf_range(0, 360), rng.randf_range(-28, 28)), Vector3.ONE, "SideCrystal")
+	var glow: StandardMaterial3D = glows[color_mode % 3]
+	var qm := QuadMesh.new()
+	qm.size = Vector2(2.1 * scl, 2.1 * scl)
+	qm.material = glow
+	_tile_mi(tile, qm, glow, origin + Vector3(0, 0.55 * scl, 0), Vector3.ZERO, Vector3.ONE, "SideCrystalGlow")
+
+
+func _add_scroll_banner(tile: Node3D, top_pos: Vector3, side: float, rng: RandomNumberGenerator) -> void:
+	var pivot := Node3D.new()
+	pivot.name = "SideBannerPivot"
+	pivot.position = top_pos
+	tile.add_child(pivot)
+	_tile_mi(pivot, PixelArt.box(Vector3(0.78, 0.055, 0.055)), _trim_gold_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "BannerRod")
+	var cloth := QuadMesh.new()
+	cloth.size = Vector2(0.64, 1.06)
+	var cmat: StandardMaterial3D = _scroll_banner_violet_mat if side < 0.0 else _scroll_banner_warm_mat
+	cloth.material = cmat
+	_tile_mi(pivot, cloth, cmat, Vector3(0, -0.58, 0.03), Vector3.ZERO, Vector3.ONE, "BannerCloth")
+	_spin_nodes.append({"node": pivot, "base": Vector3.ZERO, "type": "banner", "phase": rng.randf() * TAU})
+
+
+func _add_scroll_lantern(tile: Node3D, top_pos: Vector3, chain_len: float, rng: RandomNumberGenerator) -> void:
+	var pivot := Node3D.new()
+	pivot.name = "SideLanternPivot"
+	pivot.position = top_pos
+	tile.add_child(pivot)
+	var links: int = 4
+	var chain_span: float = chain_len * 0.56
+	for i in links:
+		var ly: float = -chain_span * (float(i) + 0.5) / float(links)
+		_tile_mi(pivot, PixelArt.box(Vector3(0.11, 0.23, 0.11)), _iron_mat, Vector3(0, ly, 0), Vector3(0, float(i % 2) * 90.0, 0), Vector3.ONE, "LanternChain")
+	var cy: float = -(chain_span + 0.31)
+	_tile_mi(pivot, PixelArt.box(Vector3(0.48, 0.09, 0.48)), _trim_gold_mat, Vector3(0, cy + 0.31, 0), Vector3.ZERO, Vector3.ONE, "LanternCap")
+	_tile_mi(pivot, PixelArt.box(Vector3(0.38, 0.07, 0.38)), _iron_mat, Vector3(0, cy - 0.31, 0), Vector3.ZERO, Vector3.ONE, "LanternBase")
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			_tile_mi(pivot, PixelArt.box(Vector3(0.055, 0.62, 0.055)), _iron_mat, Vector3(float(sx) * 0.22, cy, float(sz) * 0.22), Vector3.ZERO, Vector3.ONE, "LanternPost")
+	_tile_mi(pivot, PixelArt.sphere(0.19, 7, 3), _scroll_lantern_mat, Vector3(0, cy, 0), Vector3.ZERO, Vector3(1.0, 1.15, 1.0), "LanternCore")
+	var qm := QuadMesh.new()
+	qm.size = Vector2(1.25, 1.25)
+	qm.material = _scroll_glow_warm_mat
+	_tile_mi(pivot, qm, _scroll_glow_warm_mat, Vector3(0, cy, 0), Vector3.ZERO, Vector3.ONE, "LanternGlow")
+	var light := OmniLight3D.new()
+	light.name = "LanternLight"
+	light.light_color = Color("#ff9b4a")
+	light.light_energy = 1.15
+	light.omni_range = 4.6
+	light.omni_attenuation = 1.8
+	light.shadow_enabled = false
+	light.position = Vector3(0, cy, 0.25)
+	pivot.add_child(light)
+	_spin_nodes.append({"node": pivot, "base": Vector3.ZERO, "type": "lantern", "phase": rng.randf() * TAU})
+
+
+func _add_scroll_side_extras(tile: Node3D, side: float, variant: int, hero_type: int, hz: float, rng: RandomNumberGenerator) -> void:
+	var b: float = SCROLL_INNER_SHELF_TOP
+	# Low crystal beds at the bay edges (same spots for every hero, never inside the landmark).
+	var edge_mode_a: int = (variant + (0 if side < 0.0 else 1)) % 3
+	_add_scroll_crystal_cluster(tile, Vector3(side * 8.48, b + 0.10, hz - 0.92), 0.72, edge_mode_a, rng)
+	if hero_type != 1 and hero_type != 4 and hero_type != 5:
+		_add_scroll_crystal_cluster(tile, Vector3(side * 8.48, b + 0.10, hz + 0.92), 0.62, (edge_mode_a + 1) % 3, rng)
 	match hero_type:
 		0:
-			# Colossus: two teal eyes, gold brow/crest and a crystal tuft by the pedestal.
-			var zc: float = -0.45 + float(variant % 3) * 0.18
-			_tile_mi(tile, PixelArt.box(Vector3(0.2, 0.075, 0.1)), _rune_teal_mat, Vector3(side * 9.08, 4.17, zc + 0.52), Vector3(0, 0, -14.0 * side), Vector3.ONE, "ColossusEye")
-			_tile_mi(tile, PixelArt.box(Vector3(0.2, 0.075, 0.1)), _rune_teal_mat, Vector3(side * 9.43, 4.17, zc + 0.52), Vector3(0, 0, -14.0 * side), Vector3.ONE, "ColossusEye")
-			_tile_mi(tile, PixelArt.box(Vector3(0.36, 0.11, 0.1)), _rune_gold_mat, Vector3(side * 9.37, 3.46, zc + 0.66), Vector3(0, 0, -8.0 * side), Vector3.ONE, "ColossusCrest")
-			_add_scroll_glow(tile, Vector3(side * 9.25, 4.2, zc + 0.62), 1.25, _scroll_glow_teal_mat, "ColossusEyeGlow")
-			_add_scroll_crystal_cluster(tile, Vector3(side * 8.87, 0.72, zc - 1.55), 0.82, false, rng)
+			var zc: float = hz + (float(variant % 3) - 1.0) * 0.12
+			_tile_mi(tile, PixelArt.box(Vector3(0.21, 0.075, 0.10)), _rune_teal_mat, Vector3(side * 9.18, b + 3.78, zc + 0.54), Vector3(0, 0, -14.0 * side), Vector3.ONE, "ColossusEye")
+			_tile_mi(tile, PixelArt.box(Vector3(0.21, 0.075, 0.10)), _rune_teal_mat, Vector3(side * 9.58, b + 3.78, zc + 0.54), Vector3(0, 0, -14.0 * side), Vector3.ONE, "ColossusEye")
+			_tile_mi(tile, PixelArt.box(Vector3(0.38, 0.11, 0.1)), _rune_gold_mat, Vector3(side * 9.34, b + 3.02, zc + 0.64), Vector3(0, 0, -8.0 * side), Vector3.ONE, "ColossusCrest")
+			_add_scroll_glow(tile, Vector3(side * 9.38, b + 3.82, zc + 0.66), 1.3, _scroll_glow_teal_mat, "ColossusEyeGlow")
+			_add_scroll_glow(tile, Vector3(side * 9.34, b + 3.08, zc + 0.68), 0.7, _scroll_glow_gold_mat, "ColossusCrestGlow")
 		1:
-			# Leviathan ribs: glowing spine nodes and clusters at both feet.
-			_tile_mi(tile, PixelArt.box(Vector3(0.19, 0.19, 0.34)), _rune_teal_mat, Vector3(side * 10.26, 4.46, -0.4), Vector3(10, 0, 0), Vector3.ONE, "SpineRune")
-			_tile_mi(tile, PixelArt.box(Vector3(0.17, 0.17, 0.3)), _rune_gold_mat, Vector3(side * 10.52, 4.38, 2.25), Vector3(10, 0, 0), Vector3.ONE, "SpineRune")
-			_add_scroll_glow(tile, Vector3(side * 10.28, 4.55, -0.4), 1.25, _scroll_glow_teal_mat, "SpineGlow")
-			_add_scroll_crystal_cluster(tile, Vector3(side * 8.9, 0.7, -2.25), 0.9, true, rng)
-			_add_scroll_crystal_cluster(tile, Vector3(side * 8.85, 0.65, 2.45), 0.78, false, rng)
+			_tile_mi(tile, PixelArt.box(Vector3(0.20, 0.18, 0.34)), _rune_teal_mat, Vector3(side * 10.0, b + 3.26, hz - 0.86), Vector3(10, 0, 0), Vector3.ONE, "SpineRune")
+			_tile_mi(tile, PixelArt.box(Vector3(0.18, 0.16, 0.30)), _rune_gold_mat, Vector3(side * 10.0, b + 3.20, hz + 0.98), Vector3(10, 0, 0), Vector3.ONE, "SpineRune")
+			_add_scroll_glow(tile, Vector3(side * 10.0, b + 3.36, hz - 0.86), 1.15, _scroll_glow_teal_mat, "SpineGlow")
+			_add_scroll_crystal_cluster(tile, Vector3(side * 8.5, b + 0.08, hz + 0.92), 0.8, 1, rng)
+			_add_scroll_crystal_cluster(tile, Vector3(side * 8.45, b + 0.08, hz - 1.02), 0.66, 0, rng)
 		2:
-			# Aqueduct: keystone glow + animated banner under the repaired span.
-			_tile_mi(tile, PixelArt.box(Vector3(0.34, 0.2, 0.16)), _rune_gold_mat, Vector3(side * 9.58, 4.44, -2.0), Vector3(0, 0, 4.0 * side), Vector3.ONE, "KeystoneRune")
-			_add_scroll_glow(tile, Vector3(side * 9.58, 4.46, -2.0), 0.8, _scroll_glow_warm_mat, "KeystoneGlow")
-			_add_scroll_banner(tile, Vector3(side * 8.28, 4.14, -0.55), side, rng)
-			_add_scroll_crystal_cluster(tile, Vector3(side * 8.9, 0.66, 2.7), 0.72, false, rng)
+			_tile_mi(tile, PixelArt.box(Vector3(0.36, 0.18, 0.62)), _rune_gold_mat, Vector3(side * 10.0, b + 3.40, hz - 0.02), Vector3(0, 0, 0), Vector3.ONE, "KeystoneRune")
+			_add_scroll_glow(tile, Vector3(side * 10.0, b + 3.46, hz - 0.02), 0.9, _scroll_glow_gold_mat, "KeystoneGlow")
+			_add_scroll_banner(tile, Vector3(side * 8.28, b + 2.86, hz - 0.15), side, rng)
 		3:
-			# Chain shrine: swinging lantern under the beam, banners and altar rune.
-			_add_scroll_lantern(tile, Vector3(side * 9.3, 3.84, 0.2 - 1.05), 1.65, rng)
-			_add_scroll_banner(tile, Vector3(side * 8.8, 3.98, 0.2 - 0.55), side, rng)
-			_add_scroll_banner(tile, Vector3(side * 8.8, 3.98, 0.2 + 0.55), side, rng)
-			_tile_mi(tile, PixelArt.box(Vector3(0.38, 0.1, 0.52)), _rune_gold_mat, Vector3(side * 9.95, 1.52, 0.2), Vector3(0, 12.0 * side, 0), Vector3.ONE, "AltarRune")
-			_add_scroll_glow(tile, Vector3(side * 9.95, 1.62, 0.2), 0.85, _scroll_glow_warm_mat, "AltarGlow")
-			_add_scroll_crystal_cluster(tile, Vector3(side * 10.4, 0.84, 0.22), 0.72, false, rng)
-		_:
-			# Crystal geode + obelisk: bright geode clusters and a vertical rune seam.
-			var violet_main: bool = side > 0.0
-			_add_scroll_crystal_cluster(tile, Vector3(side * 9.22, 0.46, 0.92), 1.2, violet_main, rng)
-			_add_scroll_crystal_cluster(tile, Vector3(side * 8.75, 0.52, -1.55), 0.92, not violet_main, rng)
-			_tile_mi(tile, PixelArt.box(Vector3(0.14, 0.86, 0.14)), _rune_gold_mat if violet_main else _rune_teal_mat, Vector3(side * 10.46, 3.05, 0.28), Vector3(0, 0, -7.0 * side), Vector3.ONE, "ObeliskSeam")
-			_add_scroll_glow(tile, Vector3(side * 10.48, 3.05, 0.42), 1.1, _scroll_glow_violet_mat if violet_main else _scroll_glow_teal_mat, "ObeliskSeamGlow")
+			_add_scroll_lantern(tile, Vector3(side * 9.38, b + 3.72, hz - 1.05), 1.45, rng)
+			_add_scroll_banner(tile, Vector3(side * 8.95, b + 4.02, hz - 0.55), side, rng)
+			_add_scroll_banner(tile, Vector3(side * 8.95, b + 4.02, hz + 0.55), side, rng)
+			_tile_mi(tile, PixelArt.box(Vector3(0.38, 0.10, 0.52)), _rune_gold_mat, Vector3(side * 10.0, b + 1.2, hz), Vector3(0, 10.0 * side, 0), Vector3.ONE, "AltarRune")
+			_add_scroll_glow(tile, Vector3(side * 10.0, b + 1.28, hz), 0.85, _scroll_glow_gold_mat, "AltarGlow")
+			_add_scroll_crystal_cluster(tile, Vector3(side * 10.55, b + 0.64, hz + 0.72), 0.64, 0, rng)
+		4:
+			var main_mode: int = 1 if side > 0.0 else 0
+			_add_scroll_crystal_cluster(tile, Vector3(side * 8.78, b + 0.10, hz + 0.52), 1.05, main_mode, rng)
+			_add_scroll_crystal_cluster(tile, Vector3(side * 8.52, b + 0.10, hz - 0.92), 0.8, 2 if side > 0.0 else 1, rng)
+			_tile_mi(tile, PixelArt.box(Vector3(0.14, 0.84, 0.14)), _rune_gold_mat if main_mode == 0 else _rune_teal_mat, Vector3(side * 10.36, b + 2.18, hz + 0.26), Vector3(0, 0, -7.0 * side), Vector3.ONE, "ObeliskSeam")
+			_add_scroll_glow(tile, Vector3(side * 10.4, b + 2.2, hz + 0.4), 1.0, _scroll_glow_gold_mat if main_mode == 0 else _scroll_glow_teal_mat, "ObeliskSeamGlow")
+		5:
+			var eye_mat: StandardMaterial3D = _rune_teal_mat if side < 0.0 else _scroll_crystal_rose_mat
+			var eye_glow: StandardMaterial3D = _scroll_glow_teal_mat if side < 0.0 else _scroll_glow_magenta_mat
+			for ex_abs in [9.42, 10.22]:
+				_tile_mi(tile, PixelArt.box(Vector3(0.48, 0.34, 0.12)), _iron_mat, Vector3(side * float(ex_abs), b + 1.46, hz + 0.84), Vector3(0, 0, -8.0 * side), Vector3.ONE, "SkullSocket")
+				_tile_mi(tile, PixelArt.box(Vector3(0.25, 0.15, 0.07)), eye_mat, Vector3(side * float(ex_abs), b + 1.46, hz + 0.91), Vector3(0, 0, -8.0 * side), Vector3.ONE, "SkullEye")
+			_add_scroll_glow(tile, Vector3(side * 9.82, b + 1.5, hz + 0.98), 1.25, eye_glow, "SkullEyeGlow")
+			_tile_mi(tile, PixelArt.box(Vector3(0.14, 0.14, 0.1)), _rune_gold_mat, Vector3(side * 9.8, b + 2.02, hz + 0.74), Vector3(0, 0, -10.0 * side), Vector3.ONE, "SkullBrowRune")
+			_add_scroll_glow(tile, Vector3(side * 9.8, b + 2.05, hz + 0.82), 0.7, _scroll_glow_gold_mat, "SkullBrowGlow")
+			_add_scroll_crystal_cluster(tile, Vector3(side * 8.48, b + 0.10, hz + 0.95), 0.68, 1, rng)
+		6:
+			_tile_mi(tile, PixelArt.box(Vector3(0.46, 0.14, 0.12)), _rune_gold_mat, Vector3(side * 10.0, b + 3.60, hz + 0.31), Vector3.ZERO, Vector3.ONE, "TowerRune")
+			_add_scroll_glow(tile, Vector3(side * 10.0, b + 2.95, hz + 0.72), 1.35, _scroll_glow_warm_mat, "BellGlow")
+			_add_scroll_banner(tile, Vector3(side * 8.42, b + 3.02, hz + 0.42), side, rng)
+			_add_scroll_banner(tile, Vector3(side * 11.68, b + 2.94, hz + 0.42), side, rng)
+			_add_scroll_crystal_cluster(tile, Vector3(side * 8.48, b + 0.10, hz - 0.95), 0.68, 2, rng)
+			var light := OmniLight3D.new()
+			light.name = "BellGlowLight"
+			light.light_color = Color("#ffb45c")
+			light.light_energy = 1.1
+			light.omni_range = 4.8
+			light.omni_attenuation = 1.8
+			light.shadow_enabled = false
+			light.position = Vector3(side * 10.0, b + 2.95, hz + 0.5)
+			tile.add_child(light)
 
 
 func _build_scroll_far_layer() -> void:
-	# Slow 0.22x parallax layer: giant distant citadel spires / leviathan arches on both flanks.
+	# Slow 0.22x parallax layer: giant distant citadel spires, arches and coloured beacons.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 88421
+	var glows: Array = [_scroll_glow_violet_mat, _scroll_glow_teal_mat, _scroll_glow_gold_mat, _scroll_glow_magenta_mat]
 	for i in SCROLL_TILE_COUNT:
 		var far := Node3D.new()
 		far.name = "ScrollFar_%d" % i
@@ -1339,49 +1478,60 @@ func _build_scroll_far_layer() -> void:
 		for side_v in [-1.0, 1.0]:
 			var side: float = float(side_v)
 			for k in 2:
-				var x_abs: float = 19.4 + float(k) * 4.2 + rng.randf_range(0.0, 1.5)
-				var bh: float = rng.randf_range(11.0, 17.5) if k == 0 else rng.randf_range(7.0, 11.5)
-				var br: float = rng.randf_range(2.3, 3.6)
+				var x_abs: float = 19.6 + float(k) * 4.5 + rng.randf_range(0.0, 1.6)
+				var bh: float = rng.randf_range(11.5, 18.0) if k == 0 else rng.randf_range(7.5, 12.0)
+				var br: float = rng.randf_range(2.2, 3.5)
 				var zz: float = rng.randf_range(-3.2, 3.2)
-				var col: Color = Color(0.25, 0.25, 0.47).lerp(Color(0.39, 0.37, 0.66), rng.randf_range(0.0, 0.55))
+				var col: Color = Color(0.28, 0.25, 0.52).lerp(Color(0.46, 0.38, 0.72), rng.randf_range(0.0, 0.65))
 				if k == 1:
 					col = col.darkened(0.12)
 				_sst_prism(st, Vector3(side * x_abs, -0.8, zz), br, br * 0.32, bh, 6, Vector3(0, rng.randf_range(0, 360), rng.randf_range(-6, 6)), col, true)
 				_sst_prism(st, Vector3(side * (x_abs - 2.7), -0.7, zz + rng.randf_range(-2.1, 2.1)), br * 0.55, br * 0.1, bh * 0.52, 5, Vector3(0, rng.randf_range(0, 360), rng.randf_range(-10, 10)), col.darkened(0.12), true)
+				if k == 0:
+					var top_y: float = -0.8 + bh
+					var gmat: StandardMaterial3D = glows[(i + (0 if side < 0.0 else 1)) % glows.size()]
+					var qm := QuadMesh.new()
+					qm.size = Vector2(1.7, 1.7)
+					qm.material = gmat
+					_tile_mi(far, qm, gmat, Vector3(side * (x_abs - 0.3), top_y + 0.35, zz + 0.2), Vector3.ZERO, Vector3.ONE, "FarBeacon")
 				if k == 0 and (i + (0 if side < 0.0 else 2)) % 3 == 0:
-					_sst_rib_arc(st, side, 18.3, 4.0, 8.4, -0.2, zz + 2.0, 1.0, 0.8, col.darkened(0.06), 0.1, PI * 0.9, 8)
+					_sst_rib_arc(st, side, 18.4, 4.0, 8.4, -0.2, zz + 2.0, 1.0, 0.8, col.darkened(0.06), 0.1, PI * 0.9, 8)
 		var mesh: ArrayMesh = st.commit()
 		_tile_mi(far, mesh, _rock_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "FarSilhouettes", false)
-		# a tiny violet beacon slit gives the far layer a sense of scale
-		if i % 2 == 0:
-			_tile_mi(far, PixelArt.box(Vector3(0.24, 1.7, 0.2)), _crystal_violet_mat, Vector3(20.6, 6.2 + float(i % 3) * 0.6, float(i % 5) - 2.0), Vector3(0, 0, -6), Vector3.ONE, "FarBeacon")
 		_scroll_far_tiles.append(far)
 
 
 func _build_scroll_atmosphere() -> void:
-	# Two side-only drifting motes emitters: nothing hugs the center play lane.
-	for side_v in [-1.0, 1.0]:
-		var side: float = float(side_v)
+	# Four side-only emitters (two per flank) keep the center lane clear and add warm/cool colour drift.
+	var specs: Array = [
+		[-1.0, 11.3, 2.2, 16, Color(0.38, 0.92, 0.94, 0.52), 0.28, "glow_soft"],
+		[-1.0, 10.4, 3.0, 9, Color(0.72, 0.48, 1.0, 0.44), 0.22, "glow_soft"],
+		[1.0, 11.3, 2.1, 16, Color(1.0, 0.66, 0.34, 0.52), 0.28, "glow_soft"],
+		[1.0, 10.4, 3.1, 9, Color(1.0, 0.42, 0.82, 0.40), 0.22, "glow_soft"],
+	]
+	for sp_i in specs.size():
+		var sp: Array = specs[sp_i]
+		var side: float = float(sp[0])
 		var motes := CPUParticles3D.new()
-		motes.name = "ScrollSideMotes_L" if side < 0.0 else "ScrollSideMotes_R"
-		motes.amount = 18
-		motes.lifetime = 7.5
+		motes.name = ("ScrollSideMotes_L" if side < 0.0 else "ScrollSideMotes_R") + "%d" % (sp_i % 2)
+		motes.amount = int(sp[3])
+		motes.lifetime = 7.2 + float(sp_i % 2) * 0.8
 		motes.preprocess = 7.5
-		motes.randomness = 0.9
+		motes.randomness = 0.92
 		motes.local_coords = true
 		motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-		motes.emission_box_extents = Vector3(3.2, 1.4, 13.8)
-		motes.position = Vector3(side * 11.2, 2.2, -6.0)
+		motes.emission_box_extents = Vector3(3.1, 1.5, 13.6)
+		motes.position = Vector3(side * float(sp[1]), float(sp[2]), -6.0)
 		motes.direction = Vector3(0, 1, 0)
-		motes.spread = 28.0
+		motes.spread = 30.0
 		motes.initial_velocity_min = 0.05
 		motes.initial_velocity_max = 0.24
 		motes.gravity = Vector3(0, 0.025, 0)
-		motes.scale_amount_min = 0.09
-		motes.scale_amount_max = 0.2
-		motes.color = Color(0.56, 0.86, 1.0, 0.46) if side < 0.0 else Color(1.0, 0.62, 0.42, 0.42)
+		motes.scale_amount_min = 0.08
+		motes.scale_amount_max = float(sp[5])
+		motes.color = sp[4]
 		motes.color_ramp = _soft_ramp()
-		motes.mesh = PixelArt.particle_mesh(0.28, "glow_soft", true)
+		motes.mesh = PixelArt.particle_mesh(0.28, str(sp[6]), true)
 		_scroll_root.add_child(motes)
 		_scroll_dust_nodes.append(motes)
 

@@ -60,7 +60,19 @@ func _run() -> void:
 	_check(_arena.is_scroll_layout() and _arena._scroll_tiles.size() == 7, "scroll_mode_uses_7_tile_pool")
 	_check(_arena._scroll_bg_tiles.size() == 7, "existing_near_parallax_layer_kept_7")
 	_check(_arena._scroll_far_tiles.size() == 7, "new_far_parallax_layer_has_7_tiles")
-	_check(_arena.SCROLL_SIDE_VARIANTS == 5, "five_side_scenery_variants")
+	_check(_arena.SCROLL_SIDE_VARIANTS == 7, "seven_side_scenery_variants")
+	_check(_arena.SCROLL_APRON_X1 == _arena.SCROLL_INNER_SHELF_X0 and _arena.SCROLL_INNER_SHELF_X1 == _arena.SCROLL_OUTER_SHELF_X0 and _arena.SCROLL_INNER_SHELF_TOP > 1.0 and _arena.SCROLL_OUTER_SHELF_TOP > _arena.SCROLL_INNER_SHELF_TOP, "clean_support_bands_apron_inner_outer_shelf")
+
+	var lane_rune_clear: bool = true
+	for tile in _arena._scroll_tiles:
+		for side_name in ["SideBatch_L", "SideBatch_R"]:
+			var b = tile.get_node_or_null(side_name)
+			if b != null and b is MeshInstance3D:
+				var bb: AABB = b.get_aabb()
+				# Merged batch AABB must stay beyond the apron/cliff boundary, not in the lane.
+				if bb.position.x > -7.0 and bb.position.x < 0.0:
+					lane_rune_clear = false
+	_check(lane_rune_clear, "merged_batches_never_cross_toward_center_lane")
 
 	var batch_ok: bool = true
 	var batch_count: int = 0
@@ -133,8 +145,8 @@ func _run() -> void:
 			lantern_nodes.append(sp)
 		elif str(sp.get("type", "")) == "banner":
 			banner_nodes.append(sp)
-	_check(lantern_nodes.size() >= 1 and banner_nodes.size() >= 4, "lanterns_and_banners_registered_for_sway", "lanterns=%d banners=%d" % [lantern_nodes.size(), banner_nodes.size()])
-	_check(_arena._scroll_dust_nodes.size() == 2, "two_side_only_mote_emitters_built")
+	_check(lantern_nodes.size() >= 2 and banner_nodes.size() >= 10, "lanterns_and_banners_registered_for_sway", "lanterns=%d banners=%d" % [lantern_nodes.size(), banner_nodes.size()])
+	_check(_arena._scroll_dust_nodes.size() == 4, "four_side_only_mote_emitters_built")
 
 	print("SCROLL_SIDES_RESULT pass=%d fail=%d" % [_pass, _fail])
 	_combat.queue_free()
