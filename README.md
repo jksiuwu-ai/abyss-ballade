@@ -1,5 +1,12 @@
 # LANTERN BELOW — 2.5D 地牢戰鬥 Prototype
 
+## ▶ 立即試玩（Browser Web Build）
+
+### **https://jksiuwu-ai.github.io/lantern-below/**
+
+> 用桌面版 Chrome / Edge / Firefox / Safari（支援 WebGL 2）打開上面條 link 即可遊玩，無需安裝。撳一下畫面 focus 後：`A / D` 移動、`Space` Nova Ward、`P / Esc` 暫停、`R` 重開。  
+> Web build 由 Godot 4.8 以 Compatibility renderer、single-threaded 模式匯出，部署喺 GitHub Pages（`gh-pages` branch）。
+
 原創 Godot 4.8（GDScript、Compatibility renderer）prototype：玩法平面係 2D，但場景、角色、波、特效全部用真 3D low-poly 幾何 + 程式生成 pixel 貼圖製作。
 本項目冇下載任何外部素材、冇 addon、冇 plugin、冇 C#；所有模型、貼圖、UI 字型、音效都係專案內原創生成。
 
@@ -15,9 +22,19 @@
 
 ## 快速開始
 
+- **直接玩**：https://jksiuwu-ai.github.io/lantern-below/
+- **GitHub repo**：https://github.com/jksiuwu-ai/lantern-below
 - 用 Godot 4.8 開啟 `C:\Users\user\lantern-below\project.godot`
 - 或者命令列：`Godot_v4.8-stable_win64.exe --path C:\Users\user\lantern-below`
 - 主場景：`res://scenes/combat/combat_scene.tscn`
+
+### 重新匯出 Web build
+
+```powershell
+$godot = "D:\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe"
+& $godot --headless --path "C:\Users\user\lantern-below" --export-release "Web" "build/web/index.html"
+# 然後將 build/web/* 同 .nojekyll 推上 gh-pages branch（GitHub Pages: gh-pages / root）
+```
 
 ### 操作
 
@@ -81,6 +98,8 @@
 
 ```text
 project.godot                              Compatibility, 1280x720, canvas_items, keep
+export_presets.cfg                        Web 匯出預設（single-threaded，無需 COOP/COEP header）
+icon.svg                                   原創 lantern-diamond app icon / favicon
 scenes/combat/combat_scene.tscn            主場景（節點結構跟足要求）
 scenes/combat/player.tscn
 scenes/combat/enemy.tscn
@@ -136,6 +155,7 @@ $proj  = "C:\Users\user\lantern-below"
 - `INPUT_TEST moved_right=true moved_left=true nova_ok=true`；`MELEE_TEST hp_before=100 hp_after=94 took_damage=true`。
 - `RESTART_TEST ok=true`；`PAUSE_RESTART_TEST paused=true ok=true`。
 - 全部 rendered 測試用 Godot 4.8 Compatibility / OpenGL 3.3 (NVIDIA) 截圖確認；headless `--import` 無 parse error。
+- Web build 已部署到 GitHub Pages 並用 headless Chromium（WebGL 2 / SwiftShader）實測：`https://jksiuwu-ai.github.io/lantern-below/` 成功載入 1280×720 canvas、無 console / page error；以真實鍵盤事件 `KeyD` 移動同 `Space` 觸發 Nova Ward 成功。
 - 測試後已清除 `user://lantern_below.cfg`，第一次打開會由 BEST 000000 / WAVE 01 開始。
 
 ## 目前限制 / 之後可以加
