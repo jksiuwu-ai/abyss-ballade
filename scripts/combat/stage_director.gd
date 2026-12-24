@@ -457,8 +457,8 @@ func _begin_boss_warning() -> void:
 		"boss_name": boss_name, "boss_kind": str(binfo.get("kind", "")),
 		"duration": boss_warning_total,
 	})
-	# Pre-boss tension: widen the arena (and camera pull-back) while the warning plays,
-	# so the boss arrives in the already-expanded arena.
+	# Pre-boss tension: widen the arena while the warning plays. Scroll mode slides the
+	# side scenery outward under a fixed camera; fixed legacy keeps scale + camera pull-back.
 	_begin_preboss_expansion()
 	if combat.hud != null and combat.hud.has_method("show_banner"):
 		var kicker: String = "警告 // 最終首領" if boss_is_final else "警告 // 小首領"
@@ -1072,7 +1072,8 @@ func _begin_preboss_expansion() -> void:
 		"total_duration": transition_expand_duration, "next_segment": segment_index + 2,
 		"next_title": next_def.title, "pre_boss": true,
 	})
-	if _has_combat_method("add_shake"):
+	# Scroll-mode widening is an in-world slide: keep the camera truly fixed (no shake).
+	if not scroll_driven and _has_combat_method("add_shake"):
 		combat.add_shake(0.18)
 	if _has_combat_method("_sfx"):
 		combat._sfx("arena_expand")
@@ -1108,7 +1109,7 @@ func _complete_preboss_expansion(snap_camera: bool = false) -> void:
 			"multiplier": arena_multiplier, "lane_half_width": arena_half_width,
 			"segment": segment_index + 2, "pre_boss": true,
 		})
-		if _has_combat_method("add_shake"):
+		if not scroll_driven and _has_combat_method("add_shake"):
 			combat.add_shake(0.26)
 		if _has_combat_method("arena_expand_fx"):
 			combat.arena_expand_fx(arena_half_width)

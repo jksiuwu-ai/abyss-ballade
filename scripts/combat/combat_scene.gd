@@ -684,6 +684,9 @@ func _apply_layout_for_run() -> void:
 		scroll_manager.lane_width = float(Data.BASE_LANE_HALF_WIDTH) * 2.0
 	if arena != null and arena.has_method("set_scroll_layout"):
 		arena.set_scroll_layout(scrolling)
+	if arena != null and scrolling and arena.has_method("set_scroll_lane_half_width"):
+		arena.scale = Vector3.ONE
+		arena.set_scroll_lane_half_width(lane_half_width)
 	if stage_director != null:
 		stage_director.scroll_driven = scrolling
 	if player != null and player.has_method("set_scroll_mode"):
@@ -710,6 +713,19 @@ func set_layout_mode(mode: String) -> String:
 		stage_director.set_scroll_driven(scrolling, progress_now)
 	if arena != null and arena.has_method("set_scroll_layout"):
 		arena.set_scroll_layout(scrolling)
+	# Sync framing immediately on F7: scroll keeps a fixed camera and widens the arena in-world;
+	# fixed legacy restores stage x-scale + stage camera zoom.
+	var stage_zoom: float = float(stage_director.definition.camera_zoom) if stage_director != null and stage_director.definition != null else 1.0
+	if scrolling:
+		if arena != null:
+			arena.scale = Vector3.ONE
+			if arena.has_method("set_scroll_lane_half_width"):
+				arena.set_scroll_lane_half_width(lane_half_width)
+		_set_camera_zoom_target(1.0, true)
+	else:
+		if arena != null:
+			arena.scale = Vector3(lane_half_width / float(Data.BASE_LANE_HALF_WIDTH), 1.0, 1.0)
+		_set_camera_zoom_target(stage_zoom, true)
 	if player != null and player.has_method("set_scroll_mode"):
 		player.set_scroll_mode(scrolling)
 		if was_playing and player.has_method("clamp_to_current_bounds"):
@@ -728,15 +744,22 @@ func get_stage_camera_zoom_target() -> float:
 	return _cam_zoom_target
 
 
-## Apply the live arena width multiplier + camera framing. Called only by StageDirector.
+## Apply live arena width. Scroll mode widens in-world (side groups slide out, fixed
+## camera); fixed legacy mode keeps the old x-scale + camera zoom framing.
 func apply_arena_framing(half_w: float, zoom: float, snap: bool = false) -> void:
 	var base_half: float = float(Data.BASE_LANE_HALF_WIDTH)
 	lane_half_width = clampf(half_w, base_half, base_half * 3.0)
+	var scroll_arena: bool = layout_mode == "scroll" and arena != null and arena.has_method("set_scroll_lane_half_width")
 	if arena != null:
-		arena.scale = Vector3(lane_half_width / base_half, 1.0, 1.0)
+		if scroll_arena:
+			arena.scale = Vector3.ONE
+			arena.set_scroll_lane_half_width(lane_half_width)
+		else:
+			arena.scale = Vector3(lane_half_width / base_half, 1.0, 1.0)
 	if scroll_manager != null:
 		scroll_manager.lane_width = lane_half_width * 2.0
-	_set_camera_zoom_target(zoom, snap)
+	# Scroll expansion never zooms the camera; legacy fixed mode retains stage zoom.
+	_set_camera_zoom_target(1.0 if layout_mode == "scroll" else zoom, snap)
 	_update_scroll_top_boundary()
 
 

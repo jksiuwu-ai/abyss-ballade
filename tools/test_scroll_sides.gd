@@ -63,10 +63,11 @@ func _run() -> void:
 	_check(_arena.SCROLL_SIDE_VARIANTS == 7, "seven_side_scenery_variants")
 	_check(_arena.SCROLL_APRON_X1 == _arena.SCROLL_INNER_SHELF_X0 and _arena.SCROLL_INNER_SHELF_X1 == _arena.SCROLL_OUTER_SHELF_X0 and _arena.SCROLL_INNER_SHELF_TOP > 1.0 and _arena.SCROLL_OUTER_SHELF_TOP > _arena.SCROLL_INNER_SHELF_TOP, "clean_support_bands_apron_inner_outer_shelf")
 
+	_check(_arena._scroll_left_pivots.size() == 7 and _arena._scroll_right_pivots.size() == 7, "each_tile_has_left_and_right_side_pivots")
 	var lane_rune_clear: bool = true
 	for tile in _arena._scroll_tiles:
-		for side_name in ["SideBatch_L", "SideBatch_R"]:
-			var b = tile.get_node_or_null(side_name)
+		for batch_path in ["ScrollSide_L/SideBatch_L", "ScrollSide_R/SideBatch_R"]:
+			var b = tile.get_node_or_null(batch_path)
 			if b != null and b is MeshInstance3D:
 				var bb: AABB = b.get_aabb()
 				# Merged batch AABB must stay beyond the apron/cliff boundary, not in the lane.
@@ -78,8 +79,8 @@ func _run() -> void:
 	var batch_count: int = 0
 	var batch_names: Dictionary = {}
 	for tile in _arena._scroll_tiles:
-		for side_name in ["SideBatch_L", "SideBatch_R"]:
-			var b = tile.get_node_or_null(side_name)
+		for batch_path in ["ScrollSide_L/SideBatch_L", "ScrollSide_R/SideBatch_R"]:
+			var b = tile.get_node_or_null(batch_path)
 			if b == null or not (b is MeshInstance3D) or b.mesh == null or b.mesh.get_surface_count() == 0:
 				batch_ok = false
 			else:
@@ -87,13 +88,17 @@ func _run() -> void:
 				batch_names[str(b.name)] = true
 	_check(batch_ok and batch_count == 14, "one_merged_static_batch_per_flank_per_tile", "count=%d" % batch_count)
 
-	# Every new decorative mesh must stay beyond the inner cliff foot (outside lane + curb).
+	# Decorative side nodes must stay outside the playable lane. Some old apron props
+	# (banner arms/cloths) overhang the curb above head height, so they only need to stay
+	# beyond the ?6.6 playable half-width; merged batches + far scenery clear the cliff foot.
 	var prefixes: Array = ["SideBatch_", "SideCrystal", "Banner", "Lantern", "FarSilhouettes", "FarBeacon"]
 	var min_x: float = 999.0
 	var min_node: String = ""
+	var min_cliff_x: float = 999.0
+	var min_cliff_node: String = ""
 	var checked: int = 0
 	for tile in _arena._scroll_tiles:
-		for ch in tile.get_children():
+		for ch in tile.find_children("*", "", true, false):
 			var nm: String = str(ch.name)
 			var is_decor: bool = false
 			for px in prefixes:
@@ -108,13 +113,20 @@ func _run() -> void:
 				if mx < min_x:
 					min_x = mx
 					min_node = nm
+				if nm.begins_with("SideBatch_") and mx < min_cliff_x:
+					min_cliff_x = mx
+					min_cliff_node = nm
 	for far in _arena._scroll_far_tiles:
 		var fx: float = _node_min_abs_x(far)
 		checked += 1
 		if fx < min_x:
 			min_x = fx
 			min_node = str(far.name)
-	_check(checked > 20 and min_x >= 7.15, "all_side_scenery_stays_outside_playable_lane", "checked=%d min_abs_x=%.3f node=%s" % [checked, min_x, min_node])
+		if fx < min_cliff_x:
+			min_cliff_x = fx
+			min_cliff_node = str(far.name)
+	_check(checked > 20 and min_x >= 6.6, "all_side_scenery_outside_playable_lane", "checked=%d min_abs_x=%.3f node=%s" % [checked, min_x, min_node])
+	_check(checked > 20 and min_cliff_x >= 7.15, "merged_side_batches_and_far_layer_beyond_inner_cliff_foot", "min_abs_x=%.3f node=%s" % [min_cliff_x, min_cliff_node])
 
 	var collisions: Array = _arena._scroll_root.find_children("*", "CollisionObject3D", true, false)
 	_check(collisions.is_empty(), "side_scenery_adds_no_physics_collision")

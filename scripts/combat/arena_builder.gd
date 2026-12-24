@@ -35,6 +35,14 @@ var _scroll_tiles: Array[Node3D] = []
 var _scroll_bg_tiles: Array[Node3D] = []
 var _scroll_far_tiles: Array[Node3D] = []
 var _scroll_dust_nodes: Array[CPUParticles3D] = []
+var _scroll_left_pivots: Array[Node3D] = []
+var _scroll_right_pivots: Array[Node3D] = []
+var _scroll_far_left_pivots: Array[Node3D] = []
+var _scroll_far_right_pivots: Array[Node3D] = []
+var _scroll_lane_half: float = 6.6
+var _scroll_wing_mat: StandardMaterial3D = null
+var _scroll_wing_mesh_l: ArrayMesh = null
+var _scroll_wing_mesh_r: ArrayMesh = null
 var _scroll_energy_mat: StandardMaterial3D = null
 var _scroll_energy_glow_mat: StandardMaterial3D = null
 var _scroll_energy_flash: float = 0.0
@@ -67,6 +75,12 @@ var _scroll_built: bool = false
 
 ## Scrolling-mode side scenery: 7 deterministic compositions covering every pooled tile.
 const SCROLL_SIDE_VARIANTS := 7
+## Physical lane widening: side groups slide outward and reveal extra floor; nothing is scaled.
+const SCROLL_BASE_LANE_HALF := 6.6
+const SCROLL_FLOOR_WING_X0 := 6.8
+const SCROLL_FLOOR_WING_WIDTH := 2.95
+const SCROLL_MAX_WIDEN := 3.0
+const SCROLL_FAR_SHIFT_FRACTION := 0.55
 ## Clear horizontal/vertical bands keep apron clutter, monuments and cliffs from overlapping.
 const SCROLL_APRON_X0 := 6.80
 const SCROLL_APRON_X1 := 7.80
@@ -741,6 +755,7 @@ func _setup_scroll_materials() -> void:
 	_scroll_cliff_mat = PixelArt.material(Color(0.30, 0.31, 0.58), {"tex": "rock", "roughness": 0.96, "specular": 0.18})
 	_scroll_cliff_far_mat = PixelArt.material(Color(0.17, 0.18, 0.40), {"tex": "rock", "roughness": 0.98, "specular": 0.10})
 	_scroll_apron_mat = PixelArt.material(Color(0.38, 0.36, 0.62), {"tex": "floor", "uv": Vector3((SCROLL_APRON_X1 - SCROLL_APRON_X0) / TILE_PERIOD, SCROLL_TILE_LEN / TILE_PERIOD, 1.0), "roughness": 0.95})
+	_scroll_wing_mat = PixelArt.material(Color(0.78, 0.80, 0.92), {"tex": "floor", "roughness": 0.96})
 	_scroll_banner_warm_mat = PixelArt.material(Color(1.0, 0.80, 0.58), {"tex": "banner", "alpha_scissor": true, "mipmaps": false, "double_sided": true, "roughness": 0.9, "emission": Color("#c98235"), "energy": 0.22})
 	_scroll_banner_violet_mat = PixelArt.material(Color(0.86, 0.68, 1.0), {"tex": "banner", "alpha_scissor": true, "mipmaps": false, "double_sided": true, "roughness": 0.9, "emission": Color("#8a4fd8"), "energy": 0.24})
 	_scroll_flame_mat = PixelArt.material(Color(1, 1, 1), {"tex": "flame", "unshaded": true, "alpha": true, "double_sided": true, "billboard": true, "mipmaps": false, "priority": 2})
@@ -782,10 +797,15 @@ func _ensure_scroll_arena() -> void:
 		return
 	_scroll_built = true
 	_setup_scroll_materials()
+	_ensure_scroll_wing_meshes()
 	_scroll_root = Node3D.new()
 	_scroll_root.name = "ScrollArena"
 	add_child(_scroll_root)
-	# Seven pooled moving corridor tiles, five deterministic side compositions cycling.
+	_scroll_left_pivots.clear()
+	_scroll_right_pivots.clear()
+	_scroll_far_left_pivots.clear()
+	_scroll_far_right_pivots.clear()
+	# Seven pooled moving corridor tiles, seven deterministic side compositions cycling.
 	for i in SCROLL_TILE_COUNT:
 		var variant: int = i % SCROLL_SIDE_VARIANTS
 		var tile := _build_scroll_tile(variant, i)
@@ -798,6 +818,63 @@ func _ensure_scroll_arena() -> void:
 	_build_scroll_atmosphere()
 	_build_scroll_energy_wall()
 	_build_scroll_gate_seal()
+	set_scroll_lane_half_width(_scroll_lane_half)
+
+
+## Width-anchored floor strips revealed as the side groups slide outward. UVs use world
+## coordinates so the paving pattern continues seamlessly from the fixed lane floor.
+func _scroll_floor_wing_mesh(side: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half_l: float = SCROLL_TILE_LEN * 0.5
+	var x0: float = SCROLL_FLOOR_WING_X0
+	var x1: float = SCROLL_FLOOR_WING_X0 + SCROLL_FLOOR_WING_WIDTH
+	var xs0: float = side * x0
+	var xs1: float = side * x1
+	# Keep consistent winding for +Y-facing quads regardless of mirrored side.
+	var a0 := Vector3(minf(xs0, xs1), 0.0, -half_l)
+	var a1 := Vector3(maxf(xs0, xs1), 0.0, -half_l)
+	var a2 := Vector3(maxf(xs0, xs1), 0.0, half_l)
+	var a3 := Vector3(minf(xs0, xs1), 0.0, half_l)
+	var verts: Array[Vector3] = [a0, a1, a2, a0, a2, a3]
+	for v in verts:
+		st.set_normal(Vector3(0.0, 1.0, 0.0))
+		st.set_uv(Vector2(v.x / TILE_PERIOD, (v.z + half_l) / TILE_PERIOD))
+		st.add_vertex(v)
+	return st.commit()
+
+
+func _ensure_scroll_wing_meshes() -> void:
+	if _scroll_wing_mesh_l != null and _scroll_wing_mesh_r != null:
+		return
+	_scroll_wing_mesh_l = _scroll_floor_wing_mesh(-1.0)
+	_scroll_wing_mesh_r = _scroll_floor_wing_mesh(1.0)
+
+
+## Moves the two side groups outward/inward without scaling any geometry. The fixed floor
+## wings become visible in the gap, giving an in-world widening instead of a camera pullback.
+func set_scroll_lane_half_width(half_w: float) -> void:
+	_scroll_lane_half = clampf(half_w, SCROLL_BASE_LANE_HALF, SCROLL_BASE_LANE_HALF + SCROLL_MAX_WIDEN)
+	var delta: float = _scroll_lane_half - SCROLL_BASE_LANE_HALF
+	for n in _scroll_left_pivots:
+		if n != null and is_instance_valid(n):
+			n.position.x = -delta
+	for n in _scroll_right_pivots:
+		if n != null and is_instance_valid(n):
+			n.position.x = delta
+	# Distant layer follows at ~55% of the slide so depth stays layered and the outer
+	# cliffs never swallow the far citadel silhouettes.
+	var far_delta: float = delta * SCROLL_FAR_SHIFT_FRACTION
+	for n in _scroll_far_left_pivots:
+		if n != null and is_instance_valid(n):
+			n.position.x = -far_delta
+	for n in _scroll_far_right_pivots:
+		if n != null and is_instance_valid(n):
+			n.position.x = far_delta
+
+
+func get_scroll_lane_half_width() -> float:
+	return _scroll_lane_half
 
 
 func _tile_mi(parent: Node, mesh: Mesh, mat: Material, pos: Vector3, rot: Vector3 = Vector3.ZERO, scl: Vector3 = Vector3.ONE, node_name: String = "", shadow: bool = false) -> MeshInstance3D:
@@ -820,29 +897,42 @@ func _build_scroll_tile(variant: int, _index: int) -> Node3D:
 	# Lane floor + center runner (texture repeats exactly 2x along 9.2u so seams vanish).
 	_tile_mi(tile, PixelArt.quad_plane(FLOOR_WIDTH, SCROLL_TILE_LEN), _scroll_floor_mat, Vector3(0, 0.0, 0), Vector3.ZERO, Vector3.ONE, "LaneFloor")
 	_tile_mi(tile, PixelArt.quad_plane(3.16, SCROLL_TILE_LEN), _scroll_runner_mat, Vector3(0, 0.015, 0), Vector3.ZERO, Vector3.ONE, "CenterRunner")
+	# Fixed extension floor strips (hidden under the shelves at base width, revealed as sides slide out).
+	_ensure_scroll_wing_meshes()
+	_tile_mi(tile, _scroll_wing_mesh_l, _scroll_wing_mat, Vector3(0.0, -0.0045, 0.0), Vector3.ZERO, Vector3.ONE, "FloorWingL")
+	_tile_mi(tile, _scroll_wing_mesh_r, _scroll_wing_mat, Vector3(0.0, -0.0045, 0.0), Vector3.ZERO, Vector3.ONE, "FloorWingR")
+	var left_root := Node3D.new()
+	left_root.name = "ScrollSide_L"
+	tile.add_child(left_root)
+	_scroll_left_pivots.append(left_root)
+	var right_root := Node3D.new()
+	right_root.name = "ScrollSide_R"
+	tile.add_child(right_root)
+	_scroll_right_pivots.append(right_root)
 	for side_v in [-1.0, 1.0]:
 		var side: float = float(side_v)
-		_tile_mi(tile, PixelArt.box(Vector3(0.24, 0.13, SCROLL_TILE_LEN + 0.06)), _stone_dark_mat, Vector3(side * 6.68, 0.065, 0), Vector3.ZERO, Vector3.ONE, "Curb", true)
+		var host: Node3D = left_root if side < 0.0 else right_root
+		_tile_mi(host, PixelArt.box(Vector3(0.24, 0.13, SCROLL_TILE_LEN + 0.06)), _stone_dark_mat, Vector3(side * 6.68, 0.065, 0), Vector3.ZERO, Vector3.ONE, "Curb", true)
 		for bi in 4:
 			var bz: float = -half_l + 1.15 + float(bi) * 2.3
-			_tile_mi(tile, PixelArt.box(Vector3(0.34, 0.2, 0.42)), _stone_mat, Vector3(side * 6.68, 0.1, bz), Vector3.ZERO, Vector3.ONE, "CurbBlock")
+			_tile_mi(host, PixelArt.box(Vector3(0.34, 0.2, 0.42)), _stone_mat, Vector3(side * 6.68, 0.1, bz), Vector3.ZERO, Vector3.ONE, "CurbBlock")
 		for ti in 4:
 			var tz: float = -half_l + 1.15 + float(ti) * 2.3
 			var tick_mat: StandardMaterial3D = _rune_teal_mat if ((ti + variant) % 4 != 3) else _rune_gold_mat
 			var w: float = 0.34 if ((ti % 2) == 0) else 0.22
-			_tile_mi(tile, PixelArt.box(Vector3(0.075, 0.02, w)), tick_mat, Vector3(side * 6.4, 0.03, tz), Vector3.ZERO, Vector3.ONE, "RuneTick")
+			_tile_mi(host, PixelArt.box(Vector3(0.075, 0.02, w)), tick_mat, Vector3(side * 6.4, 0.03, tz), Vector3.ZERO, Vector3.ONE, "RuneTick")
 			if ti % 2 == 0:
-				_tile_mi(tile, PixelArt.box(Vector3(0.18, 0.02, 0.075)), tick_mat, Vector3(side * 6.33, 0.03, tz), Vector3.ZERO, Vector3.ONE, "RuneTickNub")
+				_tile_mi(host, PixelArt.box(Vector3(0.18, 0.02, 0.075)), tick_mat, Vector3(side * 6.33, 0.03, tz), Vector3.ZERO, Vector3.ONE, "RuneTickNub")
 		# Low apron floor outside the curb (x 6.80..7.80): all ground-level clutter stands here.
 		var apron_w: float = SCROLL_APRON_X1 - SCROLL_APRON_X0
-		_tile_mi(tile, PixelArt.quad_plane(apron_w, SCROLL_TILE_LEN), _scroll_apron_mat, Vector3(side * (SCROLL_APRON_X0 + apron_w * 0.5), -0.012, 0.0), Vector3.ZERO, Vector3.ONE, "ApronFloor")
+		_tile_mi(host, PixelArt.quad_plane(apron_w, SCROLL_TILE_LEN), _scroll_apron_mat, Vector3(side * (SCROLL_APRON_X0 + apron_w * 0.5), -0.0015, 0.0), Vector3.ZERO, Vector3.ONE, "ApronFloor")
 		# Two clear solid tiers: inner plateau top y=1.30 (x 7.80..12.10), outer plateau top y=2.20 (x 12.10..16.80).
 		var inner_w: float = SCROLL_INNER_SHELF_X1 - SCROLL_INNER_SHELF_X0
 		var inner_h: float = SCROLL_INNER_SHELF_TOP + 0.70
-		_tile_mi(tile, PixelArt.box(Vector3(inner_w, inner_h, SCROLL_TILE_LEN + 0.24)), _scroll_cliff_mat, Vector3(side * (SCROLL_INNER_SHELF_X0 + inner_w * 0.5), (SCROLL_INNER_SHELF_TOP - 0.70) * 0.5, 0.0), Vector3.ZERO, Vector3.ONE, "CliffShelfInner", true)
+		_tile_mi(host, PixelArt.box(Vector3(inner_w, inner_h, SCROLL_TILE_LEN + 0.24)), _scroll_cliff_mat, Vector3(side * (SCROLL_INNER_SHELF_X0 + inner_w * 0.5), (SCROLL_INNER_SHELF_TOP - 0.70) * 0.5, 0.0), Vector3.ZERO, Vector3.ONE, "CliffShelfInner", true)
 		var outer_w: float = SCROLL_OUTER_SHELF_X1 - SCROLL_OUTER_SHELF_X0
 		var outer_h: float = SCROLL_OUTER_SHELF_TOP + 0.60
-		_tile_mi(tile, PixelArt.box(Vector3(outer_w, outer_h, SCROLL_TILE_LEN + 0.24)), _scroll_cliff_far_mat, Vector3(side * (SCROLL_OUTER_SHELF_X0 + outer_w * 0.5), (SCROLL_OUTER_SHELF_TOP - 0.60) * 0.5, 0.0), Vector3.ZERO, Vector3.ONE, "CliffShelfFar", false)
+		_tile_mi(host, PixelArt.box(Vector3(outer_w, outer_h, SCROLL_TILE_LEN + 0.24)), _scroll_cliff_far_mat, Vector3(side * (SCROLL_OUTER_SHELF_X0 + outer_w * 0.5), (SCROLL_OUTER_SHELF_TOP - 0.60) * 0.5, 0.0), Vector3.ZERO, Vector3.ONE, "CliffShelfFar", false)
 		# Inner plateau rocks: exactly two columns, one in each z pocket outside the hero bay.
 		for slot in 2:
 			var base_r: float = rng.randf_range(0.76, 0.94)
@@ -852,9 +942,9 @@ func _build_scroll_tile(variant: int, _index: int) -> Node3D:
 			var shade: float = rng.randf_range(0.9, 1.06)
 			var col_data: Dictionary = _make_rock_column(base_r, base_r * rng.randf_range(0.44, 0.60), height, 6, Color(0.38, 0.34, 0.62) * shade, Color(0.68, 0.58, 0.94) * shade, Color(0.34, 0.64, 0.52) * shade)
 			var ny: float = SCROLL_INNER_SHELF_TOP - 0.18
-			_tile_mi(tile, col_data.mesh, _rock_mat, Vector3(side * cx_abs, ny, zc), Vector3.ZERO, Vector3.ONE, "Cliff_L0", true)
+			_tile_mi(host, col_data.mesh, _rock_mat, Vector3(side * cx_abs, ny, zc), Vector3.ZERO, Vector3.ONE, "Cliff_L0", true)
 			if (slot + variant + (0 if side < 0.0 else 1)) % 2 == 0:
-				_add_tile_crystal(tile, Vector3(side * cx_abs, ny, zc) + (col_data.top as Vector3), side, rng, rng.randf_range(0.58, 0.78), variant)
+				_add_tile_crystal(host, Vector3(side * cx_abs, ny, zc) + (col_data.top as Vector3), side, rng, rng.randf_range(0.58, 0.78), variant)
 		# Outer plateau rocks: three evenly spaced columns (z spacing 3.15 > max diameter, no mutual overlap).
 		for j in 3:
 			var z1: float = -3.15 + float(j) * 3.15
@@ -864,9 +954,9 @@ func _build_scroll_tile(variant: int, _index: int) -> Node3D:
 			var sh1: float = rng.randf_range(0.84, 1.0)
 			var cd1: Dictionary = _make_rock_column(r1, r1 * rng.randf_range(0.44, 0.60), h1, 7, Color(0.32, 0.30, 0.58) * sh1, Color(0.58, 0.52, 0.88) * sh1, Color(0.28, 0.55, 0.48) * sh1)
 			var ny1: float = SCROLL_OUTER_SHELF_TOP - 0.18
-			_tile_mi(tile, cd1.mesh, _rock_mat, Vector3(side * cx1, ny1, z1), Vector3.ZERO, Vector3.ONE, "Cliff_L1", false)
+			_tile_mi(host, cd1.mesh, _rock_mat, Vector3(side * cx1, ny1, z1), Vector3.ZERO, Vector3.ONE, "Cliff_L1", false)
 			if j == 1 and (variant + (0 if side < 0.0 else 1)) % 3 == 0:
-				_add_tile_crystal(tile, Vector3(side * cx1, ny1, z1) + (cd1.top as Vector3), side, rng, rng.randf_range(0.62, 0.82), variant)
+				_add_tile_crystal(host, Vector3(side * cx1, ny1, z1) + (cd1.top as Vector3), side, rng, rng.randf_range(0.62, 0.82), variant)
 		# Distant ridge columns beyond the outer plateau.
 		for j in 2:
 			var z2: float = -2.35 + float(j) * 4.70
@@ -875,9 +965,9 @@ func _build_scroll_tile(variant: int, _index: int) -> Node3D:
 			var h2: float = rng.randf_range(3.0, 3.9)
 			var sh2: float = rng.randf_range(0.66, 0.82)
 			var cd2: Dictionary = _make_rock_column(r2, r2 * rng.randf_range(0.4, 0.58), h2, 7, Color(0.24, 0.24, 0.48) * sh2, Color(0.44, 0.42, 0.76) * sh2, Color(0.24, 0.42, 0.46) * sh2)
-			_tile_mi(tile, cd2.mesh, _rock_mat, Vector3(side * cx2, 1.32, z2), Vector3.ZERO, Vector3.ONE, "Cliff_L2", false)
+			_tile_mi(host, cd2.mesh, _rock_mat, Vector3(side * cx2, 1.32, z2), Vector3.ZERO, Vector3.ONE, "Cliff_L2", false)
 		# One merged landmark + apron clutter batch per flank, plus sparse emissive accents.
-		_add_scroll_side_scenery(tile, side, variant, hz, rng)
+		_add_scroll_side_scenery(host, side, variant, hz, rng)
 	# Tall apron props (braziers / pillars / banners) are placed in their own reserved z slots.
 	_scroll_tile_props(tile, variant, rng)
 	return tile
@@ -969,16 +1059,19 @@ func _scroll_tile_props(tile: Node3D, variant: int, rng: RandomNumberGenerator) 
 	]
 	for si in 2:
 		var side: float = -1.0 if si == 0 else 1.0
+		var host: Node3D = tile.get_node_or_null("ScrollSide_L") if si == 0 else tile.get_node_or_null("ScrollSide_R")
+		if host == null:
+			host = tile
 		var kinds: Array = left_kinds[variant % left_kinds.size()] if si == 0 else right_kinds[variant % right_kinds.size()]
 		for zi in 2:
 			var zpos: float = -3.55 if zi == 0 else 3.55
 			var kind: String = str(kinds[zi])
 			if kind == "brazier":
-				_add_scroll_brazier(tile, Vector3(side * 7.24, 0.0, zpos), variant * 4 + si * 2 + zi)
+				_add_scroll_brazier(host, Vector3(side * 7.24, 0.0, zpos), variant * 4 + si * 2 + zi)
 			elif kind == "pillar":
-				_add_scroll_pillar(tile, Vector3(side * 7.30, 0.0, zpos), rng.randf_range(1.45, 1.95), side * rng.randf_range(3.0, 5.5))
+				_add_scroll_pillar(host, Vector3(side * 7.30, 0.0, zpos), rng.randf_range(1.45, 1.95), side * rng.randf_range(3.0, 5.5))
 			else:
-				_add_scroll_banner_post(tile, Vector3(side * 7.42, 0.0, zpos), side, rng)
+				_add_scroll_banner_post(host, Vector3(side * 7.42, 0.0, zpos), side, rng)
 
 
 # ---------------------------------------------------------------------------
@@ -1473,10 +1566,17 @@ func _build_scroll_far_layer() -> void:
 		var z0: float = -18.6 + float(i) * SCROLL_TILE_LEN
 		far.position = Vector3(0, 0, z0)
 		_scroll_root.add_child(far)
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for side_v in [-1.0, 1.0]:
 			var side: float = float(side_v)
+			var flank := Node3D.new()
+			flank.name = "FarFlank_L" if side < 0.0 else "FarFlank_R"
+			far.add_child(flank)
+			if side < 0.0:
+				_scroll_far_left_pivots.append(flank)
+			else:
+				_scroll_far_right_pivots.append(flank)
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
 			for k in 2:
 				var x_abs: float = 19.6 + float(k) * 4.5 + rng.randf_range(0.0, 1.6)
 				var bh: float = rng.randf_range(11.5, 18.0) if k == 0 else rng.randf_range(7.5, 12.0)
@@ -1493,11 +1593,11 @@ func _build_scroll_far_layer() -> void:
 					var qm := QuadMesh.new()
 					qm.size = Vector2(1.7, 1.7)
 					qm.material = gmat
-					_tile_mi(far, qm, gmat, Vector3(side * (x_abs - 0.3), top_y + 0.35, zz + 0.2), Vector3.ZERO, Vector3.ONE, "FarBeacon")
+					_tile_mi(flank, qm, gmat, Vector3(side * (x_abs - 0.3), top_y + 0.35, zz + 0.2), Vector3.ZERO, Vector3.ONE, "FarBeacon")
 				if k == 0 and (i + (0 if side < 0.0 else 2)) % 3 == 0:
 					_sst_rib_arc(st, side, 18.4, 4.0, 8.4, -0.2, zz + 2.0, 1.0, 0.8, col.darkened(0.06), 0.1, PI * 0.9, 8)
-		var mesh: ArrayMesh = st.commit()
-		_tile_mi(far, mesh, _rock_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "FarSilhouettes", false)
+			var mesh: ArrayMesh = st.commit()
+			_tile_mi(flank, mesh, _rock_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "FarSilhouettes", false)
 		_scroll_far_tiles.append(far)
 
 

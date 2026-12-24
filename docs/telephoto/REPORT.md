@@ -1,5 +1,7 @@
 # Mild Telephoto Camera (減弱近大遠小)
 
+> 後續更新：卷軸模式已改為固定 30° 鏡頭＋場邊外移擴闊（唔再跟 stage zoom），詳見 `../scroll_expansion/REPORT.md`。本文保留為 4f4ba44 當時嘅紀錄；固定 legacy 模式仍使用本文所述嘅 stage zoom。
+
 ## 做法
 
 - 鏡頭保持 Perspective，唔係正交，保留立體感。

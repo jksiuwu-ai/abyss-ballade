@@ -352,43 +352,53 @@ func _test_dynamic_top_boundary_zoom_and_pressure() -> void:
 	var wall_root = _arena._scroll_root.get_node_or_null("ScrollEnergyWall") if _arena._scroll_root != null else null
 	var inset: float = float(_sm.top_boundary_inset)
 	var base_ground: float = float(_combat.get_screen_top_ground_z())
+	var base_bottom: float = float(_combat.get_screen_bottom_ground_z())
 	var base_boundary: float = float(_sm.top_boundary_z)
+	var base_escape: float = float(_sm.escape_z)
+	var cam0: Vector3 = _combat.camera.position
+	var rot0: Vector3 = _combat.camera.rotation
+	var fov0: float = float(_combat.camera.fov)
+	var pmin0: float = float(_combat.get_player_min_z())
+	var pmax0: float = float(_combat.get_player_max_z())
 	_check(_near(base_boundary, base_ground + inset, 0.001), "base_boundary_equals_screen_top_plus_inset", "ground=%.3f boundary=%.3f" % [base_ground, base_boundary])
-	# Stage 2 zoom (1.22): camera pulls back, boundary + wall + spawn line move farther up-screen.
+	# Stage 2 scroll expansion: sides slide out, camera/ground window stays fixed.
 	_combat.apply_arena_framing(float(Data.BASE_LANE_HALF_WIDTH) * 1.2, 1.22, true)
 	var ground_122: float = float(_combat.get_screen_top_ground_z())
-	_check(ground_122 < base_ground - 8.0, "screen_top_ground_moves_far_under_zoom_1_22", "base=%.3f zoom122=%.3f" % [base_ground, ground_122])
-	_check(_near(float(_sm.top_boundary_z), ground_122 + inset, 0.001) and float(_sm.top_boundary_z) < base_boundary - 8.0, "top_boundary_tracks_zoom_1_22", "ground=%.4f boundary=%.4f" % [ground_122, float(_sm.top_boundary_z)])
-	_check(wall_root != null and _near(float(wall_root.position.z), float(_sm.top_boundary_z), 0.001), "energy_wall_at_screen_end_zoom_1_22", "wall=%.4f" % (float(wall_root.position.z) if wall_root != null else 0.0))
-	_check(_near(float(_combat.get_ball_top_z()), float(_sm.top_boundary_z), 0.001) and _near(float(_combat.ball_pool.get_top_limit(0.0)), float(_sm.top_boundary_z), 0.001), "ball_bounce_boundary_tracks_zoom_1_22")
-	_check(_near(float(_combat.get_enemy_zone_bounds().x), float(_sm.top_boundary_z) - float(_sm.spawn_distance), 0.001) and float(_sm.get_spawn_z()) < ground_122, "spawn_line_beyond_screen_at_zoom_1_22", "spawn=%.4f screen_top=%.4f" % [float(_sm.get_spawn_z()), ground_122])
 	var bottom_122: float = float(_combat.get_screen_bottom_ground_z())
-	_check(_tile_coverage_ok(tiles, ground_122, bottom_122), "tile_pool_covers_full_screen_at_zoom_1_22", "top=%.3f bottom=%.3f" % [ground_122, bottom_122])
-	var escape_122: float = bottom_122 + float(_sm.escape_margin)
-	_check(_near(float(_sm.escape_z), escape_122, 0.001) and float(_sm.escape_z) > 10.5 and float(_sm.escape_z) < 11.4, "escape_line_tracks_zoom_1_22_screen_bottom", "escape=%.4f expected=%.4f" % [float(_sm.escape_z), escape_122])
-	# Stage 3 zoom (1.30): still no exposed tile edge above the lane.
+	_check(_combat.camera.position.is_equal_approx(cam0) and _combat.camera.rotation.is_equal_approx(rot0) and _near(float(_combat.camera.fov), fov0, 0.0001) and _near(float(_combat._cam_zoom_target), 1.0, 0.001), "stage2_scroll_expansion_keeps_fixed_telephoto_camera", "pos=%s fov=%.2f zoomT=%.2f" % [str(_combat.camera.position), float(_combat.camera.fov), float(_combat._cam_zoom_target)])
+	_check(_near(float(_arena.scale.x), 1.0, 0.0001) and _near(float(_arena._scroll_left_pivots[0].position.x), -1.32, 0.001) and _near(float(_arena._scroll_right_pivots[0].position.x), 1.32, 0.001), "stage2_scroll_expansion_slides_sides_out_1_32_no_scale")
+	_check(_near(ground_122, base_ground, 0.001) and _near(bottom_122, base_bottom, 0.001), "visible_ground_window_unchanged_at_stage2_expansion", "base=(%.3f,%.3f) stage2=(%.3f,%.3f)" % [base_ground, base_bottom, ground_122, bottom_122])
+	_check(_near(float(_sm.top_boundary_z), base_boundary, 0.001) and wall_root != null and _near(float(wall_root.position.z), float(_sm.top_boundary_z), 0.001), "top_boundary_and_wall_unchanged_at_stage2_expansion", "boundary=%.4f wall=%.4f" % [float(_sm.top_boundary_z), float(wall_root.position.z) if wall_root != null else 0.0])
+	_check(_near(float(_combat.get_ball_top_z()), float(_sm.top_boundary_z), 0.001) and _near(float(_combat.ball_pool.get_top_limit(0.0)), float(_sm.top_boundary_z), 0.001), "ball_bounce_boundary_unchanged_at_stage2_expansion")
+	_check(_near(float(_combat.get_enemy_zone_bounds().x), float(_sm.top_boundary_z) - float(_sm.spawn_distance), 0.001) and float(_sm.get_spawn_z()) < ground_122, "spawn_line_unchanged_beyond_screen_at_stage2_expansion", "spawn=%.4f screen_top=%.4f" % [float(_sm.get_spawn_z()), ground_122])
+	_check(_tile_coverage_ok(tiles, ground_122, bottom_122), "tile_pool_covers_fixed_window_at_stage2_expansion", "top=%.3f bottom=%.3f" % [ground_122, bottom_122])
+	_check(_near(float(_sm.escape_z), base_escape, 0.001), "escape_line_tracks_fixed_screen_bottom_at_stage2_expansion", "escape=%.4f base=%.4f" % [float(_sm.escape_z), base_escape])
+	_check(_near(float(_combat.get_player_min_z()), pmin0, 0.01) and _near(float(_combat.get_player_max_z()), pmax0, 0.01), "player_z_bounds_unchanged_at_stage2_expansion", "min=%.3f max=%.3f" % [float(_combat.get_player_min_z()), float(_combat.get_player_max_z())])
+	# Stage 3 scroll expansion: still fixed camera, sides out 2.64 total.
 	_combat.apply_arena_framing(float(Data.BASE_LANE_HALF_WIDTH) * 1.4, 1.30, true)
 	var ground_130: float = float(_combat.get_screen_top_ground_z())
-	_check(ground_130 < -38.0 and ground_130 > -38.7, "screen_top_ground_matches_zoom_1_30_camera", "ground=%.3f" % ground_130)
-	_check(_near(float(_sm.top_boundary_z), ground_130 + inset, 0.001) and wall_root != null and _near(float(wall_root.position.z), float(_sm.top_boundary_z), 0.001), "top_boundary_and_wall_track_zoom_1_30", "boundary=%.4f wall=%.4f" % [float(_sm.top_boundary_z), float(wall_root.position.z) if wall_root != null else 0.0])
-	_check(float(_sm.get_spawn_z()) < ground_130, "spawn_line_offscreen_at_zoom_1_30", "spawn=%.4f screen_top=%.4f" % [float(_sm.get_spawn_z()), ground_130])
 	var bottom_130: float = float(_combat.get_screen_bottom_ground_z())
-	_check(_tile_coverage_ok(tiles, ground_130, bottom_130), "tile_pool_covers_full_screen_at_zoom_1_30", "top=%.3f bottom=%.3f" % [ground_130, bottom_130])
-	var escape_130: float = bottom_130 + float(_sm.escape_margin)
-	_check(_near(float(_sm.escape_z), escape_130, 0.001) and float(_sm.escape_z) > 11.5, "escape_line_tracks_zoom_1_30_screen_bottom", "escape=%.4f expected=%.4f" % [float(_sm.escape_z), escape_130])
-	# Final-boss pressure push + extra FOV/pitch: boundary follows the live camera again.
+	_check(_combat.camera.position.is_equal_approx(cam0) and _combat.camera.rotation.is_equal_approx(rot0) and _near(float(_combat.camera.fov), fov0, 0.0001) and _near(float(_combat._cam_zoom_target), 1.0, 0.001), "stage3_scroll_expansion_keeps_fixed_telephoto_camera")
+	_check(_near(float(_arena.scale.x), 1.0, 0.0001) and _near(float(_arena._scroll_left_pivots[0].position.x), -2.64, 0.001) and _near(float(_arena._scroll_right_pivots[0].position.x), 2.64, 0.001), "stage3_scroll_expansion_slides_sides_out_2_64_no_scale")
+	_check(_near(ground_130, base_ground, 0.001) and _near(bottom_130, base_bottom, 0.001), "visible_ground_window_unchanged_at_stage3_expansion", "top=%.3f bottom=%.3f" % [ground_130, bottom_130])
+	_check(_near(float(_sm.top_boundary_z), base_boundary, 0.001) and wall_root != null and _near(float(wall_root.position.z), float(_sm.top_boundary_z), 0.001), "top_boundary_and_wall_unchanged_at_stage3_expansion", "boundary=%.4f" % float(_sm.top_boundary_z))
+	_check(float(_sm.get_spawn_z()) < ground_130, "spawn_line_stays_offscreen_at_stage3_expansion", "spawn=%.4f screen_top=%.4f" % [float(_sm.get_spawn_z()), ground_130])
+	_check(_tile_coverage_ok(tiles, ground_130, bottom_130), "tile_pool_covers_fixed_window_at_stage3_expansion", "top=%.3f bottom=%.3f" % [ground_130, bottom_130])
+	_check(_near(float(_sm.escape_z), base_escape, 0.001), "escape_line_tracks_fixed_screen_bottom_at_stage3_expansion", "escape=%.4f base=%.4f" % [float(_sm.escape_z), base_escape])
+	_check(_near(float(_combat.get_player_min_z()), pmin0, 0.01) and _near(float(_combat.get_player_max_z()), pmax0, 0.01), "player_z_bounds_unchanged_at_stage3_expansion")
+	# Final-boss pressure still gently pulls the camera back: boundary follows live camera.
 	_combat.set_pressure_feedback(1.0, true)
 	_combat._update_camera(4.0)
 	var ground_pressure: float = float(_combat.get_screen_top_ground_z())
-	_check(ground_pressure < ground_130 - 0.03, "screen_top_ground_moves_under_final_pressure", "zoom130=%.3f pressure=%.3f" % [ground_130, ground_pressure])
+	_check(ground_pressure < base_ground - 0.03, "screen_top_ground_moves_under_final_pressure", "base=%.3f pressure=%.3f" % [base_ground, ground_pressure])
 	_check(_near(float(_sm.top_boundary_z), ground_pressure + inset, 0.001) and wall_root != null and _near(float(wall_root.position.z), float(_sm.top_boundary_z), 0.001), "top_boundary_and_wall_track_final_pressure", "ground=%.4f boundary=%.4f wall=%.4f" % [ground_pressure, float(_sm.top_boundary_z), float(wall_root.position.z) if wall_root != null else 0.0])
 	_check(_near(float(_combat.get_ball_top_z()), ground_pressure + inset, 0.001) and _near(float(_combat.ball_pool.get_top_limit(0.0)), ground_pressure + inset, 0.001), "ball_bounce_boundary_tracks_final_pressure")
 	var bottom_pressure: float = float(_combat.get_screen_bottom_ground_z())
 	_check(float(_sm.get_spawn_z()) < ground_pressure and _tile_coverage_ok(tiles, ground_pressure, bottom_pressure), "spawn_offscreen_and_tiles_cover_full_screen_under_final_pressure", "spawn=%.3f top=%.3f bottom=%.3f" % [float(_sm.get_spawn_z()), ground_pressure, bottom_pressure])
-	_check(bottom_pressure > 12.8 and bottom_pressure < 13.3 and float(_sm.escape_z) > bottom_pressure, "escape_line_beyond_bottom_edge_under_final_pressure", "bottom=%.3f escape=%.3f" % [bottom_pressure, float(_sm.escape_z)])
-	# ---- Dynamic bottom exit line across zoom / pressure.
+	_check(bottom_pressure > 8.7 and bottom_pressure < 9.0 and float(_sm.escape_z) > bottom_pressure, "escape_line_beyond_bottom_edge_under_final_pressure", "bottom=%.3f escape=%.3f" % [bottom_pressure, float(_sm.escape_z)])
+	# ---- Dynamic bottom exit line across pressure.
 	var expected_escape_pressure: float = bottom_pressure + float(_sm.escape_margin)
-	_check(_near(float(_sm.escape_z), expected_escape_pressure, 0.001) and float(_sm.escape_z) > 13.2, "escape_line_tracks_final_pressure_screen_bottom", "escape=%.4f expected=%.4f" % [float(_sm.escape_z), expected_escape_pressure])
+	_check(_near(float(_sm.escape_z), expected_escape_pressure, 0.001) and float(_sm.escape_z) > 9.4, "escape_line_tracks_final_pressure_screen_bottom", "escape=%.4f expected=%.4f" % [float(_sm.escape_z), expected_escape_pressure])
 	_check(_near(float(_combat.get_enemy_zone_bounds().y), float(_sm.escape_z) + 1.0, 0.001), "enemy_zone_bottom_extends_to_escape_margin")
 	# Fixed backup keeps the old fixed boundaries; reset to base scroll afterwards.
 	_combat.clear_pressure_feedback()
@@ -441,13 +451,13 @@ func _test_player_zone_and_scroll_independence() -> void:
 	# Auto-run pose/reactivity is active even with no item movement input.
 	_player._process(0.016)
 	_check(float(_player.auto_run_ratio) > 0.8, "auto_run_ratio_active_while_scrolling", "ratio=%.2f" % _player.auto_run_ratio)
-	# Expanded lane + zoom 1.22: X follows lane width, Z bounds follow the zoomed visible field.
+	# Expanded lane: X follows lane width; Z bounds stay locked to the fixed camera window.
 	_combat.apply_arena_framing(6.6 * 1.2, 1.22, true)
 	_sm.tick(dt)
 	_check(_near(float(_sm.lane_width), 6.6 * 1.2 * 2.0, 0.001), "scroll_manager_lane_width_observable_follows_stage_width", "w=%.2f" % _sm.lane_width)
 	var z122_min: float = float(_combat.get_player_min_z())
 	var z122_max: float = float(_combat.get_player_max_z())
-	_check(z122_min < -22.0 and z122_max > 9.0, "player_bounds_expand_with_zoomed_battlefield", "min=%.2f max=%.2f" % [z122_min, z122_max])
+	_check(_near(z122_min, base_min, 0.01) and _near(z122_max, base_max, 0.01), "player_z_bounds_stay_fixed_with_fixed_scroll_camera", "min=%.2f max=%.2f" % [z122_min, z122_max])
 	_player.position = Vector3(0, 0, z122_min)
 	Input.action_press("move_right")
 	_player.process_input(2.0, float(_combat.get_lane_half_width()))
@@ -456,11 +466,11 @@ func _test_player_zone_and_scroll_independence() -> void:
 	Input.action_press("move_up")
 	_player.process_input(2.0, float(_combat.get_lane_half_width()))
 	Input.action_release("move_up")
-	_check(_near(float(_player.position.z), z122_min, 0.001), "player_clamped_at_zoomed_far_top_bound", "z=%.3f" % float(_player.position.z))
+	_check(_near(float(_player.position.z), z122_min, 0.001), "player_clamped_at_fixed_scroll_far_top_bound", "z=%.3f" % float(_player.position.z))
 	Input.action_press("move_down")
 	_player.process_input(8.0, float(_combat.get_lane_half_width()))
 	Input.action_release("move_down")
-	_check(_near(float(_player.position.z), z122_max, 0.001), "player_clamped_at_zoomed_bottom_bound", "z=%.3f" % float(_player.position.z))
+	_check(_near(float(_player.position.z), z122_max, 0.001), "player_clamped_at_fixed_scroll_bottom_bound", "z=%.3f" % float(_player.position.z))
 	# Switching back to fixed restores the original full-lane player bounds.
 	_combat.set_layout_mode("fixed")
 	_check(_near(float(_combat.get_player_min_z()), float(Data.PLAYER_ZONE_MIN_Z), 0.001) and _near(float(_combat.get_player_max_z()), float(Data.PLAYER_ZONE_MAX_Z), 0.001), "fixed_mode_restores_old_player_bounds")
@@ -1174,6 +1184,9 @@ func _test_boss_no_lock_reverse_expand_resume() -> void:
 			warned = true
 			break
 	_check(warned and _near(float(_sd.progress), 1.0, 0.001) and _named("on_segment_completed").size() >= 1, "distance_full_triggers_boss_warning_and_segment_completed", "state=%s progress=%.3f" % [str(_sd.state), _sd.progress])
+	var cam_base: Vector3 = _combat.camera.position
+	var rot_base: Vector3 = _combat.camera.rotation
+	var ground_base: float = float(_combat.get_screen_top_ground_z())
 	var dist_warn0: float = float(_sm.distance_travelled)
 	for i in 45:  # 0.75s into the 2.2s warning: still scrolling at full speed while the arena widens
 		_combat._update_camera(dt)
@@ -1182,7 +1195,8 @@ func _test_boss_no_lock_reverse_expand_resume() -> void:
 		_arena._update_scroll_visuals(dt)
 	_check(float(_sm.current_speed) > 1.05 and bool(_sm.is_scrolling) and float(_sm.distance_travelled) > dist_warn0 + 0.75, "boss_warning_keeps_scrolling_forward", "spd=%.3f adv=%.3f" % [float(_sm.current_speed), float(_sm.distance_travelled) - dist_warn0])
 	var warning_mid_mult: float = float(_sd.arena_multiplier)
-	_check(warning_mid_mult > 1.0 and warning_mid_mult < 1.2 and _near(float(_combat.lane_half_width), 6.6 * warning_mid_mult, 0.002) and _combat._cam_zoom_target > 1.0 and _combat._cam_zoom_target < 1.22, "preboss_arena_widening_runs_during_warning_while_scrolling", "mult=%.3f half=%.3f zoomT=%.3f" % [warning_mid_mult, _combat.lane_half_width, _combat._cam_zoom_target])
+	var warn_delta: float = 6.6 * (warning_mid_mult - 1.0)
+	_check(warning_mid_mult > 1.0 and warning_mid_mult < 1.2 and _near(float(_combat.lane_half_width), 6.6 * warning_mid_mult, 0.002) and _near(float(_combat._cam_zoom_target), 1.0, 0.001) and _near(float(_arena.scale.x), 1.0, 0.0001) and _near(float(_arena._scroll_right_pivots[0].position.x), warn_delta, 0.01) and _combat.camera.position.is_equal_approx(cam_base) and _combat.camera.rotation.is_equal_approx(rot_base) and _near(float(_combat.get_screen_top_ground_z()), ground_base, 0.001), "preboss_inworld_widening_runs_during_warning_with_fixed_camera", "mult=%.3f half=%.3f pivot=%.3f zoomT=%.3f" % [warning_mid_mult, _combat.lane_half_width, float(_arena._scroll_right_pivots[0].position.x), _combat._cam_zoom_target])
 	_check(_sm.obstacle_count() == 1, "obstacles_not_purged_during_boss_warning", "n=%d" % _sm.obstacle_count())
 	_check(not bool(_arena._scroll_gate_root.visible) and float(_arena._scroll_gate_target) < 0.01, "boss_gate_seal_stays_hidden_during_warning", "target=%.2f alpha=%.2f" % [float(_arena._scroll_gate_target), float(_arena._scroll_gate_alpha)])
 	var spawned_boss: bool = false
@@ -1195,7 +1209,7 @@ func _test_boss_no_lock_reverse_expand_resume() -> void:
 			spawned_boss = true
 			break
 	_check(spawned_boss and str(_sd.state) == "miniboss" and _combat.boss_enemy != null and bool(_combat.boss_enemy.is_boss), "first_miniboss_spawns_after_warning", "boss=%s" % (str(_combat.boss_enemy.kind) if _combat.boss_enemy != null else "none"))
-	_check(_near(float(_sd.arena_multiplier), 1.2, 0.001) and _near(float(_combat.lane_half_width), 7.92, 0.001) and _near(float(_combat.arena.scale.x), 1.2, 0.001) and _near(float(_combat._cam_zoom_target), 1.22, 0.001), "preboss_widening_to_1_2_completes_before_miniboss_spawns", "mult=%.3f half=%.3f zoomT=%.3f" % [_sd.arena_multiplier, _combat.lane_half_width, _combat._cam_zoom_target])
+	_check(_near(float(_sd.arena_multiplier), 1.2, 0.001) and _near(float(_combat.lane_half_width), 7.92, 0.001) and _near(float(_combat.arena.scale.x), 1.0, 0.0001) and _near(float(_arena._scroll_right_pivots[0].position.x), 1.32, 0.001) and _near(float(_combat._cam_zoom_target), 1.0, 0.001) and _combat.camera.position.is_equal_approx(cam_base) and _combat.camera.rotation.is_equal_approx(rot_base) and _near(float(_combat.get_screen_top_ground_z()), ground_base, 0.001), "preboss_widening_to_1_2_completes_inworld_before_miniboss_spawns", "mult=%.3f half=%.3f pivot=%.3f zoomT=%.3f" % [_sd.arena_multiplier, _combat.lane_half_width, float(_arena._scroll_right_pivots[0].position.x), _combat._cam_zoom_target])
 	_check(_named("on_arena_expand_started").size() == 1 and _named("on_arena_expanded").size() == 1, "preboss_expand_events_fired_before_miniboss", "started=%d expanded=%d" % [_named("on_arena_expand_started").size(), _named("on_arena_expanded").size()])
 	var boss = _combat.boss_enemy
 	var boss_z0: float = float(boss.position.z)
@@ -1315,7 +1329,7 @@ func _test_boss_no_lock_reverse_expand_resume() -> void:
 			break
 	_check(str(_sd.state) == "segment" and int(_sd.segment_index) == 1, "respite_reaches_segment_2", "state=%s seg=%d elapsed=%.2f" % [str(_sd.state), int(_sd.segment_index), elapsed_exp])
 	_check(reactor_opened and int(_sd.reactor_collect_count) == 1 and _named("on_reactor_collected").size() == 1, "guaranteed_reactor_modal_opened_and_collected", "opened=%s count=%d" % [str(reactor_opened), int(_sd.reactor_collect_count)])
-	_check(warning_mid_mult > 1.0 and warning_mid_mult < 1.2 and _near(float(_combat.lane_half_width), 6.6 * 1.2, 0.02) and _near(float(_arena.scale.x), 1.2, 0.02), "arena_widened_during_warning_stays_1_2_in_segment_2", "half=%.3f scale=%.3f" % [float(_combat.lane_half_width), float(_arena.scale.x)])
+	_check(warning_mid_mult > 1.0 and warning_mid_mult < 1.2 and _near(float(_combat.lane_half_width), 6.6 * 1.2, 0.02) and _near(float(_arena.scale.x), 1.0, 0.0001) and _near(float(_arena._scroll_right_pivots[0].position.x), 1.32, 0.001) and _near(float(_combat._cam_zoom_target), 1.0, 0.001), "arena_widened_during_warning_stays_1_2_inworld_in_segment_2", "half=%.3f scale=%.3f pivot=%.3f" % [float(_combat.lane_half_width), float(_arena.scale.x), float(_arena._scroll_right_pivots[0].position.x)])
 	_check(_near(float(_sm.segment_distance), 0.0, 0.05), "next_segment_resets_segment_distance", "seg_d=%.3f" % _sm.segment_distance)
 	_check(_named("on_boss_respite_started").size() == 1 and _named("on_segment_started").size() == 1 and int(_named("on_segment_started")[0].payload.get("index", -1)) == 1 and _named("on_arena_expanded").is_empty(), "respite_resume_events_emitted", "seg_started=%d respire=%d" % [_named("on_segment_started").size(), _named("on_boss_respite_started").size()])
 	_check(not paused and not bool(_combat.fusion_manager.reactor_open) and float(_sm.current_speed) <= 0.2, "scroll_held_at_zero_until_new_segment_resumes", "spd=%.3f" % float(_sm.current_speed))
@@ -1348,7 +1362,8 @@ func _test_final_boss_debug_and_f3() -> void:
 	# F3 in warning: finishes pre-boss widening then spawns boss directly.
 	var ok_f3b: bool = bool(_combat.handle_debug_action("debug_checkpoint"))
 	_check(ok_f3b and str(_sd.state) == "miniboss" and _combat.boss_enemy != null, "f3_again_spawns_miniboss_in_scroll_mode", "state=%s" % str(_sd.state))
-	_check(_near(float(_sd.arena_multiplier), 1.2, 0.001) and _near(float(_combat.lane_half_width), 7.92, 0.001) and _near(float(_combat._cam_zoom_target), 1.22, 0.001), "f3_before_boss_snaps_preboss_widening", "half=%.3f zoomT=%.3f" % [_combat.lane_half_width, _combat._cam_zoom_target])
+	_combat._update_camera(4.0)
+	_check(_near(float(_sd.arena_multiplier), 1.2, 0.001) and _near(float(_combat.lane_half_width), 7.92, 0.001) and _near(float(_arena.scale.x), 1.0, 0.0001) and _near(float(_arena._scroll_right_pivots[0].position.x), 1.32, 0.001) and _near(float(_combat._cam_zoom_target), 1.0, 0.001) and _combat.camera.position.is_equal_approx(_combat._base_cam_pos) and _combat.camera.rotation.is_equal_approx(_combat._base_cam_rot), "f3_before_boss_snaps_preboss_widening_inworld_fixed_camera", "half=%.3f pivot=%.3f zoomT=%.3f" % [_combat.lane_half_width, float(_arena._scroll_right_pivots[0].position.x), _combat._cam_zoom_target])
 	if _combat.boss_enemy != null:
 		_combat.boss_enemy.set_process(false)
 	# F3 in miniboss: defeats boss -> respire (no new expansion).

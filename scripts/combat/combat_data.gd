@@ -690,8 +690,9 @@ const RUN_TUNING := {
 	"enemy_damage_multipliers": [1.0, 1.25, 1.5],
 	"enemy_speed_multipliers": [1.0, 1.08, 1.16],
 	"elite_chances": [0.02, 0.05, 0.08],
-	# Camera pull-back per stage; initial zoom stays 1.0 and segment 3 uses 1.30 so the
-	# pushed-back camera under final-boss pressure still stays inside the built floor.
+	# Legacy fixed-mode camera pull-back per stage (scroll mode keeps a fixed camera);
+	# segment 3 uses 1.30 so the pushed-back camera under final-boss pressure still stays
+	# inside the built floor.
 	"camera_zooms": [1.0, 1.22, 1.30],
 	# Continuous spawn director: interval shrinks + budget/group size rise with progress.
 	"spawn_interval_start": [1.65, 1.30, 1.05],
