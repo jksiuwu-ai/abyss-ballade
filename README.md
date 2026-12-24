@@ -1,13 +1,13 @@
 # ABYSS BALLADE — 2.5D 反彈波 Roguelite Prototype
 
 Godot 4.8、100% GDScript、Compatibility renderer。原創 low-poly 3D 美術 + 程式生成 pixel 貼圖；
-**目前進度：Phase 5（金幣 / 材料碎片 / 回血掉落、`user://abyss_profile.json` 永續檔案、Forge Workshop 永續升級、正式結算頁、F1–F5 debug 鍵）+ Web 雙虛擬操控桿（左下 MOVE / 右下 AIM / FIRE）— Phase 1–5 全部完成**。Phase 1 核心操作 / 波池、Phase 2 角色 / 屬性 / 升級系統、Phase 3 敵人 / 編隊 / 6 關卡 / 三階段 Boss、Phase 4 Fusion Reactor / 6 融合波 / Fission / APEX Evolution 已完成；已 commit 並 push 到 `main`（`7abaf43`），Web build 已部署到 GitHub Pages（`gh-pages` commit `d785eab`）。
+**目前進度：Phase 5（金幣 / 材料碎片 / 回血掉落、`user://abyss_profile.json` 永續檔案、Forge Workshop 永續升級、正式結算頁、F1–F5 debug 鍵）+ Web 雙虛擬操控桿（左下 MOVE / 右下 AIM / FIRE）+ 全戰場移動範圍 — Phase 1–5 全部完成**。Phase 1 核心操作 / 波池、Phase 2 角色 / 屬性 / 升級系統、Phase 3 敵人 / 編隊 / 6 關卡 / 三階段 Boss、Phase 4 Fusion Reactor / 6 融合波 / Fission / APEX Evolution 已完成；已 commit 並 push 到 `main`（`f8efc64`），Web build 已部署到 GitHub Pages（`gh-pages` commit `761b5c4`）。
 
-## 立即試玩（Web / Phase 5 + 右 AIM / FIRE 桿）
+## 立即試玩（Web / Phase 5 + 雙操控桿 + 全戰場移動）
 
 ### **https://jksiuwu-ai.github.io/abyss-ballade/**
 
-> 已更新到 Phase 5 + Web 雙操控桿 build（`main` commit `7abaf43` 匯出，部署喺 `gh-pages` commit `d785eab`）。用桌面或手機瀏覽器（WebGL 2）打開即可；詳細操作見下面。  
+> 已更新到 Phase 5 + Web 雙操控桿 + 全戰場移動 build（`main` commit `f8efc64` 匯出，部署喺 `gh-pages` commit `761b5c4`）。用桌面或手機瀏覽器（WebGL 2）打開即可；詳細操作見下面。  
 > 原始碼：https://github.com/jksiuwu-ai/abyss-ballade
 
 ![Combat](docs/preview_combat.png)
@@ -462,7 +462,7 @@ $godot = "D:\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe"
 
 ## 未完成 / 已知限制（Phase 5 之後）
 
-- **已部署**：Phase 1–5 + Web 雙操控桿已 commit / push 到 `main`（`7abaf43`）；GitHub Pages build 已由 `gh-pages` commit `d785eab` 部署，live URL 已確認更新（`index.pck` 422,424 bytes，瀏覽器實測角色選擇、開始遊戲、拖動右下 AIM / FIRE 桿轉向及放開回中）。
+- **已部署**：Phase 1–5 + Web 雙操控桿 + 全戰場移動已 commit / push 到 `main`（`f8efc64`）；GitHub Pages build 已由 `gh-pages` commit `761b5c4` 部署，live URL 已確認更新（`index.pck` 422,232 bytes；瀏覽器實測角色選擇、開始遊戲、拖動右下 AIM / FIRE 桿轉向、拖動左下 MOVE 桿可由底部一路行到閘門頂部）。
 - Profile 係單一本地 JSON（`user://abyss_profile.json`）：未有雲端同步、多存檔位、匯出 / 匯入或者重置存檔 UI。`--script` 工具預設用 in-memory sandbox profile；正常啟動或 `-- --profile=<path>` 先會讀寫磁碟。
 - 只有 victory / game over 會結算入帳；暫停選單或戰鬥中按 `R` 重開 = 放棄今局（唔會入帳、唔計 runs）。結算後冇「復活」或返回角色選擇嘅專用按鈕（`R` 直接同角色重開，或關遊戲）。
 - 金幣只係局內貨幣（draft reroll / skip 用）；未用完嘅 gold 完局每 5 轉 1 aether，未有金幣商店。所有敵人 / 關卡 / 掉落 / 升級 / 結算文案改動要同時更新 `combat_data.gd` 對應表同 gate tests。
