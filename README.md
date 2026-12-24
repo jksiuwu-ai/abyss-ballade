@@ -1,15 +1,15 @@
 # ABYSS BALLADE — 2.5D 反彈波 Roguelite Prototype
 
 Godot 4.8、100% GDScript、Compatibility renderer。原創 low-poly 3D 美術 + 程式生成 pixel 貼圖；
-**目前進度：Phase 5（金幣 / 材料碎片 / 回血掉落、`user://abyss_profile.json` 永續檔案、Forge Workshop 永續升級、正式結算頁、F1–F5 debug 鍵）+ Web 雙虛擬操控桿（左下 MOVE / 右下 AIM / FIRE）+ 全戰場移動範圍 — Phase 1–5 全部完成**。Phase 1 核心操作 / 波池、Phase 2 角色 / 屬性 / 升級系統、Phase 3 敵人 / 編隊 / 6 關卡 / 三階段 Boss、Phase 4 Fusion Reactor / 6 融合波 / Fission / APEX Evolution 已完成；已 commit 並 push 到 `main`（`f8efc64`），Web build 已部署到 GitHub Pages（`gh-pages` commit `761b5c4`）。
+**目前進度：Phase 5（金幣 / 材料碎片 / 回血掉落、`user://abyss_profile.json` 永續檔案、Forge Workshop 永續升級、正式結算頁、F1–F5 debug 鍵）+ VESPER 角色替換（首位角色原創黑紫小惡魔魔女 3D 模型）+ 面向瞄準方向 + Web 雙虛擬操控桿（左下 MOVE / 右下 AIM / FIRE）+ 全戰場移動範圍 — Phase 1–5 全部完成**。Phase 1 核心操作 / 波池、Phase 2 角色 / 屬性 / 升級系統、Phase 3 敵人 / 編隊 / 6 關卡 / 三階段 Boss、Phase 4 Fusion Reactor / 6 融合波 / Fission / APEX Evolution 已完成；已 commit 並 push 到 `main`（`a0a0f35`），Web build 已部署到 GitHub Pages（`gh-pages` commit `dfb2ebc`，`index.pck` 441,000 bytes）。
 
-> **本地最新（未 commit / 未 push / 未部署）**：首個角色已換成 **VESPER**（圖片參考嘅黑紫長髮小惡魔魔女造型，內部 id 仍保留 `"wanderer"`；100% 原創 procedural 3D 模型）+ 任何時候面向瞄準方向。下面「VESPER 角色替換」一節有完整說明；GitHub Pages live build 仍然係全戰場移動版本（`gh-pages` `761b5c4`）。
+> **VESPER 已上線**：首個角色換成 **VESPER**（圖片參考嘅黑紫長髮小惡魔魔女造型，內部 id 仍保留 `"wanderer"`；100% 原創 procedural 3D 模型）+ 任何時候面向瞄準方向；`main` `a0a0f35` 匯出 → `gh-pages` `dfb2ebc`，live `index.pck` 441,000 bytes、SHA256 同本地 export 一致，Chrome WebGL 2 實測角色選擇、開始遊戲、Web 右桿轉向，無 console exception。下面「VESPER 角色替換」一節有完整說明。
 
-## 立即試玩（Web / Phase 5 + 雙操控桿 + 全戰場移動）
+## 立即試玩（Web / VESPER + Phase 5 + 雙操控桿 + 全戰場移動）
 
 ### **https://jksiuwu-ai.github.io/abyss-ballade/**
 
-> 已更新到 Phase 5 + Web 雙操控桿 + 全戰場移動 build（`main` commit `f8efc64` 匯出，部署喺 `gh-pages` commit `761b5c4`）。用桌面或手機瀏覽器（WebGL 2）打開即可；詳細操作見下面。  
+> 已更新到 VESPER + Phase 5 + Web 雙操控桿 + 全戰場移動 build（`main` commit `a0a0f35` 匯出，部署喺 `gh-pages` commit `dfb2ebc`；`index.pck` 441,000 bytes）。用桌面或手機瀏覽器（WebGL 2）打開即可；詳細操作見下面。  
 > 原始碼：https://github.com/jksiuwu-ai/abyss-ballade
 
 ![Combat](docs/preview_combat.png)
@@ -57,7 +57,7 @@ Godot 4.8、100% GDScript、Compatibility renderer。原創 low-poly 3D 美術 +
 - 敵人唔再被舊玩家區界線限制：`ENEMY_ZONE_MIN_Z = -14.1`、`ENEMY_ZONE_MAX_Z = 6.6`；敵人會由全場任何位置追擊玩家、唔會因為玩家走上上方而瞬間被拉去玩家前面；分離、分裂子體、Boss / Sporevent 召喚同 `spawn_enemy_at` 全部 clamp 到全場 bounds。
 - 原有前方 ±72° 瞄準錐形不變；企近閘門時虛線瞄準預覽會即時在頂閘反彈。
 
-### VESPER 角色替換（本地最新，未部署）
+### VESPER 角色替換 + 面向瞄準方向
 
 - **首位角色 VESPER（內部 id 仍係 `wanderer`）**：造型參考你提供嘅圖片（背向鏡頭、Q 版黑紫長髮小惡魔魔女），但**唔用外部圖片 / 素材**，全部喺 `player.gd._build_vesper_model()` 用 `PixelArt` primitives + runtime 生成幾何 / 材質砌成原創 low-poly 3D 模型：
   - 近黑長髮 + 紫色挑染（髮冠 sheen、後髮多束尖尾髮束、側髮束、瀏海）、頭頂左右彎曲紫角（三段漸細，角尖發光）、蒼白膚色（頭、肩、手臂、大腿）。
@@ -216,7 +216,7 @@ Godot 4.8、100% GDScript、Compatibility renderer。原創 low-poly 3D 美術 +
 ### 已實作（Phase 2）
 
 - **3 個原創角色**（`CharacterDefinition`，`CHARACTER_DEFS`）：
-  - **VESPER**（內部 id `wanderer`；原 WANDERER，本地最新替換成黑紫小惡魔魔女 3D 造型）：六屬性 5 / 5 / 5 / 5 / 5 / 5，平衡型，起始特殊波 **SERRATED**。
+  - **VESPER**（內部 id `wanderer`；原 WANDERER，已替換成黑紫小惡魔魔女 3D 造型）：六屬性 5 / 5 / 5 / 5 / 5 / 5，平衡型，起始特殊波 **SERRATED**。
   - **RAPIDIST**：End 4 / Str 4 / Ldr 5 / Spd 6 / Dex 5 / Int 5；起始 **EMBER**；fire interval ×0.50、damage ×0.75、Autofire 強制 ON 且 `F` 無法關閉、無視射擊移動減速、±5° 瞄準擴散。
   - **PIERCER**：End 5 / Str 6 / Ldr 6 / Spd 5 / Dex 4 / Int 6；起始 **VENOM**；所有波穿刺敵人直到撞牆、damage ×0.85。
 - **6 屬性 → 衍生數值**（`PlayerStats.recalculate()`，全部常數在 `CombatData`）：
@@ -316,7 +316,7 @@ scripts/combat/
   combat_data.gd              [新→改] 所有數值：Phase 1 球定義、Phase 2 角色 / 6 屬性公式 / 10 被動 / EFFECT_PARAMS / draft 經濟常數、Phase 3/4 敵人 / 關卡 / 6 融合配方 / 融合波定義 / evolved 常數、Phase 5 PROFILE_PATH / CURRENCY_IDS / META_UPGRADE_DEFS / DROP_* / DEBUG_* 常數 + 9 種敵人 drops 表
   ball_definition.gd          [新] class_name BallDefinition（effects / level_notes）
   ball_instance.gd            [新] class_name BallInstance（fusion / evolved / APEX 傷害、速度、reload multiplier）
-  character_definition.gd     [新→改] class_name CharacterDefinition（本地最新加 model_id）
+  character_definition.gd     [新→改] class_name CharacterDefinition（加 model_id）
   passive_definition.gd       [新] class_name PassiveDefinition（modifiers / effects / upgrade_texts）
   passive_instance.gd         [新] class_name PassiveInstance
   player_stats.gd              [新→改] class_name PlayerStats.recalculate(character, passives, permanent_bonuses)；Phase 5 第 5 步套用永久加成（max_hp_add / damage_mult / pickup_radius_add / gold_find_mult / xp_gain_mult / reroll_free_add / damage_taken_mult）
@@ -333,7 +333,7 @@ scripts/combat/
   combat_input.gd             [新] runtime InputMap actions
   ball_pool.gd                [新] class_name BallPool（小波池 / 特殊欄、launch priority、catch/reload、通用 consume/cooldown、temporary brood balls、HUD view）
   ball.gd                     [改] 只做 XZ 物理 + 視覺 + callbacks（無 effect hardcode）；Phase 4 fusion ring / APEX 金色環
-  player.gd                   [改] 2D X/Z 移動、瞄準、射擊減速、Rapidist autofire lock / ignore slow、apply_damage 回傳實際傷害、reset_for_run；Phase 5 debug_invincible（F4）；本地最新：FacingRoot 面向 aim（±72° 錐形內）+ VESPER procedural 3D 模型 + 舊 Orbwarden 模型切換
+  player.gd                   [改] 2D X/Z 移動、瞄準、射擊減速、Rapidist autofire lock / ignore slow、apply_damage 回傳實際傷害、reset_for_run；Phase 5 debug_invincible（F4）；VESPER 版本：FacingRoot 面向 aim（±72° 錐形內）+ VESPER procedural 3D 模型 + 舊 Orbwarden 模型切換
   enemy.gd                    [改] Phase 3：EnemyDefinition 驅動、melee/ranged/spawner/boss AI、分裂/召喚、3 階段 Boss、新原創模型、DamageInfo + status API
   combat_scene.gd             [改] Phase 3/4：StageDirector / projectile manager、動態 lane_half_width + arena 擴闊、鏡頭 zoom/framing、Boss phase handler、統一 damage_player_info / Nova DamageInfo、fusion_manager；Phase 5：profile_manager / _permanent_bonuses / _settle_run / last_settlement / handle_debug_action（F1–F5）/ _debug_clear_wave
   hud.gd                      [改] Phase 2 overlays / panels + Phase 3 Boss 血條 + Phase 4 Fusion Reactor overlay、APEX / fusion badge；Phase 5：角色選擇 profile strip + Forge Workshop 按鈕、Workshop overlay、正式結算頁、gold / mats / heal pickup pulse、Workshop / F1–F5 / T 鍵 input routing
@@ -491,12 +491,12 @@ $godot = "D:\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe"
 - **全戰場移動**：`tools/test_arena_bounds.gd` → **PASS 29 / FAIL 0**（玩家可到 z -12.8 閘門前與 z 6.1 底線、X ±3.95 / 擴闊 ±5.15；敵人全場追擊唔再被舊玩家區 snap、敵人上下邊界、分離保持喺玩家所在另一端、分裂子體 / Boss 召喚 / `spawn_enemy_at` 全場 clamp、頂部拾取 XP 同頂牆瞄準反彈）；`tools/qa_full_arena.gd` rendered 3 張圖已目視檢查（頂部閘門 / 左邊界 / 右下底角）。
 - **VESPER 角色替換 + 面向 aim**：`tools/test_vesper_facing.gd` → **PASS 114 / FAIL 0**（見上）；`tools/qa_vesper.gd` rendered 13 張圖（`01_character_select_vesper` VESPER 紫色卡、`02`–`05` 實戰向前 / 右 / 左 / 斜向面向、`06_web_dual_sticks_aim_right` Web 雙桿、`07`–`12` 近鏡後 3/4 / 正後 / 前 3/4 / 右面向 / 左面向 / Nova、`13_rapidist_legacy_rear_3q` 舊 Orbwarden 模型對照）已目視檢查：黑紫長髮挑染、紫角、蝙蝠翼、哥德紫裙荷葉邊、腰後蝴蝶結 + 紫晶、黑襪短靴、黑法杖粉紫寶珠清晰可辨；面向右 / 左時模型確實轉向、CatchRing 保持平放；Rapidist 舊模型 + teal 法杖 / 琥珀燈籠外觀正常；無 script error。
 - Headless `--import` 無 parse error；VESPER 改動後 `test_phase1..5`（**46 / 166 / 116 / 130 / 217**）、`test_web_joystick`（**43**）、`test_arena_bounds`（**29**）、`test_vesper_facing`（**114**）、`input_melee_test`、`playtest.gd --duration=16 --speed=2`（`PLAYTEST_RESULT time=16.0 state=playing hp=100 fired=16 catches=4 misses=9 kills=9 active=3`）全部重跑通過。
+- **VESPER live 部署驗證**：`main` `a0a0f35` push → `gh-pages` `dfb2ebc`；export `index.pck` 441,000 bytes（SHA256 `DD13E3BC444A6305877C67BA9EED90706AE35B6F94979A6039EDB665A29EA099`），`index.html` GODOT_CONFIG 更新為 `index.pck: 441000`；live 線上檔案 bytes / SHA256 與本地 export 一致。Chrome headless WebGL 2 開 live URL：角色選擇見到 VESPER 紫色卡、點第一個角色卡後開始遊戲（VESPER + 單一 Serrated + Web 雙桿 HUD）、按住右下 AIM 桿右拖令虛線瞄準轉右，console 無 exception（只有 Chrome ReadPixels 效能 warning）。
 - 未做完整 6 分鐘 / 全波自動 bot 通關（依照要求只用 targeted tests + 輕量 smoke）。
 
 ## 未完成 / 已知限制（Phase 5 之後）
 
-- **已部署**：Phase 1–5 + Web 雙操控桿 + 全戰場移動已 commit / push 到 `main`（`f8efc64`）；GitHub Pages build 已由 `gh-pages` commit `761b5c4` 部署，live URL 已確認更新（`index.pck` 422,232 bytes；瀏覽器實測角色選擇、開始遊戲、拖動右下 AIM / FIRE 桿轉向、拖動左下 MOVE 桿可由底部一路行到閘門頂部）。
-- **本地未部署（VESPER）**：VESPER 角色替換 + 面向 aim 改動只喺本地 worktree（未 commit / 未 push / 未重新 export / 未更新 `gh-pages`）；live Pages 仍然顯示舊 WANDERER 造型，亦未有面向 aim。確定要上線時再 commit、push、export Web 同部署。
+- **已部署**：Phase 1–5 + VESPER 角色替換 + 面向瞄準方向 + Web 雙操控桿 + 全戰場移動已 commit / push 到 `main`（`a0a0f35`）；GitHub Pages build 已由 `gh-pages` commit `dfb2ebc` 部署，live URL 已確認更新（`index.pck` 441,000 bytes，SHA256 `DD13E3BC444A6305877C67BA9EED90706AE35B6F94979A6039EDB665A29EA099`；瀏覽器實測角色選擇 VESPER 卡、開始遊戲、拖動右下 AIM / FIRE 桿轉向、拖動左下 MOVE 桿可由底部一路行到閘門頂部，無 console exception）。
 - Profile 係單一本地 JSON（`user://abyss_profile.json`）：未有雲端同步、多存檔位、匯出 / 匯入或者重置存檔 UI。`--script` 工具預設用 in-memory sandbox profile；正常啟動或 `-- --profile=<path>` 先會讀寫磁碟。
 - 只有 victory / game over 會結算入帳；暫停選單或戰鬥中按 `R` 重開 = 放棄今局（唔會入帳、唔計 runs）。結算後冇「復活」或返回角色選擇嘅專用按鈕（`R` 直接同角色重開，或關遊戲）。
 - 金幣只係局內貨幣（draft reroll / skip 用）；未用完嘅 gold 完局每 5 轉 1 aether，未有金幣商店。所有敵人 / 關卡 / 掉落 / 升級 / 結算文案改動要同時更新 `combat_data.gd` 對應表同 gate tests。
