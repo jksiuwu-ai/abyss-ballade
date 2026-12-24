@@ -5,10 +5,10 @@ Godot 4.8、100% GDScript、Compatibility renderer。原創 low-poly 3D 美術 +
 
 ## 立即試玩（Web / Phase 1）
 
-### **https://jksiuwu-ai.github.io/lantern-below/**
+### **https://jksiuwu-ai.github.io/abyss-ballade/**
 
 > 已更新到 Phase 1 build（`main` commit `094a609` 匯出，部署喺 `gh-pages` commit `d797b35`）。用桌面或手機瀏覽器（WebGL 2）打開即可；詳細操作見下面。  
-> 原始碼：https://github.com/jksiuwu-ai/lantern-below
+> 原始碼：https://github.com/jksiuwu-ai/abyss-ballade
 
 ![Combat](docs/preview_combat.png)
 
