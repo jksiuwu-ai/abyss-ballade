@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64" shape-rendering="crispEdges">
+  <rect width="64" height="64" rx="8" fill="#0b0f24"/>
+  <rect x="2" y="2" width="60" height="60" rx="6" fill="none" stroke="#3b4675" stroke-width="2"/>
+  <!-- original lantern-diamond sigil -->
+  <path d="M32 5 L57 32 L32 59 L7 32 Z" fill="#e2a53c"/>
+  <path d="M32 12 L50 32 L32 52 L14 32 Z" fill="#176c7d"/>
+  <path d="M32 22 L41 32 L32 42 L23 32 Z" fill="#5cf5e6"/>
+  <path d="M32 27 L36 32 L32 37 L28 32 Z" fill="#fff6df"/>
+  <rect x="30" y="2" width="4" height="5" fill="#ffe9a8"/>
+  <rect x="30" y="57" width="4" height="5" fill="#ffe9a8"/>
+</svg>
