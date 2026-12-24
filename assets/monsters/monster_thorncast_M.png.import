@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cbosnouv2c2gu"
-path="res://.godot/imported/monster_mireling_M_cand1.png-c9c74b930c6fbb1504dcb6185d02a9cc.ctex"
+uid="uid://c2qwyuneerjjh"
+path="res://.godot/imported/monster_thorncast_M.png-51a9b34c175edff0d38deb9dd0536a58.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/monsters/candidates/mireling/monster_mireling_M_cand1.png"
-dest_files=["res://.godot/imported/monster_mireling_M_cand1.png-c9c74b930c6fbb1504dcb6185d02a9cc.ctex"]
+source_file="res://assets/monsters/monster_thorncast_M.png"
+dest_files=["res://.godot/imported/monster_thorncast_M.png-51a9b34c175edff0d38deb9dd0536a58.ctex"]
 
 [params]
 

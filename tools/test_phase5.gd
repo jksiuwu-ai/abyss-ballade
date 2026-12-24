@@ -936,7 +936,7 @@ func _test_debug_actions() -> void:
 	var found_mb = _combat.boss_enemy
 	_check(found_mb != null and str(found_mb.kind) == "bog_tyrant" and bool(found_mb.is_boss) and sd.state == "miniboss" and _near(sd.progress, 1.0) and _combat.enemies.size() == enemies_before + 1, "F5_spawns_current_segment_miniboss", "boss=%s state=%s enemies=%d" % [str(found_mb.kind) if found_mb != null else "null", sd.state, _combat.enemies.size()])
 	if found_mb != null:
-		_check(_near(float(found_mb.max_hp), 440.0, 0.01) and _near(float(found_mb.radius), 0.90, 0.001) and _near(float(found_mb.bar_height), 3.15, 0.001) and str(found_mb.display_name) == "BOG TYRANT", "F5_miniboss1_uses_original_tuned_definition", "hp=%.1f r=%.2f h=%.2f name=%s" % [float(found_mb.max_hp), float(found_mb.radius), float(found_mb.bar_height), str(found_mb.display_name)])
+		_check(_near(float(found_mb.max_hp), 680.0, 0.01) and _near(float(found_mb.radius), 0.90, 0.001) and _near(float(found_mb.bar_height), 3.15, 0.001) and str(found_mb.display_name) == "BOG TYRANT", "F5_miniboss1_uses_class_hp_and_tuned_body", "hp=%.1f r=%.2f h=%.2f name=%s" % [float(found_mb.max_hp), float(found_mb.radius), float(found_mb.bar_height), str(found_mb.display_name)])
 	await _tap_key(KEY_F5)
 	_check(_combat.enemies.size() == enemies_before + 1 and sd.state == "miniboss", "F5_does_not_duplicate_active_boss", "enemies=%d state=%s" % [_combat.enemies.size(), sd.state])
 	# Segment 3 F5 = final boss GRAVEMAW at widened arena, scaled by segment 3 multipliers.

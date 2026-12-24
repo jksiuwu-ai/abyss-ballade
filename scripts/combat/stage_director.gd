@@ -13,6 +13,7 @@ signal segment_changed(index: int)
 
 const Data = preload("res://scripts/combat/combat_data.gd")
 const Formation = preload("res://scripts/combat/formation_spawner.gd")
+const GridLayout = preload("res://scripts/combat/grid_layout.gd")
 
 const STATE_INACTIVE := "inactive"
 const STATE_SEGMENT := "segment"
@@ -573,9 +574,16 @@ func _update_normal_spawning_scroll(sm) -> void:
 		if spawn_budget + 0.0001 < float(desired):
 			_scroll_spawn_dist_timer = maxf(_scroll_spawn_dist_timer, 0.10 * speed)
 			break
+		var spawned_here: int = 0
 		for _i in desired:
-			_spawn_normal(prog)
-		spawn_budget -= float(desired)
+			if _spawn_normal(prog):
+				spawned_here += 1
+			else:
+				break
+		if spawned_here <= 0:
+			_scroll_spawn_dist_timer = maxf(_scroll_spawn_dist_timer, 0.12 * speed)
+			break
+		spawn_budget -= float(spawned_here)
 		var interval: float = _spawn_interval(prog, false) * speed
 		_scroll_spawn_dist_timer += interval * _spawn_rng.randf_range(0.88, 1.12)
 		spawned_groups += 1
@@ -589,14 +597,16 @@ func _update_scroll_formation_queue(adv: float) -> void:
 	_formation_elapsed += adv
 	var cap: int = _current_alive_cap(false)
 	while not _formation_queue.is_empty() and float(_formation_queue[0].get("dist", 0.0)) <= _formation_elapsed:
-		var next_kind: String = str(_formation_queue[0].get("type", ""))
+		var entry: Dictionary = _formation_queue[0]
+		var next_kind: String = str(entry.get("type", ""))
 		if next_kind != "__obstacle__" and _alive_count() >= cap:
 			break
-		var entry: Dictionary = _formation_queue.pop_front()
-		_spawn_scroll_queue_entry(entry)
+		if not _spawn_scroll_queue_entry(entry):
+			break
+		_formation_queue.pop_front()
 
 
-func _spawn_scroll_queue_entry(entry: Dictionary) -> void:
+func _spawn_scroll_queue_entry(entry: Dictionary) -> bool:
 	var kind: String = str(entry.get("type", ""))
 	var x: float = float(entry.get("x", 0.0))
 	if kind == "__obstacle__":
@@ -604,8 +614,71 @@ func _spawn_scroll_queue_entry(entry: Dictionary) -> void:
 			var sm = combat.get_scroll_manager()
 			if sm != null:
 				sm.spawn_obstacle(x)
-		return
+		return true
+	var z_now: float = float(sm_now_spawn_z())
+	var size: Vector2 = GridLayout.footprint_size(kind)
+	if GridLayout.overlaps_active(Vector2(x, z_now), size, combat.get_enemies(), 0.04):
+		return false
 	_spawn_normal_at(kind, x, 1.0, {"formation": str(entry.get("formation", ""))})
+	return true
+
+
+func sm_now_spawn_z() -> float:
+	if combat != null and _has_combat_method("get_scroll_manager"):
+		var sm = combat.get_scroll_manager()
+		if sm != null:
+			return float(sm.get_spawn_z())
+	return float(definition.spawn_z) if definition != null else -14.35
+
+
+## Active enemies + pending grid formation entries (relative to the live spawn line). Normal
+## scroll spawns check these blockers so they never take a cell already reserved by the queue.
+func _scroll_reservation_blockers() -> Array:
+	var out: Array = []
+	if combat == null or not is_instance_valid(combat):
+		return out
+	for e in combat.get_enemies():
+		out.append(e)
+	if _formation_queue.is_empty():
+		return out
+	var z0: float = sm_now_spawn_z()
+	for q in _formation_queue:
+		if not (q is Dictionary):
+			continue
+		var k: String = str(q.get("type", ""))
+		var half := Vector2(Data.TILE_WIDTH, Data.TILE_WIDTH) * 0.5
+		if k != "__obstacle__" and Data.has_enemy(k):
+			half = GridLayout.footprint_size(k) * 0.5
+		out.append({
+			"position": Vector3(float(q.get("x", 0.0)), 0.0, z0 - float(q.get("dist", 0.0))),
+			"hit_half_extents": half,
+		})
+	return out
+
+
+## Pick a kind from the current stage pool whose footprint is at most max_fw columns wide.
+## Used for compact scroll formations (row/block/wedge) so 5 units always fit the grid.
+func _pick_normal_kind_max_width(max_fw: int) -> String:
+	if definition == null or definition.enemy_pool.is_empty():
+		return str(Data.DEFAULT_ENEMY_ID)
+	var total: float = 0.0
+	for entry in definition.enemy_pool:
+		if entry is Dictionary:
+			var k: String = str(entry.get("kind", Data.DEFAULT_ENEMY_ID))
+			if Data.has_enemy(k) and Data.enemy(k).footprint_tiles.x <= max_fw:
+				total += maxf(0.0, float(entry.get("weight", 1.0)))
+	if total <= 0.0:
+		return _pick_normal_kind()
+	var roll: float = _spawn_rng.randf() * total
+	var acc: float = 0.0
+	for entry in definition.enemy_pool:
+		if entry is Dictionary:
+			var k2: String = str(entry.get("kind", Data.DEFAULT_ENEMY_ID))
+			if Data.has_enemy(k2) and Data.enemy(k2).footprint_tiles.x <= max_fw:
+				acc += maxf(0.0, float(entry.get("weight", 1.0)))
+				if roll <= acc:
+					return k2
+	return _pick_normal_kind()
 
 
 ## Scroll-mode special spatial formations (row / block / wedge / side columns / big+escort / obstacle mix).
@@ -624,11 +697,13 @@ func _try_start_scroll_formation(cap: int) -> bool:
 	if segment_index >= 2:
 		patterns.append_array(["block", "row", "obstacle_mix"])
 	var pattern: String = str(patterns[_spawn_rng.randi_range(0, patterns.size() - 1)])
-	var kind: String = _pick_normal_kind()
+	# Compact row/block/wedge formations use width-1 monsters for escorts so 5 units always
+	# fit Stage 1's 7 columns; big_escort places its dedicated L unit via the grid builder.
+	var kind: String = _pick_normal_kind_max_width(1)
 	var group: Dictionary = {"formation": pattern, "kind": kind, "count": count, "center_x": 0.0}
 	var lane_half: float = _lane_half()
-	var entries: Array = Formation.expand_scroll_group(group, lane_half, _spawn_rng.randi_range(0, 997), segment_index)
-	if entries.is_empty():
+	var entries: Array = GridLayout.expand_scroll_grid_group(group, lane_half, segment_index)
+	if entries.size() < 2:
 		return false
 	_formation_queue.clear()
 	for e in entries:
@@ -699,16 +774,25 @@ func _clear_formation_queue() -> void:
 	_formation_elapsed = 0.0
 
 
-func _spawn_normal(prog: float, _boss_active: bool = false) -> void:
+func _spawn_normal(prog: float, _boss_active: bool = false) -> bool:
 	var kind: String = _pick_normal_kind()
+	if scroll_driven and combat != null and is_instance_valid(combat):
+		# Scroll mode: snap to a free grid column block at the spawn line. If every block is
+		# currently occupied by a fresh monster, report failure and let the spawn timer retry.
+		# Pending formation entries already reserved their cells, so normal spawns avoid them.
+		var blockers: Array = _scroll_reservation_blockers()
+		var spot: Dictionary = GridLayout.find_free_spot(_lane_half(), kind, blockers, sm_now_spawn_z(), _spawn_rng, 1)
+		if spot.is_empty():
+			return false
+		return _spawn_normal_at(kind, float(spot.x), prog, {"z": float(spot.z)})
 	var lim: float = maxf(0.8, _lane_half() - 0.82)
 	var x: float = _spawn_rng.randf_range(-lim, lim)
-	_spawn_normal_at(kind, x, prog, {})
+	return _spawn_normal_at(kind, x, prog, {})
 
 
-func _spawn_normal_at(kind: String, x: float, _prog: float, extra: Dictionary = {}) -> void:
+func _spawn_normal_at(kind: String, x: float, _prog: float, extra: Dictionary = {}) -> bool:
 	if combat == null or not is_instance_valid(combat) or definition == null:
-		return
+		return false
 	if not Data.has_enemy(kind):
 		kind = Data.DEFAULT_ENEMY_ID
 	var opts: Dictionary = {
@@ -738,7 +822,10 @@ func _spawn_normal_at(kind: String, x: float, _prog: float, extra: Dictionary = 
 		var sm = combat.get_scroll_manager()
 		if sm != null:
 			sz = float(sm.get_spawn_z())
-	combat._spawn_enemy(kind, x, sz, opts)
+	if extra.has("z"):
+		sz = float(extra["z"])
+	var spawned = combat._spawn_enemy(kind, x, sz, opts)
+	return spawned != null
 
 
 func _pick_normal_kind() -> String:
@@ -843,7 +930,30 @@ func _spawn_boss() -> void:
 		var sm = combat.get_scroll_manager()
 		if sm != null:
 			boss_spawn_z = float(sm.get_boss_entry_z())
-	boss_enemy = combat._spawn_enemy(kind, 0.0, boss_spawn_z, opts)
+	# Reserve an unoccupied footprint block for the boss on the tile grid: snap X to the
+	# footprint-aligned column block nearest the arena centre (e.g. GRAVEMAW 6 cols on the
+	# 9-column Stage 3 grid) and, if active monsters overlap the preferred entry row, stage
+	# the boss further upstream until a free 6x3 block is found.
+	var boss_x: float = 0.0
+	if combat != null and _has_combat_method("get_enemies"):
+		var bdef: EnemyDefinition = null
+		if opts.get("custom_def", null) is Dictionary:
+			bdef = EnemyDefinition.from_dict(opts["custom_def"])
+		elif Data.has_enemy(kind):
+			bdef = Data.enemy(kind)
+		if bdef != null:
+			var lane_h: float = _lane_half()
+			var cols: int = GridLayout.cols_for_lane(lane_h)
+			var fw: int = mini(bdef.footprint_tiles.x, cols)
+			var start_col: int = clampi(int(floor(float(cols - fw) * 0.5)), 0, maxi(0, cols - fw))
+			boss_x = GridLayout.block_center(lane_h, start_col, fw)
+			var bsize: Vector2 = Vector2(bdef.footprint_tiles) * bdef.visual_scale * Data.TILE_WIDTH
+			for k in 12:
+				var try_z: float = boss_spawn_z - float(k) * Data.TILE_WIDTH
+				if not GridLayout.overlaps_active(Vector2(boss_x, try_z), bsize, combat.get_enemies(), 0.06):
+					boss_spawn_z = try_z
+					break
+	boss_enemy = combat._spawn_enemy(kind, boss_x, boss_spawn_z, opts)
 	if boss_enemy == null:
 		return
 	boss_spawned = true

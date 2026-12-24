@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b5db8fwxnk8b0"
-path="res://.godot/imported/monster_thorncast_M_cand1.png-544360e49ec8aa6f47edea99df194cfa.ctex"
+uid="uid://ddey3bo0w8amt"
+path="res://.godot/imported/monster_brute_L.png-56a3d3a24d98008df5e25b987099c3e0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/monsters/candidates/thorncast/monster_thorncast_M_cand1.png"
-dest_files=["res://.godot/imported/monster_thorncast_M_cand1.png-544360e49ec8aa6f47edea99df194cfa.ctex"]
+source_file="res://assets/monsters/monster_brute_L.png"
+dest_files=["res://.godot/imported/monster_brute_L.png-56a3d3a24d98008df5e25b987099c3e0.ctex"]
 
 [params]
 

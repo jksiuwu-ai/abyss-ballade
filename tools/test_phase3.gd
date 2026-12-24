@@ -163,8 +163,8 @@ func _test_enemy_definitions() -> void:
 	var sk: EnemyDefinition = Data.enemy("skitter")
 	var br: EnemyDefinition = Data.enemy("brute")
 	_check(_near(mir.hp, 34.0) and _near(mir.damage, 6.0) and _near(mir.speed, 1.12) and mir.score == 10 and mir.xp == 4 and mir.ai == "melee", "mireling_definition_legacy_values")
-	_check(_near(sk.hp, 22.0) and _near(sk.damage, 5.0) and sk.xp == 5 and sk.ai == "melee", "skitter_definition_legacy_values")
-	_check(_near(br.hp, 108.0) and _near(br.damage, 13.0) and br.xp == 12 and _near(br.kb_resist, 0.5), "brute_definition_legacy_values")
+	_check(_near(sk.hp, 17.0) and _near(sk.base_hp, 34.0) and _near(sk.hp_multiplier, 0.5) and _near(sk.damage, 5.0) and sk.xp == 5 and sk.ai == "melee", "skitter_definition_class_hp_values")
+	_check(_near(br.hp, 102.0) and _near(br.base_hp, 34.0) and _near(br.hp_multiplier, 3.0) and _near(br.damage, 13.0) and br.xp == 12 and _near(br.kb_resist, 0.5), "brute_definition_class_hp_values")
 	# New archetypes
 	var th: EnemyDefinition = Data.enemy("thorncast")
 	_check(th.ai == "ranged" and th.attack_range > 5.0 and th.ranged.has("pattern") and int(th.ranged.pattern.count) == 1, "thorncast_ranged_definition", "range=%.1f" % th.attack_range)
@@ -449,7 +449,7 @@ func _test_splitter() -> void:
 	_check(motes.size() == 2, "gloamjelly_splits_into_two_motejellies", "count=%d" % motes.size())
 	var child_ok: bool = motes.size() == 2
 	for m in motes:
-		if not _near(float(m.max_hp), 34.0 * 0.70, 0.01) or not _near(float(m.damage), 6.0 * 0.65, 0.01):
+		if not _near(float(m.max_hp), 17.0 * 0.70, 0.01) or not _near(float(m.damage), 6.0 * 0.65, 0.01):
 			child_ok = false
 	_check(child_ok, "split_children_use_hp_and_damage_multipliers", "hp=%.2f dmg=%.2f" % [float(motes[0].max_hp) if motes.size() > 0 else 0.0, float(motes[0].damage) if motes.size() > 0 else 0.0])
 	_check(motes.size() == 2 and absf(float(motes[0].position.x) - float(motes[1].position.x)) > 0.3, "split_children_spread_apart")
@@ -486,7 +486,11 @@ func _test_spawner() -> void:
 	var sporelings: Array = _collect_kind("sporeling")
 	_disable_ai()
 	_check(sporelings.size() == 1 and sp.spawned_total == 1, "sporevent_spawns_first_sporeling", "count=%d total=%d" % [sporelings.size(), sp.spawned_total])
-	_check(sporelings.size() == 1 and absf(float(sporelings[0].position.x) - (-0.78)) < 0.02, "sporevent_spawn_offset_left")
+	var sp_dx: float = absf(float(sporelings[0].position.x) - float(sp.position.x)) if sporelings.size() > 0 else 0.0
+	var sp_dz: float = absf(float(sporelings[0].position.z) - float(sp.position.z)) if sporelings.size() > 0 else 0.0
+	var sp_hx: float = float(sp.hit_half_extents.x) + (float(sporelings[0].hit_half_extents.x) if sporelings.size() > 0 else 0.0)
+	var sp_hz: float = float(sp.hit_half_extents.y) + (float(sporelings[0].hit_half_extents.y) if sporelings.size() > 0 else 0.0)
+	_check(sporelings.size() == 1 and (sp_dx >= sp_hx - 0.02 or sp_dz >= sp_hz - 0.02), "sporevent_spawns_on_free_grid_cell", "dx=%.2f dz=%.2f need=(%.2f,%.2f)" % [sp_dx, sp_dz, sp_hx, sp_hz])
 	_check(_near(float(sp.spawn_timer), 2.9, 0.02), "sporevent_resets_spawn_interval_2_9", "timer=%.2f" % float(sp.spawn_timer))
 	var sum_ev: Array = _named("on_enemy_summon")
 	_check(sum_ev.size() == 1 and str(sum_ev[0].payload.kind) == "sporeling" and int(sum_ev[0].payload.total) == 1, "on_enemy_summon_event_sporevent")

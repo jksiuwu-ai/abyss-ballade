@@ -10,19 +10,55 @@
       ],
       "size_ok": true,
       "alpha": true,
-      "bytes": 765163
+      "bytes": 759168,
+      "opaque_pct": 48.74,
+      "opaque_neutral_light_pct": 0.1,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 2,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 787085,
+      "opaque_pct": 45.76,
+      "opaque_neutral_light_pct": 0.04,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 3,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 740893,
+      "opaque_pct": 46.51,
+      "opaque_neutral_light_pct": 0.03,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 4,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 721679,
+      "opaque_pct": 51.69,
+      "opaque_neutral_light_pct": 0.02,
+      "suspect_bg_remains": false
     }
   ],
   "skitter": [
@@ -36,19 +72,55 @@
       ],
       "size_ok": true,
       "alpha": true,
-      "bytes": 660588
+      "bytes": 660588,
+      "opaque_pct": 49.31,
+      "opaque_neutral_light_pct": 0.43,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 2,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 613897,
+      "opaque_pct": 38.26,
+      "opaque_neutral_light_pct": 0.47,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 3,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 755118,
+      "opaque_pct": 43.08,
+      "opaque_neutral_light_pct": 0.37,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 4,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 709249,
+      "opaque_pct": 42.42,
+      "opaque_neutral_light_pct": 1.62,
+      "suspect_bg_remains": false
     }
   ],
   "sporeling": [
@@ -62,19 +134,55 @@
       ],
       "size_ok": true,
       "alpha": true,
-      "bytes": 709879
+      "bytes": 708348,
+      "opaque_pct": 56.09,
+      "opaque_neutral_light_pct": 0.47,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 2,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 789013,
+      "opaque_pct": 53.14,
+      "opaque_neutral_light_pct": 0.15,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 3,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 760385,
+      "opaque_pct": 46.16,
+      "opaque_neutral_light_pct": 0.5,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 4,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 794801,
+      "opaque_pct": 53.21,
+      "opaque_neutral_light_pct": 0.26,
+      "suspect_bg_remains": false
     }
   ],
   "brute": [
@@ -88,19 +196,55 @@
       ],
       "size_ok": true,
       "alpha": true,
-      "bytes": 892021
+      "bytes": 895436,
+      "opaque_pct": 50.58,
+      "opaque_neutral_light_pct": 0.14,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 2,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1536,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 874359,
+      "opaque_pct": 50.96,
+      "opaque_neutral_light_pct": 0.11,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 3,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1536,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 908796,
+      "opaque_pct": 43.68,
+      "opaque_neutral_light_pct": 0.46,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 4,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1536,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 797558,
+      "opaque_pct": 45.88,
+      "opaque_neutral_light_pct": 0.56,
+      "suspect_bg_remains": false
     }
   ],
   "thorncast": [
@@ -114,19 +258,55 @@
       ],
       "size_ok": true,
       "alpha": true,
-      "bytes": 722171
+      "bytes": 714397,
+      "opaque_pct": 43.6,
+      "opaque_neutral_light_pct": 0.2,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 2,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 698855,
+      "opaque_pct": 40.75,
+      "opaque_neutral_light_pct": 0.04,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 3,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 655881,
+      "opaque_pct": 39.16,
+      "opaque_neutral_light_pct": 0.06,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 4,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 665240,
+      "opaque_pct": 39.2,
+      "opaque_neutral_light_pct": 0.32,
+      "suspect_bg_remains": false
     }
   ],
   "gloamjelly": [
@@ -140,19 +320,55 @@
       ],
       "size_ok": true,
       "alpha": true,
-      "bytes": 700216
+      "bytes": 696395,
+      "opaque_pct": 57.29,
+      "opaque_neutral_light_pct": 0.2,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 2,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1536,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 796835,
+      "opaque_pct": 51.51,
+      "opaque_neutral_light_pct": 0.07,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 3,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1536,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 743432,
+      "opaque_pct": 48.58,
+      "opaque_neutral_light_pct": 0.05,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 4,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1536,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 822417,
+      "opaque_pct": 46.46,
+      "opaque_neutral_light_pct": 0.08,
+      "suspect_bg_remains": false
     }
   ],
   "motejelly": [
@@ -166,19 +382,55 @@
       ],
       "size_ok": true,
       "alpha": true,
-      "bytes": 638509
+      "bytes": 638169,
+      "opaque_pct": 45.04,
+      "opaque_neutral_light_pct": 0.04,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 2,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 688167,
+      "opaque_pct": 47.71,
+      "opaque_neutral_light_pct": 0.05,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 3,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 615836,
+      "opaque_pct": 37.71,
+      "opaque_neutral_light_pct": 0.77,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 4,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 539174,
+      "opaque_pct": 37.41,
+      "opaque_neutral_light_pct": 0.54,
+      "suspect_bg_remains": false
     }
   ],
   "sporevent": [
@@ -192,19 +444,55 @@
       ],
       "size_ok": true,
       "alpha": true,
-      "bytes": 916380
+      "bytes": 910307,
+      "opaque_pct": 53.01,
+      "opaque_neutral_light_pct": 0.01,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 2,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1536,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 815354,
+      "opaque_pct": 50.82,
+      "opaque_neutral_light_pct": 0.3,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 3,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1536,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 909957,
+      "opaque_pct": 46.68,
+      "opaque_neutral_light_pct": 0.23,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 4,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1536,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 856123,
+      "opaque_pct": 42.61,
+      "opaque_neutral_light_pct": 0.17,
+      "suspect_bg_remains": false
     }
   ],
   "bog_tyrant": [
@@ -218,19 +506,55 @@
       ],
       "size_ok": true,
       "alpha": true,
-      "bytes": 1875321
+      "bytes": 1882551,
+      "opaque_pct": 54.4,
+      "opaque_neutral_light_pct": 0.1,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 2,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        2048,
+        1536
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 1860510,
+      "opaque_pct": 54.72,
+      "opaque_neutral_light_pct": 0.12,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 3,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        2048,
+        1536
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 1870719,
+      "opaque_pct": 54.7,
+      "opaque_neutral_light_pct": 0.01,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 4,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        2048,
+        1536
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 1861712,
+      "opaque_pct": 55.51,
+      "opaque_neutral_light_pct": 0.09,
+      "suspect_bg_remains": false
     }
   ],
   "thorn_oracle": [
@@ -244,19 +568,55 @@
       ],
       "size_ok": true,
       "alpha": true,
-      "bytes": 1554476
+      "bytes": 1547236,
+      "opaque_pct": 51.38,
+      "opaque_neutral_light_pct": 0.13,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 2,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        2048,
+        1536
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 1246286,
+      "opaque_pct": 33.83,
+      "opaque_neutral_light_pct": 0.06,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 3,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        2048,
+        1536
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 1251309,
+      "opaque_pct": 45.2,
+      "opaque_neutral_light_pct": 0.22,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 4,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        2048,
+        1536
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 1448713,
+      "opaque_pct": 50.77,
+      "opaque_neutral_light_pct": 0.07,
+      "suspect_bg_remains": false
     }
   ],
   "gravemaw": [
@@ -270,19 +630,55 @@
       ],
       "size_ok": true,
       "alpha": true,
-      "bytes": 1634114
+      "bytes": 1601845,
+      "opaque_pct": 41.65,
+      "opaque_neutral_light_pct": 0.79,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 2,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        2048,
+        1536
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 1632147,
+      "opaque_pct": 36.71,
+      "opaque_neutral_light_pct": 0.05,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 3,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        2048,
+        1536
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 1524455,
+      "opaque_pct": 36.85,
+      "opaque_neutral_light_pct": 4.15,
+      "suspect_bg_remains": false
     },
     {
       "candidate": 4,
-      "exists": false
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        2048,
+        1536
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 1642639,
+      "opaque_pct": 47.29,
+      "opaque_neutral_light_pct": 8.65,
+      "suspect_bg_remains": true
     }
   ]
 }

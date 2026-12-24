@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://behtbxgk7gc64"
-path="res://.godot/imported/monster_thorn_oracle_MINIBOSS_cand1.png-ba3caae24b8c3920f4fcb9ac4a84542d.ctex"
+uid="uid://drfpwp4mr101"
+path="res://.godot/imported/monster_sporevent_XL.png-d5ac22fdee1c7f5dbc70059af81448ad.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/monsters/candidates/thorn_oracle/monster_thorn_oracle_MINIBOSS_cand1.png"
-dest_files=["res://.godot/imported/monster_thorn_oracle_MINIBOSS_cand1.png-ba3caae24b8c3920f4fcb9ac4a84542d.ctex"]
+source_file="res://assets/monsters/monster_sporevent_XL.png"
+dest_files=["res://.godot/imported/monster_sporevent_XL.png-d5ac22fdee1c7f5dbc70059af81448ad.ctex"]
 
 [params]
 

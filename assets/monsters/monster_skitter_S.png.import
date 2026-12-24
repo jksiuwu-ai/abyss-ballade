@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bphfmgoythyhq"
-path="res://.godot/imported/monster_brute_L_cand1.png-5ddedc4c4b35cf31cf70b46eb01b391b.ctex"
+uid="uid://lt7lmvkq5t74"
+path="res://.godot/imported/monster_skitter_S.png-0f1ffde16ba8a2c6765964514bd0b1e6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/monsters/candidates/brute/monster_brute_L_cand1.png"
-dest_files=["res://.godot/imported/monster_brute_L_cand1.png-5ddedc4c4b35cf31cf70b46eb01b391b.ctex"]
+source_file="res://assets/monsters/monster_skitter_S.png"
+dest_files=["res://.godot/imported/monster_skitter_S.png-0f1ffde16ba8a2c6765964514bd0b1e6.ctex"]
 
 [params]
 

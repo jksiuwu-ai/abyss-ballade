@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dxyj6o84g15jv"
-path="res://.godot/imported/monster_gloamjelly_L_cand1.png-3bc9b64ee9358ff5d6130849e5227563.ctex"
+uid="uid://db2x26cvj3bld"
+path="res://.godot/imported/monster_bog_tyrant_MINIBOSS.png-f77f723397ffcdaed060283944ddb013.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/monsters/candidates/gloamjelly/monster_gloamjelly_L_cand1.png"
-dest_files=["res://.godot/imported/monster_gloamjelly_L_cand1.png-3bc9b64ee9358ff5d6130849e5227563.ctex"]
+source_file="res://assets/monsters/monster_bog_tyrant_MINIBOSS.png"
+dest_files=["res://.godot/imported/monster_bog_tyrant_MINIBOSS.png-f77f723397ffcdaed060283944ddb013.ctex"]
 
 [params]
 

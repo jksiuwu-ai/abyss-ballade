@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://frejn56idkla"
-path="res://.godot/imported/monster_motejelly_S_cand1.png-3e5975aa4fbe4f5e2c7b02de1b96bc0e.ctex"
+uid="uid://bwsm4wahj37iu"
+path="res://.godot/imported/monster_gravemaw_BOSS.png-bd88c5a9497bcb5b1f569b4271fdc733.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/monsters/candidates/motejelly/monster_motejelly_S_cand1.png"
-dest_files=["res://.godot/imported/monster_motejelly_S_cand1.png-3e5975aa4fbe4f5e2c7b02de1b96bc0e.ctex"]
+source_file="res://assets/monsters/monster_gravemaw_BOSS.png"
+dest_files=["res://.godot/imported/monster_gravemaw_BOSS.png-bd88c5a9497bcb5b1f569b4271fdc733.ctex"]
 
 [params]
 

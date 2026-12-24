@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d13d7ul6u58kd"
-path="res://.godot/imported/monster_sporeling_S_cand1.png-441ee68d2427f3298d79ea811e7991c2.ctex"
+uid="uid://ykvqxk2gpjr8"
+path="res://.godot/imported/monster_motejelly_S.png-2c533cdcb984b094deb3d87bdb6b3d6b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/monsters/candidates/sporeling/monster_sporeling_S_cand1.png"
-dest_files=["res://.godot/imported/monster_sporeling_S_cand1.png-441ee68d2427f3298d79ea811e7991c2.ctex"]
+source_file="res://assets/monsters/monster_motejelly_S.png"
+dest_files=["res://.godot/imported/monster_motejelly_S.png-2c533cdcb984b094deb3d87bdb6b3d6b.ctex"]
 
 [params]
 

@@ -241,6 +241,33 @@ static func circle_vs_polygon(center: Vector2, radius: float, polygon: PackedVec
 	}
 
 
+## Circle vs axis-aligned rectangle (enemy base footprint). `center` is relative to the rect
+## centre. Returns the same dictionary shape as circle_vs_polygon: normal points out of the
+## rectangle toward the circle, point is on the rectangle boundary, penetration > 0.
+static func circle_vs_rect(center: Vector2, radius: float, half_extents: Vector2) -> Dictionary:
+	var hx: float = maxf(0.001, half_extents.x)
+	var hz: float = maxf(0.001, half_extents.y)
+	var cx: float = clampf(center.x, -hx, hx)
+	var cz: float = clampf(center.y, -hz, hz)
+	var inside: bool = absf(center.x) <= hx and absf(center.y) <= hz
+	if inside:
+		var dx: float = hx - absf(center.x)
+		var dz: float = hz - absf(center.y)
+		if dx <= dz:
+			var nx: float = signf(center.x) if absf(center.x) > 0.0001 else 1.0
+			return {"normal": Vector2(nx, 0.0), "penetration": radius + dx, "point": Vector2(nx * hx, center.y)}
+		var nz: float = signf(center.y) if absf(center.y) > 0.0001 else 1.0
+		return {"normal": Vector2(0.0, nz), "penetration": radius + dz, "point": Vector2(center.x, nz * hz)}
+	var closest := Vector2(cx, cz)
+	var diff: Vector2 = center - closest
+	var d2: float = diff.length_squared()
+	if d2 >= radius * radius:
+		return {}
+	var dist: float = sqrt(d2)
+	var normal: Vector2 = diff / dist if dist > 0.000001 else Vector2(0.0, 1.0)
+	return {"normal": normal, "penetration": maxf(0.0, radius - dist), "point": closest}
+
+
 ## Circle vs circle using the same outward-normal convention as circle_vs_polygon.
 ## `diff` is circle center minus shape center.
 static func circle_vs_circle(diff: Vector2, radius: float, shape_radius: float) -> Dictionary:

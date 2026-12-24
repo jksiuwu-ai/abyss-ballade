@@ -1,0 +1,11 @@
+﻿BOUNCE PASS kind=mireling footprint=(1, 1) half=(0.943,0.943) hit_edge=top attack_dir=(0.00,1.00) event_normal=(-0.00,-1.00) bounce_normal=(0.00,1.00) v_in=(-0.00,-11.20) v_out=(0.00,11.65) hits=1 hp=34.0->24.1 
+BOUNCE PASS kind=mireling footprint=(1, 1) half=(0.943,0.943) hit_edge=bottom attack_dir=(0.00,-1.00) event_normal=(-0.00,1.00) bounce_normal=(0.00,-1.00) v_in=(-0.00,11.20) v_out=(0.00,-11.65) hits=1 hp=34.0->24.1 
+BOUNCE PASS kind=mireling footprint=(1, 1) half=(0.943,0.943) hit_edge=right attack_dir=(1.00,0.00) event_normal=(-1.00,-0.00) bounce_normal=(1.00,0.00) v_in=(-11.20,-0.00) v_out=(11.65,0.00) hits=1 hp=34.0->24.1 
+BOUNCE PASS kind=mireling footprint=(1, 1) half=(0.943,0.943) hit_edge=left attack_dir=(-1.00,0.00) event_normal=(1.00,-0.00) bounce_normal=(-1.00,0.00) v_in=(11.20,-0.00) v_out=(-11.65,0.00) hits=1 hp=34.0->24.1 
+BOUNCE PASS kind=mireling footprint=(1, 1) hit_edge=corner_tl_to_br attack_dir=(-0.71,-0.71) event_normal=(-0.71,-0.71) bounce_normal=(0.71,0.71) v_in=(-7.92,-7.92) v_out=(8.24,8.24) hits=1 hp=34.0->24.1
+BOUNCE PASS kind=brute footprint=(2, 1) half=(1.886,0.943) hit_edge=top attack_dir=(0.00,1.00) event_normal=(-0.00,-1.00) bounce_normal=(0.00,1.00) v_in=(-0.00,-11.20) v_out=(0.00,11.65) hits=1 hp=102.0->92.1 
+BOUNCE PASS kind=brute footprint=(2, 1) half=(1.886,0.943) hit_edge=bottom attack_dir=(0.00,-1.00) event_normal=(-0.00,1.00) bounce_normal=(0.00,-1.00) v_in=(-0.00,11.20) v_out=(0.00,-11.65) hits=1 hp=102.0->92.1 
+BOUNCE PASS kind=brute footprint=(2, 1) half=(1.886,0.943) hit_edge=right attack_dir=(1.00,0.00) event_normal=(-1.00,-0.00) bounce_normal=(1.00,0.00) v_in=(-11.20,-0.00) v_out=(11.65,0.00) hits=1 hp=102.0->92.1 
+BOUNCE PASS kind=brute footprint=(2, 1) half=(1.886,0.943) hit_edge=left attack_dir=(-1.00,0.00) event_normal=(1.00,-0.00) bounce_normal=(-1.00,0.00) v_in=(11.20,-0.00) v_out=(-11.65,0.00) hits=1 hp=102.0->92.1 
+BOUNCE PASS kind=brute footprint=(2, 1) hit_edge=corner_tl_to_br attack_dir=(-0.71,-0.71) event_normal=(-0.71,-0.71) bounce_normal=(0.71,0.71) v_in=(-7.92,-7.92) v_out=(8.24,8.24) hits=1 hp=102.0->92.1
+PHASEF_BOUNCE_RESULT pass=10 fail=0

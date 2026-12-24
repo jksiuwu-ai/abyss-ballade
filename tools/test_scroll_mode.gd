@@ -9,6 +9,7 @@ const Hud = preload("res://scripts/combat/hud.gd")
 const HitShape = preload("res://scripts/combat/hit_shape.gd")
 const CursorIcons = preload("res://scripts/combat/cursor_icons.gd")
 const CursorManager = preload("res://scripts/combat/cursor_manager.gd")
+const GridLayout = preload("res://scripts/combat/grid_layout.gd")
 
 const BASELINE_UI_JSON := "res://tools/ui_layout_baseline.json"
 
@@ -174,6 +175,8 @@ func _run() -> void:
 	_test_draft_input_guard()
 	_test_heal_orb_random_drops()
 	_test_polygon_shapes_and_cursor()
+	_test_phasef_grid_spawning()
+	_test_phasef_sprite_animation_and_death_fx()
 	await _test_pause_modals_keys_and_modes()
 	await _test_ui_rects_and_baseline()
 	await _test_max_density_smoke()
@@ -535,7 +538,7 @@ func _test_enemy_lifecycle_and_pool() -> void:
 		me._spawn_t = me._spawn_dur
 		me.attack_timer = 99.0
 		me.spawn_timer = 99.0
-		marchers.append({"node": me, "kind": mk, "x": mx, "z": mz, "speed": float(me.speed)})
+		marchers.append({"node": me, "kind": mk, "x": float(me.position.x), "z": mz, "speed": float(me.speed)})
 	var d_m0: float = float(_sm.distance_travelled)
 	for i in 30:
 		_sm.tick(dt)
@@ -619,7 +622,10 @@ func _test_enemy_lifecycle_and_pool() -> void:
 	var sep_b = _spawn_static("mireling", 0.1, -5.05)
 	var sep_obs = _sm.spawn_obstacle(0.0, -5.0)
 	_combat._separate_enemies()
-	_check(_near(float(sep_a.position.x), 0.0, 0.0001) and _near(float(sep_b.position.x), 0.1, 0.0001) and _near(float(sep_a.position.z), -5.0, 0.0001) and _near(float(sep_b.position.z), -5.05, 0.0001) and sep_obs != null, "scroll_nonboss_columns_not_deflected_by_separation_or_obstacles", "a=(%.3f,%.3f) b=(%.3f,%.3f)" % [float(sep_a.position.x), float(sep_a.position.z), float(sep_b.position.x), float(sep_b.position.z)])
+	# Phase F: same-column overlap in scroll mode keeps X untouched (no lateral deflection)
+	# and queues the rear monster behind the front one by the sum of footprint depths + gap.
+	var sep_need: float = float(sep_a.hit_half_extents.y) + float(sep_b.hit_half_extents.y) + 0.14
+	_check(_near(float(sep_a.position.x), 0.0, 0.0001) and _near(float(sep_b.position.x), 0.1, 0.0001) and _near(float(sep_a.position.z), -5.0, 0.0001) and float(sep_b.position.z) <= float(sep_a.position.z) - sep_need + 0.001 and sep_obs != null, "scroll_columns_keep_x_and_queue_rear_without_overlap", "a=(%.3f,%.3f) b=(%.3f,%.3f) need_dz=%.3f" % [float(sep_a.position.x), float(sep_a.position.z), float(sep_b.position.x), float(sep_b.position.z), sep_need])
 	_sm.purge_obstacles(false)
 	# ---- One monster crossing dynamic escape_z: removed, no kill/score/drop, 3 HP, pooled.
 	_clear_field()
@@ -1682,6 +1688,12 @@ func _test_low_hp_warning_effect() -> void:
 	var f1: int = hud_src.find("\nfunc _draw_floats", f0 + 1)
 	var bar_fn_src: String = hud_src.substr(f0, maxi(0, f1 - f0))
 	_check(f0 >= 0 and f1 > f0 and not bar_fn_src.contains("e.hp") and not bar_fn_src.contains("bar_color") and not bar_fn_src.contains("is_slowed") and bar_fn_src.contains("windup_left") and bar_fn_src.contains("\"!\""), "enemy_overhead_health_bars_removed_attack_telegraph_kept")
+	var ef0: int = hud_src.find("func _draw_elite_overlays")
+	var ef1: int = hud_src.find("\nfunc _draw_floats", ef0 + 1)
+	var elite_fn_src: String = hud_src.substr(ef0, maxi(0, ef1 - ef0))
+	var df0: int = hud_src.find("\nfunc _draw() -> void:")
+	var draw_fn_src: String = hud_src.substr(df0, maxi(0, ef0 - df0))
+	_check(ef0 >= 0 and ef1 > ef0 and elite_fn_src.contains("is_elite") and elite_fn_src.contains("hit_half_extents") and elite_fn_src.contains("#FFD166") and not elite_fn_src.contains(".hp") and draw_fn_src.contains("_draw_elite_overlays()"), "elite_gold_base_and_crown_overlay_hook_without_hp_bars")
 
 
 func _test_draft_input_guard() -> void:
@@ -1929,149 +1941,134 @@ func _launch_manual_ball(origin: Vector2, dir: Vector2) -> Dictionary:
 
 
 func _test_polygon_shapes_and_cursor() -> void:
-	# ---- Pure convex geometry: square / triangle / diamond / regular polygons.
-	var sq: PackedVector2Array = HitShape.local_polygon("square", Vector2(1.6, 1.6))
-	var sq_ext: Vector2 = HitShape.polygon_extents(sq)
-	_check(sq.size() == 4 and HitShape.signed_area(sq) > 0.0 and _near(sq_ext.x, 0.8, 0.001) and _near(sq_ext.y, 0.8, 0.001), "hit_shape_square_ccw_extents", "n=%d ext=%s" % [sq.size(), str(sq_ext)])
-	var face_hit: Dictionary = HitShape.circle_vs_polygon(Vector2(0.0, 1.10), 0.34, sq)
-	var face_n: Vector2 = face_hit.get("normal", Vector2.ZERO)
-	_check(not face_hit.is_empty() and face_n.y > 0.99 and _near(float(face_hit.get("penetration", 0.0)), 0.04, 0.002) and _near(Vector2(face_hit.get("point", Vector2.ZERO)).y, 0.8, 0.002), "hit_shape_square_face_normal_and_penetration", "%s" % str(face_hit))
-	var corner_hit: Dictionary = HitShape.circle_vs_polygon(Vector2(0.95, 0.95), 0.34, sq)
+	# ---- Phase F geometry: circle vs axis-aligned footprint rectangle on all four sides + corner.
+	var hrect := Vector2(0.8, 0.8)
+	var top_hit: Dictionary = HitShape.circle_vs_rect(Vector2(0.0, 1.10), 0.34, hrect)
+	_check(not top_hit.is_empty() and Vector2(top_hit.normal).y > 0.99 and _near(float(top_hit.penetration), 0.04, 0.002) and _near(Vector2(top_hit.point).y, 0.8, 0.002), "rect_top_face_normal_and_penetration", "%s" % str(top_hit))
+	var bottom_hit: Dictionary = HitShape.circle_vs_rect(Vector2(0.0, -1.10), 0.34, hrect)
+	var left_hit: Dictionary = HitShape.circle_vs_rect(Vector2(-1.10, 0.0), 0.34, hrect)
+	var right_hit: Dictionary = HitShape.circle_vs_rect(Vector2(1.10, 0.0), 0.34, hrect)
+	var sides_ok: bool = Vector2(bottom_hit.get("normal", Vector2.ZERO)).y < -0.99 and Vector2(left_hit.get("normal", Vector2.ZERO)).x < -0.99 and Vector2(right_hit.get("normal", Vector2.ZERO)).x > 0.99
+	_check(sides_ok and _near(float(left_hit.get("penetration", 0.0)), 0.04, 0.002), "rect_bottom_left_right_face_normals", "b=%s l=%s r=%s" % [str(bottom_hit), str(left_hit), str(right_hit)])
+	var corner_hit: Dictionary = HitShape.circle_vs_rect(Vector2(0.95, 0.95), 0.34, hrect)
 	var corner_n: Vector2 = corner_hit.get("normal", Vector2.ZERO)
-	_check(corner_n.x > 0.70 and corner_n.y > 0.70 and _near(corner_n.length(), 1.0, 0.001) and _near(float(corner_hit.get("penetration", 0.0)), 0.34 - sqrt(0.15 * 0.15 * 2.0), 0.003), "hit_shape_square_corner_diagonal_normal", "n=(%.3f,%.3f) pen=%.3f" % [corner_n.x, corner_n.y, float(corner_hit.get("penetration", 0.0))])
-	_check(HitShape.circle_vs_polygon(Vector2(0.0, 1.30), 0.34, sq).is_empty(), "hit_shape_separated_circle_returns_empty")
+	_check(corner_n.x > 0.70 and corner_n.y > 0.70 and _near(corner_n.length(), 1.0, 0.001) and _near(float(corner_hit.get("penetration", 0.0)), 0.34 - sqrt(0.15 * 0.15 * 2.0), 0.003), "rect_corner_diagonal_normal", "n=(%.3f,%.3f) pen=%.3f" % [corner_n.x, corner_n.y, float(corner_hit.get("penetration", 0.0))])
+	_check(HitShape.circle_vs_rect(Vector2(0.0, 1.30), 0.34, hrect).is_empty(), "rect_separated_circle_returns_empty")
+	var inside_hit: Dictionary = HitShape.circle_vs_rect(Vector2(0.1, 0.0), 0.34, hrect)
+	_check(not inside_hit.is_empty() and _near(float(inside_hit.penetration), 0.34 + 0.7, 0.002), "rect_inside_circle_pushes_out_nearest_face", str(inside_hit))
 
-	var tri: PackedVector2Array = HitShape.local_polygon("triangle", Vector2(1.1, 1.14))
-	_check(tri.size() == 3 and HitShape.signed_area(tri) > 0.0 and tri[2].y > 0.65, "hit_shape_triangle_apex_points_toward_player", str(tri))
-	var tri_edge_n: Vector2 = HitShape.edge_outward_normal(tri[1], tri[2])
-	var tri_mid: Vector2 = (tri[1] + tri[2]) * 0.5
-	var tri_hit: Dictionary = HitShape.circle_vs_polygon(tri_mid + tri_edge_n * 0.31, 0.34, tri)
-	var tri_n: Vector2 = tri_hit.get("normal", Vector2.ZERO)
-	_check(not tri_hit.is_empty() and tri_n.dot(tri_edge_n) > 0.995 and _near(float(tri_hit.get("penetration", 0.0)), 0.03, 0.003), "hit_shape_triangle_slanted_edge_normal", "n=(%.3f,%.3f) want=(%.3f,%.3f)" % [tri_n.x, tri_n.y, tri_edge_n.x, tri_edge_n.y])
+	# ---- Phase F grid calibration: fixed tile 1.8857u, columns 7 / 8 / 9, centred grid.
+	var grid_ok: bool = _near(float(Data.TILE_WIDTH), 13.2 / 7.0, 0.0001) and GridLayout.cols_for_lane(6.6) == 7 and GridLayout.cols_for_lane(7.92) == 8 and GridLayout.cols_for_lane(9.24) == 9
+	_check(grid_ok, "grid_tile_fixed_and_columns_7_8_9_with_lane_growth", "tile=%.4f cols=%d/%d/%d" % [float(Data.TILE_WIDTH), GridLayout.cols_for_lane(6.6), GridLayout.cols_for_lane(7.92), GridLayout.cols_for_lane(9.24)])
+	_check(_near(GridLayout.col_center(6.6, 0), -3.0 * Data.TILE_WIDTH, 0.001) and _near(GridLayout.col_center(6.6, 3), 0.0, 0.001) and _near(GridLayout.col_center(6.6, 6), 3.0 * Data.TILE_WIDTH, 0.001) and _near(GridLayout.col_center(9.24, 8) - GridLayout.col_center(9.24, 0), 8.0 * Data.TILE_WIDTH, 0.001), "grid_columns_are_centred_with_expected_tile_spacing")
+	var total_used_2: float = 8.0 * Data.TILE_WIDTH
+	var total_used_3: float = 9.0 * Data.TILE_WIDTH
+	_check(total_used_2 < 15.84 and total_used_3 < 18.48 and _near(15.84 - total_used_2, 0.754285, 0.001) and _near(18.48 - total_used_3, 1.508571, 0.001), "grid_stage2_stage3_leave_even_side_margins")
 
-	var dia: PackedVector2Array = HitShape.local_polygon("diamond", Vector2(1.38, 1.38))
-	var dia_ext: Vector2 = HitShape.polygon_extents(dia)
-	_check(dia.size() == 4 and _near(dia_ext.x, 0.69, 0.001) and _near(dia_ext.y, 0.69, 0.001) and HitShape.signed_area(dia) > 0.0, "hit_shape_diamond_axes", str(dia))
-	var hexp: PackedVector2Array = HitShape.local_polygon("hexagon", Vector2(0.96, 0.96))
-	var octp: PackedVector2Array = HitShape.local_polygon("octagon", Vector2(2.6, 2.6))
-	_check(hexp.size() == 6 and octp.size() == 8 and HitShape.local_polygon("circle", Vector2.ZERO, 0.5).is_empty(), "hit_shape_hexagon_octagon_circle_sizes")
-
-	# ---- Data mapping for every regular monster + reused-model mini-bosses.
-	var expect_map: Dictionary = {
-		"mireling": "rect", "skitter": "triangle", "brute": "rect", "thorncast": "diamond",
-		"gloamjelly": "circle", "motejelly": "circle", "sporevent": "rect",
-		"sporeling": "hexagon", "gravemaw": "octagon",
+	# ---- Data mapping: size_class / footprint_tiles / visual_scale / HP class / base colours / spawn weights.
+	var expect_rows: Dictionary = {
+		"mireling": ["M", Vector2i(1, 1), 1.0, 1.0, 34.0, 62.0],
+		"skitter": ["S", Vector2i(1, 1), 0.62, 0.5, 17.0, 20.0],
+		"brute": ["L", Vector2i(2, 1), 1.0, 3.0, 102.0, 7.0],
+		"thorncast": ["M", Vector2i(1, 1), 1.0, 1.0, 34.0, 16.0],
+		"gloamjelly": ["L", Vector2i(2, 1), 1.0, 3.0, 102.0, 14.0],
+		"motejelly": ["S", Vector2i(1, 1), 0.58, 0.5, 17.0, 0.0],
+		"sporevent": ["XL", Vector2i(3, 1), 1.0, 4.0, 136.0, 5.0],
+		"sporeling": ["S", Vector2i(1, 1), 0.65, 0.5, 17.0, 22.0],
+		"gravemaw": ["BOSS", Vector2i(6, 3), 1.0, 1.0, 490.0, 0.0],
 	}
 	var map_ok: bool = true
-	for k in expect_map.keys():
-		if str(Data.enemy(str(k)).hit_shape) != str(expect_map[k]):
+	var map_detail: String = ""
+	for k in expect_rows.keys():
+		var d: EnemyDefinition = Data.enemy(str(k))
+		var row: Array = expect_rows[k]
+		var ok_one: bool = d.size_class == str(row[0]) and d.footprint_tiles == row[1] and _near(d.visual_scale, float(row[2]), 0.001) and _near(d.hp_multiplier, float(row[3]), 0.001) and _near(d.hp, float(row[4]), 0.01) and _near(d.base_hp, 34.0 if str(k) != "gravemaw" else 490.0, 0.01) and _near(d.spawn_weight, float(row[5]), 0.001)
+		if not ok_one:
 			map_ok = false
-	var mire_def: EnemyDefinition = Data.enemy("mireling")
-	var spore_def: EnemyDefinition = Data.enemy("sporevent")
-	var brute_def2: EnemyDefinition = Data.enemy("brute")
+			map_detail += "%s(%s,%s,%.2f,%.2f,%.1f,w%.0f) " % [str(k), d.size_class, str(d.footprint_tiles), d.visual_scale, d.hp_multiplier, d.hp, d.spawn_weight]
+	_check(map_ok, "enemy_defs_assign_size_class_footprint_hp_and_weights", map_detail)
 	var w1: EnemyDefinition = EnemyDefinition.from_dict(Data.miniboss_def("bog_tyrant"))
 	var w2: EnemyDefinition = EnemyDefinition.from_dict(Data.miniboss_def("thorn_oracle"))
-	_check(map_ok and mire_def.hit_size.x > mire_def.hit_size.y and spore_def.hit_size.y > spore_def.hit_size.x and _near(brute_def2.hit_size.x, brute_def2.hit_size.y, 0.001), "enemy_defs_assign_distinct_polygon_footprints", "mire=%s spore=%s brute=%s" % [str(mire_def.hit_size), str(spore_def.hit_size), str(brute_def2.hit_size)])
-	_check(w1.hit_shape == "rect" and w2.hit_shape == "diamond" and w1.hit_size.x > 1.0 and w2.hit_size.x > 1.0, "miniboss_defs_keep_family_polygon_shapes", "%s/%s" % [w1.hit_shape, w2.hit_shape])
+	_check(w1.size_class == "MINIBOSS" and w1.footprint_tiles == Vector2i(3, 2) and _near(w1.hp, 680.0, 0.01) and _near(w1.hp_multiplier, 20.0, 0.001) and w2.size_class == "MINIBOSS" and w2.footprint_tiles == Vector2i(4, 2) and _near(w2.hp, 680.0, 0.01), "miniboss_defs_use_miniboss_class_footprint_and_hp", "%s/%s" % [str(w1.footprint_tiles), str(w2.footprint_tiles)])
+	_check(str(Data.enemy("mireling").base_color).to_lower().begins_with("#9b6cff") or Data.enemy("mireling").base_color == Data.CLASS_BASE_COLORS["normal"], "base_color_regular_uses_violet_rim")
+	_check(Data.enemy("thorncast").base_color == Data.CLASS_BASE_COLORS["ranged"] and Data.enemy("brute").base_color == Data.CLASS_BASE_COLORS["heavy"] and Data.enemy("gravemaw").base_color == Data.CLASS_BASE_COLORS["boss"], "base_colors_match_ranged_heavy_boss_roles")
 
-	# ---- Runtime models: prism wall mesh AABB == exact collision polygon bounds.
+	# ---- Runtime sprites: every monster has the final cel-shaded Sprite3D rig at its exact footprint.
 	_fresh(true)
 	_clear_field()
 	var preview_kinds: Array = ["mireling", "skitter", "brute", "thorncast", "gloamjelly", "motejelly", "sporevent", "sporeling", "gravemaw"]
-	var body_ok: bool = true
-	var outline_ok: bool = true
-	var aabb_detail: String = ""
+	var rig_ok: bool = true
+	var rig_detail: String = ""
 	for ki in preview_kinds.size():
 		var kind: String = str(preview_kinds[ki])
-		var e = _spawn_static(kind, -5.0 + float(ki) * 1.25, -6.0)
+		var e = _spawn_static(kind, 0.0, -6.0)
 		if e == null:
-			body_ok = false
+			rig_ok = false
+			rig_detail += "%s null; " % kind
 			continue
-		var body_mi = e.get_node_or_null("ModelPivot/ShapeBody/Body")
-		if body_mi == null or not (body_mi is MeshInstance3D) or body_mi.mesh == null:
-			body_ok = false
-			continue
-		var exp_poly: PackedVector2Array = e.hit_polygon_local
-		if exp_poly.size() < 3:
-			exp_poly = HitShape.regular_polygon(24, float(e.radius))
-		var minx: float = INF
-		var maxx: float = -INF
-		var minz: float = INF
-		var maxz: float = -INF
-		for p in exp_poly:
-			minx = minf(minx, p.x)
-			maxx = maxf(maxx, p.x)
-			minz = minf(minz, p.y)
-			maxz = maxf(maxz, p.y)
-		var ab: AABB = body_mi.mesh.get_aabb()
-		var match_ab: bool = _near(ab.position.x, minx, 0.025) and _near(ab.position.z, minz, 0.025) and _near(ab.size.x, maxx - minx, 0.025) and _near(ab.size.z, maxz - minz, 0.025) and ab.size.y > 0.55
-		if not match_ab:
-			body_ok = false
-			aabb_detail = "%s mesh=%s want x[%.2f,%.2f] z[%.2f,%.2f]" % [kind, str(ab), minx, maxx, minz, maxz]
-		if e.get_node_or_null("HitOutline") == null or e.get_node_or_null("HitOutlineDark") == null:
-			outline_ok = false
-	_check(body_ok, "monster_prism_body_matches_hit_polygon_for_all_kinds", aabb_detail)
-	_check(outline_ok, "monster_floor_hit_outline_built_for_all_kinds")
+		var spr = e.get_node_or_null("ModelPivot/MonsterSprite")
+		var d: EnemyDefinition = Data.enemy(kind)
+		var fw_exp: float = float(d.footprint_tiles.x) * d.visual_scale * Data.TILE_WIDTH
+		var fd_exp: float = float(d.footprint_tiles.y) * d.visual_scale * Data.TILE_WIDTH
+		var one_ok: bool = spr != null and spr is Sprite3D and spr.texture != null and spr.billboard == BaseMaterial3D.BILLBOARD_ENABLED and not spr.shaded and spr.double_sided and spr.visible
+		if one_ok:
+			one_ok = str(spr.texture.resource_path).ends_with("monster_%s_%s.png" % [str(d.id), str(d.size_class)])
+			one_ok = one_ok and _near(e.hit_half_extents.x, fw_exp * 0.5, 0.002) and _near(e.hit_half_extents.y, fd_exp * 0.5, 0.002)
+			one_ok = one_ok and _near(float(e._tex_world_w) * 0.85, fw_exp, 0.002) and e.get_node_or_null("ModelPivot/ShapeBody") == null and e.get_node_or_null("HitOutline") == null
+		if not one_ok:
+			rig_ok = false
+			rig_detail += "%s rig/fp mismatch; " % kind
+	_check(rig_ok, "monster_sprite_rig_textures_footprints_and_no_legacy_prisms", rig_detail)
+	# Mini-bosses use 2048x1536 sprites and 3x2 / 4x2 footprints.
+	_clear_field()
+	var bt = _spawn_static("bog_tyrant", 0.0, -6.0, {"custom_def": Data.miniboss_def("bog_tyrant"), "stage_boss": true})
+	var to = _spawn_static("thorn_oracle", 0.0, -6.0, {"custom_def": Data.miniboss_def("thorn_oracle"), "stage_boss": true})
+	var minis_ok: bool = bt != null and to != null and bt.footprint_tiles == Vector2i(3, 2) and to.footprint_tiles == Vector2i(4, 2) and _near(bt.hit_half_extents.x, 3.0 * Data.TILE_WIDTH * 0.5, 0.002) and _near(to.hit_half_extents.y, 2.0 * Data.TILE_WIDTH * 0.5, 0.002)
+	_check(minis_ok, "miniboss_runtime_footprints_3x2_and_4x2", "bt=%s to=%s" % [str(bt.footprint_tiles) if bt != null else "null", str(to.footprint_tiles) if to != null else "null"])
 
-	# ---- Live ball bounces: square face straight back, single hit, no double contact.
+	# ---- Ball vs footprint rectangle: all four sides of a normal (M) and large (L) monster.
 	_clear_field()
 	_make_steady()
-	_events.clear()
 	var dt: float = 1.0 / 60.0
-	var brute = _spawn_static("brute", 0.0, -5.0)
-	var brute_hp0: float = float(brute.hp)
-	var rt_sq: Dictionary = _launch_manual_ball(Vector2(0.0, -2.7), Vector2(0, -1))
-	var b_sq = rt_sq.get("node", null)
-	var sq_bounced: bool = false
-	for i in 40:
-		b_sq._physics_process(dt)
-		if float(b_sq.vel.y) > 0.5:
-			sq_bounced = true
-			break
-	var sq_hits: Array = _named("on_ball_hit_enemy")
-	var sq_hit_n: Vector2 = sq_hits[0].payload.get("normal", Vector2.ZERO) if sq_hits.size() > 0 else Vector2.ZERO
-	_check(sq_bounced and float(brute.hp) < brute_hp0 and sq_hits.size() == 1 and sq_hit_n.y < -0.95 and absf(float(b_sq.vel.x)) < 0.3, "polygon_ball_bounces_straight_off_square_face", "vel=(%.2f,%.2f) hits=%d n=(%.2f,%.2f)" % [float(b_sq.vel.x), float(b_sq.vel.y), sq_hits.size(), sq_hit_n.x, sq_hit_n.y])
-	for i in 24:
-		b_sq._physics_process(dt)
-	_check(_named("on_ball_hit_enemy").size() == 1 and float(b_sq.vel.y) > 0.5, "polygon_bounce_single_hit_no_double_or_stick", "hits=%d vel=(%.2f,%.2f)" % [_named("on_ball_hit_enemy").size(), float(b_sq.vel.x), float(b_sq.vel.y)])
-	_bm._free_runtime_node(rt_sq)
-	_bm.clear_active()
+	var rect_kinds: Array = ["mireling", "brute"]
+	var rect_sides_ok: bool = true
+	var rect_detail: String = ""
+	var no_double_ok: bool = true
+	for rk in rect_kinds:
+		for axis in [Vector2(0, 1), Vector2(0, -1), Vector2(1, 0), Vector2(-1, 0)]:
+			_clear_field()
+			_make_steady()
+			_events.clear()
+			var enemy = _spawn_static(str(rk), 0.0, -5.0)
+			var enemy_hp0: float = float(enemy.hp)
+			var center := Vector2(0.0, -5.0)
+			var half_axis: float = absf(axis.x) * float(enemy.hit_half_extents.x) + absf(axis.y) * float(enemy.hit_half_extents.y)
+			var origin: Vector2 = center + axis * (half_axis + 1.25)
+			var rt_side: Dictionary = _launch_manual_ball(origin, -axis)
+			var b_side = rt_side.get("node", null)
+			var bounced: bool = false
+			for i in 50:
+				b_side._physics_process(dt)
+				if b_side.vel.dot(axis) > 0.5:
+					bounced = true
+					break
+			var evs: Array = _named("on_ball_hit_enemy")
+			var en_n: Vector2 = evs[0].payload.get("normal", Vector2.ZERO) if evs.size() > 0 else Vector2.ZERO
+			var side_ok: bool = bounced and evs.size() == 1 and en_n.dot(-axis) > 0.95 and float(enemy.hp) < enemy_hp0 and b_side.vel.dot(-axis) < 0.2
+			if not side_ok:
+				rect_sides_ok = false
+				rect_detail += "%s axis=%s bounced=%s hits=%d v=(%.2f,%.2f) n=(%.2f,%.2f); " % [str(rk), str(axis), str(bounced), evs.size(), float(b_side.vel.x), float(b_side.vel.y), en_n.x, en_n.y]
+			if side_ok and str(rk) == "brute" and axis == Vector2(0, 1):
+				for i in 22:
+					b_side._physics_process(dt)
+				if _named("on_ball_hit_enemy").size() != 1 or float(b_side.vel.y) <= 0.5:
+					no_double_ok = false
+			_bm._free_runtime_node(rt_side)
+			_bm.clear_active()
+	_check(rect_sides_ok, "ball_bounces_off_all_four_base_edges_of_normal_and_large_monsters", rect_detail)
+	_check(no_double_ok, "footprint_bounce_single_hit_no_double_or_stick")
 
-	# ---- Triangle slanted side deflects a straight shot sideways.
-	_clear_field()
-	_make_steady()
-	_events.clear()
-	_spawn_static("skitter", 0.0, -5.0)
-	var rt_tr: Dictionary = _launch_manual_ball(Vector2(0.30, -2.6), Vector2(0, -1))
-	var b_tr = rt_tr.get("node", null)
-	var tr_deflected: bool = false
-	for i in 40:
-		b_tr._physics_process(dt)
-		if float(b_tr.vel.x) > 0.8:
-			tr_deflected = true
-			break
-	_check(tr_deflected and float(b_tr.vel.x) > 1.0 and float(b_tr.vel.y) < -0.5 and _named("on_ball_hit_enemy").size() == 1, "polygon_triangle_slanted_side_deflects_ball_sideways", "vel=(%.2f,%.2f) hits=%d" % [float(b_tr.vel.x), float(b_tr.vel.y), _named("on_ball_hit_enemy").size()])
-	_bm._free_runtime_node(rt_tr)
-	_bm.clear_active()
-
-	# ---- Diamond diagonal face converts an upward shot into a sideways bank.
-	_clear_field()
-	_make_steady()
-	_events.clear()
-	_spawn_static("thorncast", 0.0, -5.0)
-	var rt_dia: Dictionary = _launch_manual_ball(Vector2(0.55, -2.6), Vector2(0, -1))
-	var b_dia = rt_dia.get("node", null)
-	var dia_deflected: bool = false
-	for i in 40:
-		b_dia._physics_process(dt)
-		if float(b_dia.vel.x) > 1.0:
-			dia_deflected = true
-			break
-	_check(dia_deflected and float(b_dia.vel.x) > 5.0 and absf(float(b_dia.vel.y)) < 2.5 and _named("on_ball_hit_enemy").size() == 1, "polygon_diamond_face_converts_upward_shot_to_sideways_bank", "vel=(%.2f,%.2f) hits=%d" % [float(b_dia.vel.x), float(b_dia.vel.y), _named("on_ball_hit_enemy").size()])
-	_bm._free_runtime_node(rt_dia)
-	_bm.clear_active()
-
-	# ---- Fast ball never tunnels through the 1.64u square: sub-stepped contact.
+	# ---- Fast ball never tunnels through a footprint: sub-stepped contact.
 	_clear_field()
 	_make_steady()
 	_events.clear()
@@ -2083,25 +2080,8 @@ func _test_polygon_shapes_and_cursor() -> void:
 	for i in 4:
 		if not bool(b_fast.finished):
 			b_fast._physics_process(1.0 / 30.0)
-	_check(_named("on_ball_hit_enemy").size() == 1 and float(b_fast.vel.y) > 1.0 and float(brute_fast.hp) < float(brute_fast.max_hp), "polygon_fast_ball_substep_prevents_tunneling", "vel=(%.2f,%.2f) hits=%d hp=%.1f" % [float(b_fast.vel.x), float(b_fast.vel.y), _named("on_ball_hit_enemy").size(), float(brute_fast.hp)])
+	_check(_named("on_ball_hit_enemy").size() == 1 and float(b_fast.vel.y) > 1.0 and float(brute_fast.hp) < float(brute_fast.max_hp), "footprint_fast_ball_substep_prevents_tunneling", "vel=(%.2f,%.2f) hits=%d hp=%.1f" % [float(b_fast.vel.x), float(b_fast.vel.y), _named("on_ball_hit_enemy").size(), float(brute_fast.hp)])
 	_bm._free_runtime_node(rt_fast)
-	_bm.clear_active()
-
-	# ---- Circle monsters keep the original smooth circular bounce.
-	_clear_field()
-	_make_steady()
-	_events.clear()
-	_spawn_static("gloamjelly", 0.0, -5.0)
-	var rt_ci: Dictionary = _launch_manual_ball(Vector2(0.0, -2.7), Vector2(0, -1))
-	var b_ci = rt_ci.get("node", null)
-	var ci_bounced: bool = false
-	for i in 40:
-		b_ci._physics_process(dt)
-		if float(b_ci.vel.y) > 0.5:
-			ci_bounced = true
-			break
-	_check(ci_bounced and absf(float(b_ci.vel.x)) < 0.2 and _named("on_ball_hit_enemy").size() == 1, "circle_monster_keeps_smooth_straight_bounce", "vel=(%.2f,%.2f) hits=%d" % [float(b_ci.vel.x), float(b_ci.vel.y), _named("on_ball_hit_enemy").size()])
-	_bm._free_runtime_node(rt_ci)
 	_bm.clear_active()
 
 	# ---- Cursor icons: 32x32, transparent edges, opaque centres, sensible hotspots.
@@ -2151,4 +2131,270 @@ func _test_polygon_shapes_and_cursor() -> void:
 	_hud._joystick_enabled = old_joy
 	_hud._cursor_aim_blocked = false
 	_check(m_mouse_ok == "aim" and m_touch_blocked == "ui", "cursor_mode_reticle_hides_on_touch_or_aim_blocked", "%s/%s" % [m_mouse_ok, m_touch_blocked])
+	_fresh(true)
+
+# ===========================================================================
+# 20. Phase F: grid formations, grid-aligned normal spawns and no overlaps
+# ===========================================================================
+func _test_phasef_grid_spawning() -> void:
+	var patterns: Array = ["row", "block", "wedge", "side_columns", "big_escort", "obstacle_mix"]
+	var lane_halfs: Array = [6.6, 7.92, 9.24]
+	var grid_form_ok: bool = true
+	var grid_detail: String = ""
+	for half in lane_halfs:
+		var cols: int = GridLayout.cols_for_lane(float(half))
+		for pat in patterns:
+			var entries: Array = GridLayout.expand_scroll_grid_group({"formation": str(pat), "kind": "mireling", "count": 5}, float(half), 1)
+			var cells: Dictionary = {}
+			var one_ok: bool = entries.size() == 5
+			var big_n: int = 0
+			var obs_n: int = 0
+			for e in entries:
+				var k: String = str(e.get("type", ""))
+				if k == "__obstacle__":
+					obs_n += 1
+				elif k == "brute":
+					big_n += 1
+				var fw: int = 1 if k == "__obstacle__" else GridLayout.reserved_cells(k).x
+				var fh: int = 1 if k == "__obstacle__" else GridLayout.reserved_cells(k).y
+				var col: int = int(e.get("col", -1))
+				var row: int = int(e.get("row", -1))
+				if not GridLayout.try_reserve(cells, cols, col, row, fw, fh):
+					one_ok = false
+				if col < 0 or col + fw > cols or row < 0:
+					one_ok = false
+				var x: float = float(e.get("x", 0.0))
+				if absf(x) + float(fw) * Data.TILE_WIDTH * 0.5 > float(half) + 0.02:
+					one_ok = false
+				if not _near(float(e.get("dist", -1.0)), float(row) * Data.TILE_WIDTH, 0.001):
+					one_ok = false
+			if str(pat) == "big_escort" and big_n != 1:
+				one_ok = false
+			if str(pat) == "obstacle_mix" and obs_n != 1:
+				one_ok = false
+			if not one_ok:
+				grid_form_ok = false
+				grid_detail += "%s@%.2f size=%d big=%d obs=%d; " % [str(pat), float(half), entries.size(), big_n, obs_n]
+	_check(grid_form_ok, "grid_scroll_formations_reserve_cells_across_patterns_and_lane_widths", grid_detail)
+	# Wave edge case: formation entries sorted by dist then x.
+	var sorted_ok: bool = true
+	for pat in patterns:
+		var es: Array = GridLayout.expand_scroll_grid_group({"formation": str(pat), "kind": "skitter", "count": 5}, 6.6, 1)
+		for i in range(1, es.size()):
+			if float(es[i - 1].get("dist", 0.0)) > float(es[i].get("dist", 0.0)) + 0.0001:
+				sorted_ok = false
+			if _near(float(es[i - 1].get("dist", 0.0)), float(es[i].get("dist", 0.0)), 0.0001) and float(es[i - 1].get("x", 0.0)) > float(es[i].get("x", 0.0)) + 0.0001:
+				sorted_ok = false
+	_check(sorted_ok, "grid_scroll_formations_sorted_by_dist_then_x")
+
+	# Formation queue reserves cells: normal spawns and queued entries never overlap each other.
+	_fresh(true)
+	_clear_field()
+	_make_steady()
+	_sd.set_director_paused(true)
+	_sd.spawn_budget = 60.0
+	_sd._formation_queue.clear()
+	var started: bool = _sd._try_start_scroll_formation(12)
+	var reserved: Array = []
+	var z_line: float = float(_sm.get_spawn_z())
+	for q in _sd._formation_queue:
+		if not (q is Dictionary):
+			continue
+		var qk: String = str(q.get("type", ""))
+		if qk == "__obstacle__" or not Data.has_enemy(qk):
+			continue
+		var qsz: Vector2 = GridLayout.footprint_size(qk)
+		reserved.append({"position": Vector3(float(q.get("x", 0.0)), 0.0, z_line - float(q.get("dist", 0.0))), "hit_half_extents": qsz * 0.5})
+	var queue_ok: bool = started and reserved.size() >= 2
+	var normal_n: int = 0
+	for step in 20:
+		var before_n: int = _combat.enemies.size()
+		if not _sd._spawn_normal(0.5):
+			break
+		if _combat.enemies.size() > before_n:
+			normal_n += 1
+			var ne = _combat.enemies[_combat.enemies.size() - 1]
+			if GridLayout.overlaps_active(Vector2(float(ne.position.x), float(ne.position.z)), ne.hit_half_extents * 2.0, reserved, -0.001):
+				queue_ok = false
+	_check(queue_ok, "queued_scroll_formation_cells_are_reserved_against_normal_spawns", "started=%s reserved=%d normals=%d" % [str(started), reserved.size(), normal_n])
+	# Rows are distance-driven: every tile of scroll advance also moves the live spawn line.
+	_sd._update_scroll_formation_queue(0.0)
+	for step in 8:
+		_sm.set_top_boundary_z(float(_sm.top_boundary_z) + Data.TILE_WIDTH)
+		_sd._update_scroll_formation_queue(Data.TILE_WIDTH)
+	var q_alive: Array = []
+	for e in _combat.get_enemies():
+		if e != null and is_instance_valid(e):
+			q_alive.append(e)
+	var q_overlap_ok: bool = _sd._formation_queue.is_empty() and q_alive.size() >= 3
+	for i in q_alive.size():
+		for j in range(i + 1, q_alive.size()):
+			var a = q_alive[i]
+			var b = q_alive[j]
+			if absf(float(a.position.x) - float(b.position.x)) < float(a.hit_half_extents.x) + float(b.hit_half_extents.x) - 0.02 and absf(float(a.position.z) - float(b.position.z)) < float(a.hit_half_extents.y) + float(b.hit_half_extents.y) - 0.02:
+				q_overlap_ok = false
+	_check(q_overlap_ok, "queued_formations_fill_reserved_cells_without_overlap", "queue=%d alive=%d normals=%d" % [_sd._formation_queue.size(), q_alive.size(), normal_n])
+	_sd.set_director_paused(false)
+
+
+	# Actual normal scroll spawns snap to free grid column blocks and never spawn overlapping.
+	_fresh(true)
+	_clear_field()
+	_make_steady()
+	_sd._spawn_rng.seed = 777
+	var known: Dictionary = {}
+	var spawned: int = 0
+	var align_ok: bool = true
+	var spawn_overlap_ok: bool = true
+	var spawn_z_ok: bool = true
+	var align_detail: String = ""
+	for step in 60:
+		var before_ids: Dictionary = {}
+		for e in _combat.enemies:
+			if e != null and is_instance_valid(e):
+				before_ids[e.get_instance_id()] = true
+		var got: bool = _sd._spawn_normal(0.5)
+		if got:
+			for e in _combat.enemies:
+				if e == null or not is_instance_valid(e) or before_ids.has(e.get_instance_id()):
+					continue
+				spawned += 1
+				known[e.get_instance_id()] = true
+				var fw: int = int(e.footprint_tiles.x)
+				var cols: int = GridLayout.cols_for_lane(float(_combat.lane_half_width))
+				var aligned: bool = false
+				for cs in range(0, cols - fw + 1):
+					if absf(float(e.position.x) - GridLayout.block_center(float(_combat.lane_half_width), cs, fw)) <= 0.01:
+						aligned = true
+				if not aligned:
+					align_ok = false
+					align_detail += "%s x=%.3f; " % [str(e.kind), float(e.position.x)]
+				if not _near(float(e.position.z), float(_sm.get_spawn_z()), 0.02):
+					spawn_z_ok = false
+				for o in _combat.enemies:
+					if o == null or o == e or not is_instance_valid(o):
+						continue
+					if absf(float(e.position.x) - float(o.position.x)) < float(e.hit_half_extents.x) + float(o.hit_half_extents.x) - 0.02 and absf(float(e.position.z) - float(o.position.z)) < float(e.hit_half_extents.y) + float(o.hit_half_extents.y) - 0.02:
+						spawn_overlap_ok = false
+		_sm.tick(0.14)
+		_combat._separate_enemies()
+	var alive_list: Array = []
+	for e in _combat.get_enemies():
+		if e != null and is_instance_valid(e):
+			alive_list.append(e)
+	for i in alive_list.size():
+		for j in range(i + 1, alive_list.size()):
+			var a = alive_list[i]
+			var b = alive_list[j]
+			if absf(float(a.position.x) - float(b.position.x)) < float(a.hit_half_extents.x) + float(b.hit_half_extents.x) - 0.02 and absf(float(a.position.z) - float(b.position.z)) < float(a.hit_half_extents.y) + float(b.hit_half_extents.y) - 0.02:
+				spawn_overlap_ok = false
+	_check(spawned >= 8 and align_ok and spawn_z_ok, "scroll_normal_spawns_snap_to_free_grid_column_blocks", "spawned=%d align=%s z=%s %s" % [spawned, str(align_ok), str(spawn_z_ok), align_detail])
+	_check(spawn_overlap_ok, "scroll_spawned_and_separated_monsters_never_overlap_footprints", "alive=%d" % alive_list.size())
+
+	# Boss entry reserves a footprint-aligned 3x2 block and stages upstream if monsters block it.
+	_clear_field()
+	_fresh(true)
+	_clear_field()
+	_make_steady()
+	_sd.set_director_paused(true)
+	var lane_h: float = float(_combat.lane_half_width)
+	var entry_z: float = float(_sm.get_boss_entry_z())
+	for c in range(2, 5):
+		_spawn_static("mireling", GridLayout.col_center(lane_h, c), entry_z)
+	_sd._spawn_boss()
+	var boss_e = _sd.boss_enemy
+	var boss_entry_ok: bool = boss_e != null and boss_e.footprint_tiles == Vector2i(3, 2) and _near(float(boss_e.position.x), GridLayout.block_center(lane_h, 2, 3), 0.001) and float(boss_e.position.z) < entry_z - 0.5
+	if boss_entry_ok:
+		for o in _combat.get_enemies():
+			if o == boss_e or o == null or not is_instance_valid(o):
+				continue
+			if absf(float(o.position.x) - float(boss_e.position.x)) < float(boss_e.hit_half_extents.x) + float(o.hit_half_extents.x) - 0.001 and absf(float(o.position.z) - float(boss_e.position.z)) < float(boss_e.hit_half_extents.y) + float(o.hit_half_extents.y) - 0.001:
+				boss_entry_ok = false
+	_check(boss_entry_ok, "boss_entry_reserves_aligned_block_and_shifts_upstream_when_blocked", "boss=%s z=%.2f entry=%.2f" % [str(boss_e.position) if boss_e != null else "null", float(boss_e.position.z) if boss_e != null else 0.0, entry_z])
+	_clear_field()
+	_fresh(true)
+
+
+func _test_phasef_sprite_animation_and_death_fx() -> void:
+	_fresh(true)
+	_clear_field()
+	_sd.set_director_paused(true)
+	_make_steady()
+	var kinds: Array = ["mireling", "skitter", "sporeling", "thorncast", "brute", "gloamjelly", "motejelly", "sporevent", "bog_tyrant", "thorn_oracle", "gravemaw"]
+	var anim_ok: bool = true
+	var anim_detail: String = ""
+	for k in kinds:
+		var opts: Dictionary = {"with_fx": false}
+		if str(k) == "bog_tyrant" or str(k) == "thorn_oracle":
+			opts["custom_def"] = Data.miniboss_def(str(k))
+		var e = _combat._spawn_enemy(str(k), 0.0, -5.0, opts)
+		if e == null:
+			anim_ok = false
+			anim_detail += "%s=null; " % str(k)
+			continue
+		e.set_process(false)
+		e._spawn_t = e._spawn_dur
+		e._spawn_pulse = 0.0
+		var spr = e.get_node_or_null("ModelPivot/MonsterSprite")
+		if spr == null or not spr is Sprite3D or not _near(float(spr.position.y) - e._tex_world_h * 0.5, -0.03 * e._tex_world_h, 0.002) or not _near(float(e.visual_top_y), e._tex_world_h * 0.97, 0.002):
+			anim_ok = false
+			anim_detail += "%s base-align; " % str(k)
+		for step in 72:
+			e._anim_t = float(step) * 0.07
+			e.windup_left = 0.0
+			e._lunge_left = 0.0
+			e._hit_punch = 0.0
+			e._update_visual(0.0, 1.0, 1.0, false)
+			var sc: Vector3 = e._pivot.scale
+			if sc.x < 0.949 or sc.x > 1.051 or sc.y < 0.949 or sc.y > 1.051 or sc.z < 0.949 or sc.z > 1.051 or e._pivot.rotation_degrees.length() > 0.001:
+				anim_ok = false
+				anim_detail += "%s scale=%s; " % [str(k), str(sc)]
+				break
+		_combat.enemies.erase(e)
+		e.queue_free()
+	_check(anim_ok, "all_monsters_float_and_squash_within_5_percent_keeping_base_anchored", anim_detail)
+
+	# Windup pulls the body back and brightens the telegraph/glow.
+	_clear_field()
+	var wb = _spawn_static("brute", 0.0, -5.0)
+	wb._spawn_t = wb._spawn_dur
+	wb.windup_left = wb.windup_total * 0.5
+	wb._update_visual(0.0, 0.0, 0.0, false)
+	var windup_ok: bool = float(wb._pivot.position.z) < -0.02 and float(wb._pivot.scale.y) < 0.99 and wb._ring_mat.albedo_color.a > 0.4
+	_check(windup_ok, "attack_windup_leans_back_squashes_and_glows", "z=%.3f sy=%.3f ring_a=%.2f" % [float(wb._pivot.position.z), float(wb._pivot.scale.y), wb._ring_mat.albedo_color.a])
+	_combat.enemies.erase(wb)
+	wb.queue_free()
+
+	# Hit flash: 0.06s white modulate + brief squash, footprint/grid position unchanged.
+	_clear_field()
+	var hb = _spawn_static("mireling", float(GridLayout.col_center(float(_combat.lane_half_width), 2)), -5.0)
+	hb._spawn_t = hb._spawn_dur
+	var hp0: Vector3 = hb.position
+	var ha0: Vector2 = hb.hit_half_extents
+	hb.take_damage(3.0, "test")
+	hb._update_visual(0.0, 0.0, 0.0, false)
+	var hit_ok: bool = _near(hb.hit_flash_left, 0.06, 0.0001) and hb._sprite.modulate.r > 2.0 and float(hb._pivot.scale.y) < 0.99 and float(hb._pivot.scale.x) > 1.01 and hb.position.is_equal_approx(hp0) and hb.hit_half_extents.is_equal_approx(ha0)
+	_check(hit_ok, "hit_flash_point_06s_squash_without_moving_footprint", "flash=%.3f mod=%.2f sy=%.3f sx=%.3f" % [hb.hit_flash_left, hb._sprite.modulate.r, hb._pivot.scale.y, hb._pivot.scale.x])
+	_combat.enemies.erase(hb)
+	hb.queue_free()
+
+	# Death FX: soul orb + base crack + cull from active enemies.
+	_clear_field()
+	_make_steady()
+	var fx_n0: int = _combat.effects_root.get_child_count()
+	var victim = _combat._spawn_enemy("skitter", 0.0, -5.0, {"with_fx": false})
+	victim.set_process(false)
+	victim.take_damage(999.0, "test")
+	var got_soul: bool = false
+	var got_crack: bool = false
+	for fi in range(fx_n0, _combat.effects_root.get_child_count()):
+		var fx_node = _combat.effects_root.get_child(fi)
+		var fkind: String = str(fx_node.get_meta("fx_kind", ""))
+		if fkind == "soul_orb":
+			got_soul = true
+		if fkind == "base_crack":
+			got_crack = true
+	_check(got_soul and got_crack and bool(victim.is_dead) and not _combat.enemies.has(victim), "death_spawns_soul_orb_and_base_crack_and_culls_enemy", "soul=%s crack=%s fx_added=%d" % [str(got_soul), str(got_crack), _combat.effects_root.get_child_count() - fx_n0])
+	_clear_field()
+	_sd.set_director_paused(false)
 	_fresh(true)

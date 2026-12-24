@@ -50,6 +50,8 @@ static func tex(name: String) -> ImageTexture:
 			img = _make_ring()
 		"shadow":
 			img = _make_shadow()
+		"crack":
+			img = _make_crack()
 		"flame":
 			img = _make_flame()
 		"orb_amber", "orb_tide", "orb_ember", "orb_volt", "orb_small", "orb_serrated", "orb_frost", "orb_venom", "orb_spark", "orb_heavy", "orb_brood", "orb_bomb", "orb_cinderfang", "orb_hoarfang", "orb_sparkhive", "orb_siegebreaker", "orb_rimebite", "orb_pyrebloom":
@@ -66,6 +68,38 @@ static func tex(name: String) -> ImageTexture:
 static func _make_placeholder() -> Image:
 	var img := _new_img(8, 8)
 	img.fill(Color(1, 0, 1, 1))
+	return img
+
+
+## Jagged radial crack decal used when an enemy's base slab breaks on death.
+static func _make_crack() -> Image:
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var branches: Array = [
+		[Vector2(32, 34), Vector2(27, 27), Vector2(34, 19), Vector2(29, 8), Vector2(25, 2)],
+		[Vector2(32, 34), Vector2(40, 28), Vector2(44, 18), Vector2(54, 12)],
+		[Vector2(32, 34), Vector2(22, 38), Vector2(14, 34), Vector2(3, 40)],
+		[Vector2(32, 34), Vector2(38, 41), Vector2(48, 44), Vector2(60, 54)],
+		[Vector2(32, 34), Vector2(30, 45), Vector2(36, 54), Vector2(33, 63)],
+		[Vector2(34, 19), Vector2(44, 22), Vector2(50, 20)],
+		[Vector2(38, 41), Vector2(44, 52), Vector2(52, 63)],
+	]
+	for br in branches:
+		for i in range(br.size() - 1):
+			var a: Vector2 = br[i]
+			var b: Vector2 = br[i + 1]
+			var steps: int = maxi(2, int(ceil(a.distance_to(b) * 1.4)))
+			for s in steps + 1:
+				var p: Vector2 = a.lerp(b, float(s) / float(steps))
+				var px: int = clampi(int(round(p.x)), 1, 62)
+				var py: int = clampi(int(round(p.y)), 1, 62)
+				img.set_pixel(px, py, Color(1.0, 0.94, 1.0, 1.0))
+				for off in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+					var qx: int = clampi(px + int(off.x), 0, 63)
+					var qy: int = clampi(py + int(off.y), 0, 63)
+					var cur: Color = img.get_pixel(qx, qy)
+					if cur.a < 0.3:
+						img.set_pixel(qx, qy, Color(0.92, 0.72, 1.0, 0.42))
 	return img
 
 

@@ -540,7 +540,7 @@ const ENEMY_DEFS := {
 	"mireling": {
 		"id": "mireling", "display_name": "MIRELING", "ai": "melee", "model_id": "mireling",
 		"tags": ["enemy", "bog", "swarm"],
-		"hp": 34.0, "speed": 1.12, "damage": 6.0, "score": 10, "xp": 4,
+		"hp": 34.0, "speed": 1.12, "damage": 6.0, "score": 10, "xp": 4, "size_class": "M", "footprint_tiles": Vector2i(1, 1), "visual_scale": 1.0, "hp_multiplier": 1.0, "base_color": Color("#9B6CFF"), "spawn_weight": 62.0,
 		"radius": 0.72, "height": 2.15, "scale": 1.20, "hit_shape": "rect", "hit_size": Vector2(1.20, 0.90), "windup": 0.34, "attack_range": 1.42,
 		"attack_interval": 1.15, "kb_resist": 0.0, "telegraph_radius": 1.42,
 		"color": Color("#62e36b"), "bar_color": Color("#7dff8a"), "accent_color": Color("#ffe35a"), "boss": false,
@@ -549,7 +549,7 @@ const ENEMY_DEFS := {
 	"skitter": {
 		"id": "skitter", "display_name": "SKITTER", "ai": "melee", "model_id": "skitter",
 		"tags": ["enemy", "swarm", "fast"],
-		"hp": 22.0, "speed": 1.85, "damage": 5.0, "score": 12, "xp": 5,
+		"hp": 34.0, "speed": 1.85, "damage": 5.0, "score": 12, "xp": 5, "size_class": "S", "footprint_tiles": Vector2i(1, 1), "visual_scale": 0.62, "hp_multiplier": 0.5, "base_color": Color("#9B6CFF"), "spawn_weight": 20.0,
 		"radius": 0.58, "height": 2.70, "scale": 1.12, "hit_shape": "triangle", "hit_size": Vector2(1.10, 1.14), "windup": 0.24, "attack_range": 1.30,
 		"attack_interval": 0.90, "kb_resist": 0.10, "telegraph_radius": 1.30,
 		"color": Color("#ff4d9d"), "bar_color": Color("#ff79bb"), "accent_color": Color("#fff27a"), "boss": false,
@@ -558,7 +558,7 @@ const ENEMY_DEFS := {
 	"brute": {
 		"id": "brute", "display_name": "STONEBRUTE", "ai": "melee", "model_id": "brute",
 		"tags": ["enemy", "heavy"],
-		"hp": 108.0, "speed": 0.78, "damage": 13.0, "score": 30, "xp": 12,
+		"hp": 34.0, "speed": 0.78, "damage": 13.0, "score": 30, "xp": 12, "size_class": "L", "footprint_tiles": Vector2i(2, 1), "visual_scale": 1.0, "hp_multiplier": 3.0, "base_color": Color("#FF9A3D"), "spawn_weight": 7.0,
 		"radius": 0.90, "height": 3.15, "scale": 1.10, "hit_shape": "rect", "hit_size": Vector2(1.64, 1.64), "windup": 0.48, "attack_range": 1.74,
 		"attack_interval": 1.35, "kb_resist": 0.50, "telegraph_radius": 1.74,
 		"color": Color("#8b6cff"), "bar_color": Color("#ffb15c"), "accent_color": Color("#ffb347"), "boss": false,
@@ -567,7 +567,7 @@ const ENEMY_DEFS := {
 	"thorncast": {
 		"id": "thorncast", "display_name": "THORNCAST", "ai": "ranged", "model_id": "thorncast",
 		"tags": ["enemy", "ranged", "reed"],
-		"hp": 44.0, "speed": 0.92, "damage": 6.0, "score": 22, "xp": 9,
+		"hp": 34.0, "speed": 0.92, "damage": 6.0, "score": 22, "xp": 9, "size_class": "M", "footprint_tiles": Vector2i(1, 1), "visual_scale": 1.0, "hp_multiplier": 1.0, "base_color": Color("#5BE7FF"), "spawn_weight": 16.0,
 		"radius": 0.64, "height": 2.45, "scale": 1.16, "hit_shape": "diamond", "hit_size": Vector2(1.38, 1.38), "windup": 0.48, "attack_range": 7.4,
 		"attack_interval": 2.65, "kb_resist": 0.05, "telegraph_radius": 0.92,
 		"color": Color("#8fd44a"), "bar_color": Color("#d7ff6b"), "accent_color": Color("#ffb347"), "boss": false,
@@ -580,7 +580,7 @@ const ENEMY_DEFS := {
 	"gloamjelly": {
 		"id": "gloamjelly", "display_name": "GLOAMJELLY", "ai": "melee", "model_id": "gloamjelly",
 		"tags": ["enemy", "splitter", "jelly"],
-		"hp": 88.0, "speed": 0.82, "damage": 9.0, "score": 28, "xp": 14,
+		"hp": 34.0, "speed": 0.82, "damage": 9.0, "score": 28, "xp": 14, "size_class": "L", "footprint_tiles": Vector2i(2, 1), "visual_scale": 1.0, "hp_multiplier": 3.0, "base_color": Color("#9B6CFF"), "spawn_weight": 14.0,
 		"radius": 0.82, "height": 2.10, "scale": 1.22, "windup": 0.42, "attack_range": 1.50,
 		"attack_interval": 1.40, "kb_resist": 0.15, "telegraph_radius": 1.50,
 		"color": Color("#39c9d6"), "bar_color": Color("#8ff7ff"), "accent_color": Color("#c4ff5a"), "boss": false,
@@ -590,7 +590,7 @@ const ENEMY_DEFS := {
 	"motejelly": {
 		"id": "motejelly", "display_name": "MOTEJELLY", "ai": "melee", "model_id": "motejelly",
 		"tags": ["enemy", "jelly", "split_child"],
-		"hp": 34.0, "speed": 1.38, "damage": 6.0, "score": 10, "xp": 7,
+		"hp": 34.0, "speed": 1.38, "damage": 6.0, "score": 10, "xp": 7, "size_class": "S", "footprint_tiles": Vector2i(1, 1), "visual_scale": 0.58, "hp_multiplier": 0.5, "base_color": Color("#9B6CFF"), "spawn_weight": 0.0,
 		"radius": 0.52, "height": 1.45, "scale": 1.0, "windup": 0.24, "attack_range": 1.10,
 		"attack_interval": 0.95, "kb_resist": 0.0, "telegraph_radius": 1.10,
 		"color": Color("#6fe7f0"), "bar_color": Color("#b8fbff"), "accent_color": Color("#d6ff7a"), "boss": false,
@@ -599,7 +599,7 @@ const ENEMY_DEFS := {
 	"sporevent": {
 		"id": "sporevent", "display_name": "SPOREVENT", "ai": "spawner", "model_id": "sporevent",
 		"tags": ["enemy", "spawner", "nest"],
-		"hp": 122.0, "speed": 0.42, "damage": 0.0, "score": 40, "xp": 16,
+		"hp": 34.0, "speed": 0.42, "damage": 0.0, "score": 40, "xp": 16, "size_class": "XL", "footprint_tiles": Vector2i(3, 1), "visual_scale": 1.0, "hp_multiplier": 4.0, "base_color": Color("#9B6CFF"), "spawn_weight": 5.0,
 		"radius": 0.95, "height": 2.85, "scale": 1.25, "hit_shape": "rect", "hit_size": Vector2(1.46, 1.86), "windup": 0.60, "attack_range": 1.20,
 		"attack_interval": 99.0, "kb_resist": 0.35, "telegraph_radius": 1.20,
 		"color": Color("#c95cff"), "bar_color": Color("#e0a0ff"), "accent_color": Color("#ffb347"), "boss": false,
@@ -612,7 +612,7 @@ const ENEMY_DEFS := {
 	"sporeling": {
 		"id": "sporeling", "display_name": "SPORELING", "ai": "melee", "model_id": "sporeling",
 		"tags": ["enemy", "spore", "swarm"],
-		"hp": 18.0, "speed": 1.55, "damage": 4.0, "score": 6, "xp": 3,
+		"hp": 34.0, "speed": 1.55, "damage": 4.0, "score": 6, "xp": 3, "size_class": "S", "footprint_tiles": Vector2i(1, 1), "visual_scale": 0.65, "hp_multiplier": 0.5, "base_color": Color("#9B6CFF"), "spawn_weight": 22.0,
 		"radius": 0.45, "height": 1.35, "scale": 1.05, "hit_shape": "hexagon", "hit_size": Vector2(0.96, 0.96), "windup": 0.22, "attack_range": 1.10,
 		"attack_interval": 0.95, "kb_resist": 0.0, "telegraph_radius": 1.10,
 		"color": Color("#ff8f5c"), "bar_color": Color("#ffb37a"), "accent_color": Color("#ffe35a"), "boss": false,
@@ -621,7 +621,7 @@ const ENEMY_DEFS := {
 	"gravemaw": {
 		"id": "gravemaw", "display_name": "GRAVEMAW", "boss_title": "巨門之眼", "ai": "boss", "model_id": "gravemaw",
 		"tags": ["enemy", "boss", "abyss"],
-		"hp": 490.0, "speed": 0.68, "damage": 20.0, "score": 250, "xp": 40,
+		"hp": 490.0, "speed": 0.68, "damage": 20.0, "score": 250, "xp": 40, "size_class": "BOSS", "footprint_tiles": Vector2i(6, 3), "visual_scale": 1.0, "hp_multiplier": 1.0, "base_color": Color("#FF4F6A"), "spawn_weight": 0.0,
 		"radius": 1.18, "height": 4.85, "scale": 1.05, "hit_shape": "octagon", "hit_size": Vector2(2.60, 2.60), "windup": 0.62, "attack_range": 2.20,
 		"attack_interval": 1.45, "kb_resist": 0.90, "telegraph_radius": 2.20,
 		"color": Color("#ff4fd8"), "bar_color": Color("#ff5ce0"), "accent_color": Color("#ff4fd8"), "boss": true,
@@ -668,6 +668,15 @@ const FORMATION_TYPES := ["line", "v", "arc", "pincer", "columns", "scatter", "s
 # Continuous three-segment run (StageDirector). All stage tunables live here.
 # ===========================================================================
 const BASE_LANE_HALF_WIDTH := 6.6
+## Phase F tile system: one tile = base lane width / 7 (fixed for the whole run).
+## Stage 1/2/3 lanes fit floor(13.2 / tile) = 7 / 8 / 9 columns, centred with leftover margins.
+const TILE_WIDTH := (BASE_LANE_HALF_WIDTH * 2.0) / 7.0
+const CLASS_HP_BASE := 34.0
+const SIZE_CLASS_HP_MULT := {"S": 0.5, "M": 1.0, "L": 3.0, "XL": 4.0, "XXL": 6.0, "MINIBOSS": 20.0, "BOSS": 1.0}
+const CLASS_BASE_COLORS := {
+	"normal": Color("#9B6CFF"), "ranged": Color("#5BE7FF"), "heavy": Color("#FF9A3D"),
+	"elite": Color("#FFD166"), "boss": Color("#FF4F6A"),
+}
 const SEGMENT_COUNT := 3
 const STAGE_RNG_SEED := 20261224
 
@@ -767,7 +776,7 @@ const MINIBOSS_DEFS := {
 	"bog_tyrant": {
 		"id": "bog_tyrant", "display_name": "BOG TYRANT", "boss_title": "第一道封印", "ai": "boss", "model_id": "brute",
 		"tags": ["enemy", "boss", "mini_boss", "bog"],
-		"hp": 440.0, "speed": 0.60, "damage": 14.0, "score": 150, "xp": 24,
+		"hp": 34.0, "speed": 0.60, "damage": 14.0, "score": 150, "xp": 24, "size_class": "MINIBOSS", "footprint_tiles": Vector2i(3, 2), "visual_scale": 1.0, "hp_multiplier": 20.0, "base_color": Color("#FF4F6A"), "spawn_weight": 0.0,
 		"radius": 0.90, "height": 3.15, "scale": 1.10, "hit_shape": "rect", "hit_size": Vector2(1.64, 1.64), "windup": 0.55, "attack_range": 1.90,
 		"attack_interval": 1.30, "kb_resist": 0.80, "telegraph_radius": 1.90,
 		"color": Color("#59d68a"), "bar_color": Color("#7dffb0"), "accent_color": Color("#ffd35c"), "boss": true,
@@ -791,7 +800,7 @@ const MINIBOSS_DEFS := {
 	"thorn_oracle": {
 		"id": "thorn_oracle", "display_name": "THORN ORACLE", "boss_title": "蘆葦低語", "ai": "boss", "model_id": "thorncast",
 		"tags": ["enemy", "boss", "mini_boss", "reed"],
-		"hp": 640.0, "speed": 0.70, "damage": 16.0, "score": 200, "xp": 30,
+		"hp": 34.0, "speed": 0.70, "damage": 16.0, "score": 200, "xp": 30, "size_class": "MINIBOSS", "footprint_tiles": Vector2i(4, 2), "visual_scale": 1.0, "hp_multiplier": 20.0, "base_color": Color("#FF4F6A"), "spawn_weight": 0.0,
 		"radius": 0.64, "height": 2.45, "scale": 1.16, "hit_shape": "diamond", "hit_size": Vector2(1.38, 1.38), "windup": 0.50, "attack_range": 1.55,
 		"attack_interval": 1.25, "kb_resist": 0.70, "telegraph_radius": 1.55,
 		"color": Color("#63d8e8"), "bar_color": Color("#9ff4ff"), "accent_color": Color("#ff7ad9"), "boss": true,

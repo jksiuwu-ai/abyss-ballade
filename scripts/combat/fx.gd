@@ -279,3 +279,63 @@ static func death_burst(parent: Node3D, pos: Vector3, color: Color, big: bool = 
 	ring_pulse(parent, Vector3(pos.x, 0.06, pos.z), color, 2.7 if big else 1.8, 0.46, 0.15, 0.9)
 	glow_flash(parent, c + Vector3(0, 0.3, 0), color.lightened(0.1), 2.1 if big else 1.4, 0.24, 0.4, 1.0, true)
 	light_flash(parent, pos, color, 3.6 if big else 2.2, 6.8 if big else 5.0, 0.32)
+
+
+## Rising soul orb on enemy death: a soft glow core + small bright pip that lifts and fades.
+static func soul_orb(parent: Node3D, pos: Vector3, color: Color, big: bool = false) -> void:
+	if parent == null or not is_instance_valid(parent):
+		return
+	var holder := Node3D.new()
+	holder.name = "SoulOrb"
+	holder.set_meta("fx_kind", "soul_orb")
+	holder.position = pos
+	parent.add_child(holder)
+	var outer_mat := PixelArt.glow_material("glow_soft", Color(color.r, color.g, color.b, 0.85), {"vertex_color": false, "billboard": true, "priority": 3})
+	var outer := MeshInstance3D.new()
+	var q1 := QuadMesh.new()
+	q1.size = Vector2(1.25 if big else 0.85, 1.25 if big else 0.85)
+	q1.material = outer_mat
+	outer.mesh = q1
+	outer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(outer)
+	var core_mat := PixelArt.glow_material("glow_soft", Color(1.0, 0.97, 1.0, 0.95), {"vertex_color": false, "billboard": true, "priority": 4})
+	var core := MeshInstance3D.new()
+	var q2 := QuadMesh.new()
+	var cs: float = 0.42 if big else 0.28
+	q2.size = Vector2(cs, cs)
+	q2.material = core_mat
+	core.mesh = q2
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(core)
+	var dur: float = 0.95 if big else 0.68
+	var tw := holder.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(holder, "position:y", pos.y + (2.3 if big else 1.55), dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(outer_mat, "albedo_color:a", 0.0, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(core_mat, "albedo_color:a", 0.0, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(holder.queue_free)
+
+
+## Ground crack decal matching the footprint, fading out after death.
+static func base_crack(parent: Node3D, pos: Vector3, half_extents: Vector2, color: Color, big: bool = false) -> void:
+	if parent == null or not is_instance_valid(parent):
+		return
+	var mat := PixelArt.material(color.lightened(0.35), {"tex": "crack", "unshaded": true, "alpha": true, "mipmaps": false, "priority": 3})
+	mat.albedo_color = Color(1.0, 0.94, 1.0, 0.92)
+	var mi := MeshInstance3D.new()
+	mi.name = "BaseCrack"
+	mi.set_meta("fx_kind", "base_crack")
+	var q := QuadMesh.new()
+	q.size = Vector2(maxf(0.8, half_extents.x * 2.1), maxf(0.8, half_extents.y * 2.05))
+	q.material = mat
+	mi.mesh = q
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = Vector3(pos.x, 0.058, pos.z)
+	mi.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	parent.add_child(mi)
+	var dur: float = 0.7 if big else 0.42
+	var tw := mi.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(mat, "albedo_color:a", 0.0, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(mi, "scale", Vector3(1.16, 1.16, 1.0), dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.chain().tween_callback(mi.queue_free)

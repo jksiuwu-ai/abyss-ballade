@@ -1,0 +1,211 @@
+[
+  {
+    "id": "mireling",
+    "size_class": "M",
+    "pick": 4,
+    "source": "assets/monsters/candidates/mireling/monster_mireling_M_cand4.png",
+    "final": "assets/monsters/monster_mireling_M.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "content_bbox": [
+      77,
+      30,
+      947,
+      993
+    ],
+    "content_width_pct": 85.0,
+    "content_height_pct": 94.0
+  },
+  {
+    "id": "skitter",
+    "size_class": "S",
+    "pick": 1,
+    "source": "assets/monsters/candidates/skitter/monster_skitter_S_cand1.png",
+    "final": "assets/monsters/monster_skitter_S.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "content_bbox": [
+      77,
+      60,
+      947,
+      993
+    ],
+    "content_width_pct": 85.0,
+    "content_height_pct": 91.1
+  },
+  {
+    "id": "sporeling",
+    "size_class": "S",
+    "pick": 4,
+    "source": "assets/monsters/candidates/sporeling/monster_sporeling_S_cand4.png",
+    "final": "assets/monsters/monster_sporeling_S.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "content_bbox": [
+      77,
+      58,
+      947,
+      993
+    ],
+    "content_width_pct": 85.0,
+    "content_height_pct": 91.3
+  },
+  {
+    "id": "brute",
+    "size_class": "L",
+    "pick": 2,
+    "source": "assets/monsters/candidates/brute/monster_brute_L_cand2.png",
+    "final": "assets/monsters/monster_brute_L.png",
+    "size": [
+      1536,
+      1024
+    ],
+    "content_bbox": [
+      115,
+      153,
+      1421,
+      993
+    ],
+    "content_width_pct": 85.0,
+    "content_height_pct": 82.0
+  },
+  {
+    "id": "thorncast",
+    "size_class": "M",
+    "pick": 2,
+    "source": "assets/monsters/candidates/thorncast/monster_thorncast_M_cand2.png",
+    "final": "assets/monsters/monster_thorncast_M.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "content_bbox": [
+      77,
+      33,
+      947,
+      993
+    ],
+    "content_width_pct": 85.0,
+    "content_height_pct": 93.8
+  },
+  {
+    "id": "gloamjelly",
+    "size_class": "L",
+    "pick": 1,
+    "source": "assets/monsters/candidates/gloamjelly/monster_gloamjelly_L_cand1.png",
+    "final": "assets/monsters/monster_gloamjelly_L.png",
+    "size": [
+      1536,
+      1024
+    ],
+    "content_bbox": [
+      115,
+      101,
+      1421,
+      993
+    ],
+    "content_width_pct": 85.0,
+    "content_height_pct": 87.1
+  },
+  {
+    "id": "motejelly",
+    "size_class": "S",
+    "pick": 1,
+    "source": "assets/monsters/candidates/motejelly/monster_motejelly_S_cand1.png",
+    "final": "assets/monsters/monster_motejelly_S.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "content_bbox": [
+      77,
+      68,
+      947,
+      993
+    ],
+    "content_width_pct": 85.0,
+    "content_height_pct": 90.3
+  },
+  {
+    "id": "sporevent",
+    "size_class": "XL",
+    "pick": 1,
+    "source": "assets/monsters/candidates/sporevent/monster_sporevent_XL_cand1.png",
+    "final": "assets/monsters/monster_sporevent_XL.png",
+    "size": [
+      1536,
+      1024
+    ],
+    "content_bbox": [
+      115,
+      30,
+      1421,
+      993
+    ],
+    "content_width_pct": 85.0,
+    "content_height_pct": 94.0
+  },
+  {
+    "id": "bog_tyrant",
+    "size_class": "MINIBOSS",
+    "pick": 1,
+    "source": "assets/monsters/candidates/bog_tyrant/monster_bog_tyrant_MINIBOSS_cand1.png",
+    "final": "assets/monsters/monster_bog_tyrant_MINIBOSS.png",
+    "size": [
+      2048,
+      1536
+    ],
+    "content_bbox": [
+      153,
+      106,
+      1894,
+      1490
+    ],
+    "content_width_pct": 85.0,
+    "content_height_pct": 90.1
+  },
+  {
+    "id": "thorn_oracle",
+    "size_class": "MINIBOSS",
+    "pick": 1,
+    "source": "assets/monsters/candidates/thorn_oracle/monster_thorn_oracle_MINIBOSS_cand1.png",
+    "final": "assets/monsters/monster_thorn_oracle_MINIBOSS.png",
+    "size": [
+      2048,
+      1536
+    ],
+    "content_bbox": [
+      153,
+      96,
+      1894,
+      1490
+    ],
+    "content_width_pct": 85.0,
+    "content_height_pct": 90.8
+  },
+  {
+    "id": "gravemaw",
+    "size_class": "BOSS",
+    "pick": 1,
+    "source": "assets/monsters/candidates/gravemaw/monster_gravemaw_BOSS_cand1.png",
+    "final": "assets/monsters/monster_gravemaw_BOSS.png",
+    "size": [
+      2048,
+      1536
+    ],
+    "content_bbox": [
+      153,
+      46,
+      1894,
+      1490
+    ],
+    "content_width_pct": 85.0,
+    "content_height_pct": 94.0
+  }
+]

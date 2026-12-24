@@ -240,9 +240,13 @@ func _test_spawn_and_summons_across_lane() -> void:
 			adds.append(e)
 	var adds_ok: bool = adds.size() == 2
 	for a in adds:
-		if float(a.position.z) < 4.5:
+		var hx_sum: float = float(a.hit_half_extents.x) + float(boss.hit_half_extents.x)
+		var hz_sum: float = float(a.hit_half_extents.y) + float(boss.hit_half_extents.y)
+		if absf(float(a.position.x) - float(boss.position.x)) < hx_sum - 0.02 and absf(float(a.position.z) - float(boss.position.z)) < hz_sum - 0.02:
 			adds_ok = false
-	_check(adds_ok, "boss_bottom_summons_stay_near_boss", "count=%d" % adds.size())
+		if absf(float(a.position.x)) > float(_combat.lane_half_width) + 0.01:
+			adds_ok = false
+	_check(adds_ok, "boss_bottom_summons_find_free_grid_cells_without_overlap", "count=%d" % adds.size())
 	for a in adds:
 		_free_enemy(a)
 	_free_enemy(boss)

@@ -33,6 +33,7 @@ const ProjectileManagerScript = preload("res://scripts/combat/enemy_projectile_m
 const StageDirectorScript = preload("res://scripts/combat/stage_director.gd")
 const ProfileManagerScript = preload("res://scripts/combat/profile_manager.gd")
 const CursorManagerScript = preload("res://scripts/combat/cursor_manager.gd")
+const GridLayout = preload("res://scripts/combat/grid_layout.gd")
 
 # Remember the chosen warden across an in-game R restart (scene reload keeps new instance).
 static var _resume_character_id: String = ""
@@ -826,7 +827,9 @@ func _spawn_enemy(type_key: String, x: float, z_pos: float = SPAWN_Z, opts: Dict
 		e = EnemyScene.instantiate()
 		e.setup(type_key, self, opts)
 		enemies_root.add_child(e)
-	var half_lim: float = lane_half_width - float(e.radius) * 0.55
+	# Snap exactly to the lane edge (no extra clamp inset) so edge grid columns on the 7-column
+	# Stage 1 lane stay on the fixed 1.8857u grid.
+	var half_lim: float = maxf(0.05, lane_half_width - float(e.hit_half_extents.x))
 	e.position = Vector3(clampf(x, -half_lim, half_lim), 0.0, z_pos)
 	if bool(opts.get("director_spawn", false)):
 		e.set_meta("director_spawn", true)
@@ -891,6 +894,9 @@ func _on_enemy_died(enemy) -> void:
 	kills += 1
 	var epos := Vector3(enemy.position.x, 0.0, enemy.position.z)
 	Fx.death_burst(effects_root, epos, enemy.body_color, was_boss)
+	Fx.soul_orb(effects_root, epos + Vector3(0, 0.55, 0), enemy.body_color, was_boss)
+	if def != null:
+		Fx.base_crack(effects_root, epos, enemy.hit_half_extents, def.base_color, was_boss)
 	add_shake(0.6 if was_boss else (0.16 if enemy.kind == "brute" else 0.045))
 	_sfx("boss_down" if was_boss else ("kill_big" if enemy.kind == "brute" else "kill"))
 	var pts: int = def.score if def != null else 10
@@ -906,13 +912,19 @@ func _on_enemy_died(enemy) -> void:
 	if def != null and not def.split.is_empty():
 		var child_kind: String = str(def.split.get("kind", ""))
 		var n: int = int(def.split.get("count", 2))
-		var spread: float = float(def.split.get("spread", 0.7))
-		var off_z: float = float(def.split.get("offset_z", 0.15))
 		var hp_mult: float = float(def.split.get("hp_mult", 0.42))
 		var dmg_mult: float = float(def.split.get("damage_mult", 0.65))
-		for i in n:
-			var side: float = (float(i) - float(n - 1) * 0.5) * spread
-			var cpos := Vector2(float(epos.x) + side, float(epos.z) + off_z)
+		# Reserve neighbouring grid cells for the children (left/right first), never stacking
+		# them inside the parent corpse footprint or another living monster.
+		var split_blockers: Array = enemies.duplicate()
+		split_blockers.append({
+			"position": Vector3(float(epos.x), 0.0, float(epos.z)),
+			"hit_half_extents": enemy.hit_half_extents,
+		})
+		var spots: Array = GridLayout.find_free_spots_near(
+			lane_half_width, child_kind, Vector2(float(epos.x), float(epos.z)), split_blockers, n
+		)
+		for cpos in spots:
 			var child = spawn_enemy_at(child_kind, cpos, {
 				"hp_mult": hp_mult, "damage_mult": dmg_mult, "summoned": true, "with_fx": false,
 			})
@@ -1208,40 +1220,77 @@ func _prune_enemies() -> void:
 
 
 func _separate_enemies() -> void:
-	# Scrolling mode: non-boss monsters keep their column X and march straight down; no
-	# pairwise separation or obstacle deflection. Fixed mode keeps the original behavior.
-	if layout_mode == "scroll":
+	var list: Array = []
+	for e in enemies:
+		if e != null and is_instance_valid(e) and not bool(e.is_dead):
+			list.append(e)
+	if list.size() < 2:
 		return
-	var n: int = enemies.size()
-	var half_x: float = lane_half_width - 0.68
-	var zb: Vector2 = get_enemy_zone_bounds()
-	var z_top: float = zb.x
-	var z_bottom: float = zb.y
-	if n >= 2:
-		for i in n:
-			var a = enemies[i]
-			if a == null or not is_instance_valid(a) or a.is_dead:
+	if layout_mode == "scroll":
+		_separate_enemies_scroll(list)
+	else:
+		_separate_enemies_fixed(list)
+
+
+## Scroll mode keeps columns; faster monsters may not pass through slower ones. Frontmost
+## (larger Z) keeps marching, rear monsters queue behind with a clean footprint gap.
+func _separate_enemies_scroll(list: Array) -> void:
+	var gap: float = 0.14
+	list.sort_custom(func(a, b): return float(a.position.z) > float(b.position.z))
+	for _pass_i in 2:
+		for i in list.size():
+			var front = list[i]
+			if front == null or not is_instance_valid(front) or bool(front.is_dead):
 				continue
-			for j in range(i + 1, n):
-				var b = enemies[j]
-				if b == null or not is_instance_valid(b) or b.is_dead:
+			var fh: Vector2 = front.hit_half_extents
+			for j in range(i + 1, list.size()):
+				var rear = list[j]
+				if rear == null or not is_instance_valid(rear) or bool(rear.is_dead):
+					continue
+				var rh: Vector2 = rear.hit_half_extents
+				if absf(float(rear.position.x) - float(front.position.x)) >= (fh.x + rh.x - 0.02):
+					continue
+				var min_dz: float = fh.y + rh.y + gap
+				var dz: float = float(front.position.z) - float(rear.position.z)
+				if dz < min_dz:
+					rear.position.z = float(front.position.z) - min_dz
+
+
+## Fixed legacy mode: footprint AABB separation on the axis of least penetration.
+func _separate_enemies_fixed(list: Array) -> void:
+	var half_x: float = maxf(0.2, lane_half_width - 0.12)
+	var zb: Vector2 = get_enemy_zone_bounds()
+	for _pass_i in 3:
+		var moved: bool = false
+		for i in list.size():
+			var a = list[i]
+			if a == null or not is_instance_valid(a) or bool(a.is_dead):
+				continue
+			for j in range(i + 1, list.size()):
+				var b = list[j]
+				if b == null or not is_instance_valid(b) or bool(b.is_dead):
 					continue
 				var dx: float = float(b.position.x) - float(a.position.x)
 				var dz: float = float(b.position.z) - float(a.position.z)
-				var min_d: float = float(a.radius) + float(b.radius) + 0.06
-				var d2: float = dx * dx + dz * dz
-				if d2 >= min_d * min_d or d2 < 0.00001:
+				var ah: Vector2 = a.hit_half_extents
+				var bh: Vector2 = b.hit_half_extents
+				var ox: float = ah.x + bh.x + 0.02 - absf(dx)
+				var oz: float = ah.y + bh.y + 0.02 - absf(dz)
+				if ox <= 0.0 or oz <= 0.0:
 					continue
-				var d: float = sqrt(d2)
-				var overlap: float = min_d - d
-				var nx: float = dx / d
-				var nz: float = dz / d
-				var a_share: float = 0.2 if a.is_boss else (0.8 if b.is_boss else 0.5)
+				moved = true
+				var a_share: float = 0.15 if a.is_boss else (0.85 if b.is_boss else 0.5)
 				var b_share: float = 1.0 - a_share
-				a.position.x = clampf(float(a.position.x) - nx * overlap * a_share, -half_x, half_x)
-				a.position.z = clampf(float(a.position.z) - nz * overlap * a_share, z_top, z_bottom)
-				b.position.x = clampf(float(b.position.x) + nx * overlap * b_share, -half_x, half_x)
-				b.position.z = clampf(float(b.position.z) + nz * overlap * b_share, z_top, z_bottom)
+				if ox < oz:
+					var dirx: float = signf(dx) if absf(dx) > 0.0001 else (-1.0 if (i + j) % 2 == 0 else 1.0)
+					a.position.x = clampf(float(a.position.x) - dirx * ox * a_share, -half_x, half_x)
+					b.position.x = clampf(float(b.position.x) + dirx * ox * b_share, -half_x, half_x)
+				else:
+					var dirz: float = signf(dz) if absf(dz) > 0.0001 else 1.0
+					a.position.z = clampf(float(a.position.z) - dirz * oz * a_share, zb.x, zb.y)
+					b.position.z = clampf(float(b.position.z) + dirz * oz * b_share, zb.x, zb.y)
+		if not moved:
+			break
 
 
 # ---------------------------------------------------------------------------

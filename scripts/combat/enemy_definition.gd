@@ -15,14 +15,23 @@ var is_elite: bool = false
 var tags: Array = []
 
 # Core combat stats
-var hp: float = 20.0
+var base_hp: float = 20.0       # species/base HP before size-class multiplier
+var hp: float = 20.0            # effective HP = base_hp * hp_multiplier
 var speed: float = 1.0
 var damage: float = 5.0
 var radius: float = 0.5
 var height: float = 2.0
 var scale: float = 1.0
-# Convex XZ hit footprint for ball bounces / geometric body silhouette.
-# `hit_size` is width x depth in world units (empty/zero falls back to circle radius).
+
+# Phase F: tile size system / footprint / sprite
+var size_class: String = "M"                 # S / M / L / XL / XXL / MINIBOSS / BOSS
+var footprint_tiles: Vector2i = Vector2i(1, 1)
+var visual_scale: float = 1.0
+var hp_multiplier: float = 1.0
+var base_color: Color = Color("#9B6CFF")     # base slab rim glow colour
+var spawn_weight: float = 0.0
+
+# Legacy convex hit footprint fields kept for backwards data compatibility.
 var hit_shape: String = "circle"
 var hit_size: Vector2 = Vector2.ZERO
 var windup: float = 0.3
@@ -69,7 +78,21 @@ static func from_dict(data: Dictionary) -> EnemyDefinition:
 	d.is_elite = bool(data.get("elite", false))
 	for t in data.get("tags", []):
 		d.tags.append(str(t))
-	d.hp = float(data.get("hp", 20.0))
+	d.base_hp = float(data.get("hp", 20.0))
+	d.hp_multiplier = float(data.get("hp_multiplier", 1.0))
+	d.hp = d.base_hp * d.hp_multiplier
+	d.size_class = str(data.get("size_class", "M")).to_upper()
+	var fp = data.get("footprint_tiles", Vector2i(1, 1))
+	if fp is Vector2i:
+		d.footprint_tiles = fp
+	elif fp is Vector2:
+		d.footprint_tiles = Vector2i(maxi(1, int(round(fp.x))), maxi(1, int(round(fp.y))))
+	elif fp is Array and fp.size() >= 2:
+		d.footprint_tiles = Vector2i(maxi(1, int(fp[0])), maxi(1, int(fp[1])))
+	d.visual_scale = maxf(0.05, float(data.get("visual_scale", 1.0)))
+	var raw_bc = data.get("base_color", Color("#9B6CFF"))
+	d.base_color = raw_bc if raw_bc is Color else Color(str(raw_bc))
+	d.spawn_weight = maxf(0.0, float(data.get("spawn_weight", 0.0)))
 	d.speed = float(data.get("speed", 1.0))
 	d.damage = float(data.get("damage", 5.0))
 	d.radius = float(data.get("radius", 0.5))
@@ -118,6 +141,14 @@ static func from_dict(data: Dictionary) -> EnemyDefinition:
 		d.heal_chunks = maxi(1, int(dr.get("heal_chunks", CombatData.DROP_DEFAULT_HEAL_CHUNKS)))
 	d.raw = data
 	return d
+
+
+func footprint_world() -> Vector2:
+	return Vector2(footprint_tiles) * visual_scale * CombatData.TILE_WIDTH
+
+
+func sprite_path() -> String:
+	return "res://assets/monsters/monster_%s_%s.png" % [id, size_class]
 
 
 func ring_radius() -> float:

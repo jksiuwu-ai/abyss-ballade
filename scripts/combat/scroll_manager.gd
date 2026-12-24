@@ -305,7 +305,10 @@ func _carry_enemies(dz: float) -> void:
 		if bool(e.is_boss):
 			continue
 		if absf(dz) > 0.000001:
-			e.position.z = maxf(float(e.position.z) + dz, zmin)
+			# Grid queueing may hold a faster rear monster just behind the spawn line until
+			# the unit ahead clears; allow a bounded staging area above the spawn line.
+			var queue_floor: float = zmin - 8.0 * float(Data.TILE_WIDTH)
+			e.position.z = maxf(float(e.position.z) + dz, queue_floor)
 		# Every non-boss (elites included) exits at the bottom edge, even when scroll is zero.
 		if float(e.position.z) >= escape_z:
 			escaped.append(e)

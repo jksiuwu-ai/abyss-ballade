@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bbubt2w4xy4qu"
-path="res://.godot/imported/monster_gravemaw_BOSS_cand1.png-6731b0b22b28d5d1168ab3e11a149084.ctex"
+uid="uid://bju8rogg7g8eq"
+path="res://.godot/imported/monster_sporeling_S.png-4973b4d64bad4706b56690dd100f04cb.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/monsters/candidates/gravemaw/monster_gravemaw_BOSS_cand1.png"
-dest_files=["res://.godot/imported/monster_gravemaw_BOSS_cand1.png-6731b0b22b28d5d1168ab3e11a149084.ctex"]
+source_file="res://assets/monsters/monster_sporeling_S.png"
+dest_files=["res://.godot/imported/monster_sporeling_S.png-4973b4d64bad4706b56690dd100f04cb.ctex"]
 
 [params]
 

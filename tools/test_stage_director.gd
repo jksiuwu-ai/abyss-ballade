@@ -230,7 +230,7 @@ func _test_pools_stats_and_elites() -> void:
 	var thorn_def: EnemyDefinition = Data.enemy("thorncast")
 	_check(_near(float(mb1.radius), float(brute_def.radius)) and _near(float(mb1.height), float(brute_def.height)) and _near(float(mb1.scale), float(brute_def.scale)) and str(mb1.model_id) == "brute", "miniboss1_reuses_brute_model_with_frozen_body")
 	_check(_near(float(mb2.radius), float(thorn_def.radius)) and _near(float(mb2.height), float(thorn_def.height)) and _near(float(mb2.scale), float(thorn_def.scale)) and str(mb2.model_id) == "thorncast", "miniboss2_reuses_thorncast_model_with_frozen_body")
-	_check(str(mb1.display_name) != str(mb2.display_name) and float(mb1.hp) != float(mb2.hp) and (mb1.boss_phases[1].shot_pattern.pattern != mb2.boss_phases[1].shot_pattern.pattern), "two_minibosses_have_distinct_names_stats_and_skills")
+	_check(str(mb1.display_name) != str(mb2.display_name) and _near(float(mb1.hp) * float(mb1.hp_multiplier), 680.0) and _near(float(mb2.hp) * float(mb2.hp_multiplier), 680.0) and (mb1.boss_phases[1].shot_pattern.pattern != mb2.boss_phases[1].shot_pattern.pattern), "two_minibosses_have_distinct_names_skills_and_class_hp")
 
 
 # ===========================================================================
@@ -395,7 +395,7 @@ func _test_miniboss1_reactor_and_expansion() -> void:
 	_check(_named("on_arena_expanded").size() == 1 and _near(_sd.arena_multiplier, 1.2, 0.001) and _near(_combat.lane_half_width, 7.92, 0.001) and _near(float(_combat.arena.scale.x), 1.2, 0.001) and _near(_combat._cam_zoom_target, 1.22, 0.001), "arena_reaches_1_2_before_miniboss_spawns", "half=%.3f zoomT=%.3f" % [_combat.lane_half_width, _combat._cam_zoom_target])
 	var boss = _combat.boss_enemy
 	_check(_sd.state == "miniboss" and boss != null and str(boss.kind) == "bog_tyrant" and str(boss.display_name) == "BOG TYRANT" and bool(boss.is_boss), "miniboss1_spawns_at_segment1_end")
-	_check(boss != null and int(boss.boss_phase_count) == 2 and boss.definition.model_id == "brute" and _near(float(boss.radius), 0.90) and _near(float(boss.bar_height), 3.15) and _near(float(boss.max_hp), 440.0), "miniboss1_stats_phases_and_frozen_body")
+	_check(boss != null and int(boss.boss_phase_count) == 2 and boss.definition.model_id == "brute" and _near(float(boss.radius), 0.90) and _near(float(boss.bar_height), 3.15) and _near(float(boss.max_hp), 680.0) and boss.footprint_tiles == Vector2i(3, 2) and boss.size_class == "MINIBOSS", "miniboss1_class_stats_phases_and_footprint")
 	_check(boss != null and str(boss.definition.boss_phases[0].shot_pattern.pattern) == "fan" and int(boss.definition.boss_phases[0].shot_pattern.count) == 3 and str(boss.definition.boss_phases[1].enter_summon.kind) == "mireling", "miniboss1_uses_custom_fan_and_summon_skill_params")
 	_check(_named("on_miniboss_spawned").size() == 1 and _named("on_boss_spawned").size() == 1 and _combat.boss_enemy == boss and _sd.boss_enemy == boss, "miniboss1_spawn_events_and_boss_refs")
 	_check(str(_combat.hud._stage_status_label(_sd)) == "小首領", "hud_shows_miniboss_state")
@@ -461,7 +461,7 @@ func _test_miniboss2_and_segment3() -> void:
 	_check(_near(_sd.arena_multiplier, 1.4, 0.001) and _near(_combat.lane_half_width, 9.24, 0.001) and _near(float(_combat.arena.scale.x), 1.4, 0.001) and _near(float(_combat._cam_zoom_target), 1.30, 0.001), "second_preboss_widening_reaches_1_4_before_boss", "half=%.3f zoomT=%.3f" % [_combat.lane_half_width, _combat._cam_zoom_target])
 	var boss = _combat.boss_enemy
 	_check(boss != null and str(boss.kind) == "thorn_oracle" and str(boss.display_name) == "THORN ORACLE" and bool(boss.is_boss) and int(boss.boss_phase_count) == 2, "segment2_miniboss_is_thorn_oracle")
-	_check(boss != null and _near(float(boss.max_hp), 640.0) and _near(float(boss.radius), 0.64) and _near(float(boss.bar_height), 2.45) and _near(float(boss.definition.scale), 1.16) and boss.definition.model_id == "thorncast", "thorn_oracle_stats_and_frozen_body")
+	_check(boss != null and _near(float(boss.max_hp), 680.0) and _near(float(boss.radius), 0.64) and _near(float(boss.bar_height), 2.45) and _near(float(boss.definition.scale), 1.16) and boss.definition.model_id == "thorncast" and boss.footprint_tiles == Vector2i(4, 2) and boss.size_class == "MINIBOSS", "thorn_oracle_class_stats_and_footprint")
 	_check(boss != null and str(boss.definition.boss_phases[1].shot_pattern.pattern) == "ring" and int(boss.definition.boss_phases[1].shot_pattern.count) == 10 and str(boss.definition.boss_phases[1].enter_summon.kind) == "skitter", "thorn_oracle_custom_ring_and_summon_skills")
 	_check(boss != null and boss.bar_color != Color("#7dffb0") and boss.definition.boss_phases[0].shot_pattern.color != Data.miniboss_def("bog_tyrant").boss_phases[0].shot_pattern.color, "second_miniboss_has_distinct_colors")
 	_check(_named("on_arena_expand_started").size() == 1 and _near(float(_named("on_arena_expand_started")[0].payload.from_multiplier), 1.2, 0.001) and _near(float(_named("on_arena_expand_started")[0].payload.to_multiplier), 1.4, 0.001) and _named("on_arena_expanded").size() == 1, "second_expansion_events_fire_before_boss")

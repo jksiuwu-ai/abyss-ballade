@@ -1463,6 +1463,7 @@ func _draw() -> void:
 		return
 	_draw_aim_preview()
 	_draw_enemy_bars()
+	_draw_elite_overlays()
 	_draw_floats()
 	_draw_side_hud()
 	_draw_speed_controls()
@@ -1534,12 +1535,67 @@ func _draw_enemy_bars() -> void:
 			continue
 		if float(e.windup_left) <= 0.0:
 			continue
-		var wp := Vector3(float(e.position.x), float(e.bar_height) + 0.28, float(e.position.z))
+		var top_y: float = float(e.visual_top_y) if float(e.visual_top_y) > 0.1 else float(e.bar_height)
+		var wp := Vector3(float(e.position.x), top_y + 0.30, float(e.position.z))
 		if camera.is_position_behind(wp):
 			continue
 		var sp: Vector2 = camera.unproject_position(wp)
 		var pulse: float = 0.6 + 0.4 * sin(_t * 26.0)
 		_text("!", Vector2(sp.x, round(sp.y - 9.0) - 17.0), 2, Color(1.0, 0.42 + 0.25 * pulse, 0.35, 1.0), 1, Color(0.1, 0.01, 0.02, 0.9))
+
+
+## Elite monsters: gold glowing base rim (matching their footprint) + a small crown above
+## the head. Drawn as a world-anchored overlay so no UI layout / HUD rects change.
+func _draw_elite_overlays() -> void:
+	if camera == null or combat == null:
+		return
+	var gold := Color("#FFD166")
+	var pulse: float = 0.78 + 0.22 * sin(_t * 5.4)
+	for e in combat.enemies:
+		if e == null or not is_instance_valid(e) or bool(e.is_dead) or not bool(e.is_elite):
+			continue
+		var hx: float = float(e.hit_half_extents.x)
+		var hz: float = float(e.hit_half_extents.y)
+		var ex: float = float(e.position.x)
+		var ez: float = float(e.position.z)
+		var corners: Array = [
+			Vector3(ex - hx, 0.065, ez - hz), Vector3(ex + hx, 0.065, ez - hz),
+			Vector3(ex + hx, 0.065, ez + hz), Vector3(ex - hx, 0.065, ez + hz),
+		]
+		var pts := PackedVector2Array()
+		var hidden: bool = false
+		for c in corners:
+			if camera.is_position_behind(c):
+				hidden = true
+				break
+			pts.append(camera.unproject_position(c))
+		if not hidden and pts.size() == 4:
+			pts.append(pts[0])
+			draw_polyline(pts, Color(0.07, 0.04, 0.02, 0.92), 8.5, true)
+			draw_polyline(pts, Color(gold.r, gold.g, gold.b, 0.95 * pulse), 4.2, true)
+			draw_polyline(pts, Color(1.0, 0.96, 0.72, 0.85), 1.5, true)
+		var top_y: float = float(e.visual_top_y) if float(e.visual_top_y) > 0.1 else float(e.bar_height)
+		var head := Vector3(ex, top_y + 0.36, ez)
+		if camera.is_position_behind(head):
+			continue
+		var sp: Vector2 = camera.unproject_position(head)
+		var s: float = clampf(hx * 11.0, 8.0, 22.0)
+		var cy: float = sp.y - 8.0
+		var crown := PackedVector2Array([
+			Vector2(sp.x - s, cy + s * 0.42), Vector2(sp.x - s * 0.82, cy - s * 0.42),
+			Vector2(sp.x - s * 0.30, cy + s * 0.02), Vector2(sp.x, cy - s * 0.72),
+			Vector2(sp.x + s * 0.30, cy + s * 0.02), Vector2(sp.x + s * 0.82, cy - s * 0.42),
+			Vector2(sp.x + s, cy + s * 0.42),
+		])
+		var outline := PackedVector2Array()
+		for cp in crown:
+			outline.append(cp + Vector2(0.0, s * 0.12))
+		draw_colored_polygon(outline, Color(0.06, 0.03, 0.02, 0.9))
+		draw_colored_polygon(crown, Color(gold.r, gold.g, gold.b, 1.0))
+		var c2 := crown.duplicate()
+		c2.append(crown[0])
+		draw_polyline(c2, Color(0.08, 0.04, 0.02, 0.95), 3.0, true)
+		draw_circle(Vector2(sp.x, cy + s * 0.20), maxf(2.0, s * 0.14), Color(1.0, 0.55, 0.82, 0.95))
 
 
 func _draw_floats() -> void:

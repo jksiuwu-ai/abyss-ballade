@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bxcmdpr8xe7p"
-path="res://.godot/imported/monster_skitter_S_cand1.png-486a22ed20d402d158590fc1e7f6ff7a.ctex"
+uid="uid://bpcets7lg5h6r"
+path="res://.godot/imported/monster_mireling_M.png-1e355d8f8e31517b2cd5d8253b9024b8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/monsters/candidates/skitter/monster_skitter_S_cand1.png"
-dest_files=["res://.godot/imported/monster_skitter_S_cand1.png-486a22ed20d402d158590fc1e7f6ff7a.ctex"]
+source_file="res://assets/monsters/monster_mireling_M.png"
+dest_files=["res://.godot/imported/monster_mireling_M.png-1e355d8f8e31517b2cd5d8253b9024b8.ctex"]
 
 [params]
 

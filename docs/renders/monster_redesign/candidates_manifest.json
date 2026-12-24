@@ -158,7 +158,7 @@
       },
       {
         "candidate": 2,
-        "seed": 512202,
+        "seed": 512212,
         "raw": "docs/renders/monster_redesign/raw/sporeling/monster_sporeling_S_cand2_raw.png",
         "final": "assets/monsters/candidates/sporeling/monster_sporeling_S_cand2.png",
         "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A tiny round chibi mushroom spore sprite: an oversized fat orange mushroom cap with glowing yellow spots as its head, one huge round amber eye and a small open mouth under the cap, pale peach stubby body and short root feet, tiny stub arms, glowing orange-yellow spore caps. The dark rounded square stone slab base has a glowing violet rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
@@ -345,7 +345,7 @@
       },
       {
         "candidate": 3,
-        "seed": 512703,
+        "seed": 512713,
         "raw": "docs/renders/monster_redesign/raw/sporevent/monster_sporevent_XL_cand3_raw.png",
         "final": "assets/monsters/candidates/sporevent/monster_sporevent_XL_cand3.png",
         "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A chibi three-headed fungal totem colony sharing one wide rectangular base: a tall central mushroom-priest head with a big pointed violet cap and one huge glowing orange eye, a shorter left mushroom head with one sleepy orange eye, a shorter right mushroom head with a toothy grin and two small eyes, thick stubby fungal stalks, a dark purple root-armor mass at the bottom, glowing orange spore vents, pink spore sacs and pale bone ribs. The wide dark rectangular stone slab base has a glowing violet rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
@@ -483,6 +483,13 @@
         "seed": 513003,
         "raw": "docs/renders/monster_redesign/raw/gravemaw/monster_gravemaw_BOSS_cand3_raw.png",
         "final": "assets/monsters/candidates/gravemaw/monster_gravemaw_BOSS_cand3.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A colossal chibi abyssal horned priest-king final boss: huge pale bone mask head with multiple glowing magenta eyes and a long fanged mouth, enormous crescent horns stretching wide, a crystal crown, massive dark violet armored shoulders, a cracked abyssal gate wheel with glowing magenta eyes behind its back, a blazing magenta core in its chest with a bright pink heart, six chunky skeletal clawed arms reaching outward, a wide tattered ceremonial robe, glowing pink rune cracks on the slab. The huge dark 6x3 rectangular stone slab base has a glowing crimson-red rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 4,
+        "seed": 513004,
+        "raw": "docs/renders/monster_redesign/raw/gravemaw/monster_gravemaw_BOSS_cand4_raw.png",
+        "final": "assets/monsters/candidates/gravemaw/monster_gravemaw_BOSS_cand4.png",
         "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A colossal chibi abyssal horned priest-king final boss: huge pale bone mask head with multiple glowing magenta eyes and a long fanged mouth, enormous crescent horns stretching wide, a crystal crown, massive dark violet armored shoulders, a cracked abyssal gate wheel with glowing magenta eyes behind its back, a blazing magenta core in its chest with a bright pink heart, six chunky skeletal clawed arms reaching outward, a wide tattered ceremonial robe, glowing pink rune cracks on the slab. The huge dark 6x3 rectangular stone slab base has a glowing crimson-red rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
       }
     ]
