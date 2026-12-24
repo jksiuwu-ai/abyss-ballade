@@ -95,10 +95,8 @@ func _run() -> void:
 	# 2) Live gameplay, desktop HUD, aim forward
 	_combat.start_run("wanderer")
 	_combat.events.allow_random_crits = false
-	_combat.wave_active = false
-	_combat.spawn_queue.clear()
-	_combat.intermission = 0.0
-	_combat.pending_next = -1
+	if _combat.stage_director != null:
+		_combat.stage_director.set_director_paused(true)
 	for e in _combat.enemies.duplicate():
 		e.queue_free()
 	_combat.enemies.clear()
@@ -193,10 +191,8 @@ func _run() -> void:
 	await _snap("12_closeup_nova")
 	# Legacy warden model (Rapidist) still intact with restored teal/amber palette
 	_combat.start_run("rapidist")
-	_combat.wave_active = false
-	_combat.spawn_queue.clear()
-	_combat.pending_next = -1
-	_combat.intermission = 0.0
+	if _combat.stage_director != null:
+		_combat.stage_director.set_director_paused(true)
 	_combat.ball_pool.enabled = false
 	_player.set_process(false)
 	_player.position = Vector3(0.0, 0.0, 3.3)

@@ -5,6 +5,7 @@
 [ext_resource type="PackedScene" path="res://scenes/combat/player.tscn" id="3_player"]
 [ext_resource type="Script" path="res://scripts/combat/hud.gd" id="4_hud"]
 [ext_resource type="Shader" path="res://shaders/vignette.gdshader" id="5_vignette"]
+[ext_resource type="Script" path="res://scripts/combat/scroll_manager.gd" id="6_scroll"]
 
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 1
@@ -77,6 +78,9 @@ position = Vector3(0, 0, 4.5)
 [node name="Balls" type="Node3D" parent="."]
 
 [node name="Effects" type="Node3D" parent="."]
+
+[node name="ScrollManager" type="Node" parent="."]
+script = ExtResource("6_scroll")
 
 [node name="HUD" type="CanvasLayer" parent="."]
 process_mode = 3

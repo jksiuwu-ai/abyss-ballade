@@ -8,7 +8,17 @@ extends Node3D
 ## turns smoothly to face the current aim direction at all times.
 
 const PixelArt = preload("res://scripts/combat/pixel_art.gd")
+const Fx = preload("res://scripts/combat/fx.gd")
 const Data = preload("res://scripts/combat/combat_data.gd")
+const CutoutRig = preload("res://scripts/combat/cutout/demon_girl_cutout_rig.gd")
+const Vesper3DModel = preload("res://scripts/combat/vesper3d/vesper3d_model.gd")
+const VESPER3D_SCALE := 1.032
+
+const CUTOUT_VIEW_SIZE := Vector2i(512, 512)
+const CUTOUT_WORLD_HEIGHT := 3.90
+const CUTOUT_CONTENT_HEIGHT_PX := 448.0
+const CUTOUT_FEET_PX := Vector2(256.0, 492.0)
+const CUTOUT_TEXTURE_CENTER_PX := Vector2(256.0, 256.0)
 
 const TEAL := Color("#5cf5e6")
 const GOLD := Color("#ffc857")
@@ -43,6 +53,10 @@ var aim_preview_points: PackedVector2Array = PackedVector2Array()
 var move_input: Vector2 = Vector2.ZERO
 var moving_amount: float = 0.0
 var firing_slow_active: bool = false
+# Scrolling layout presentation (auto-run animation + lower corridor movement zone).
+var scroll_mode: bool = false
+var auto_run_ratio: float = 0.0
+var _run_dust_timer: float = 0.0
 
 # Visual rig / aim facing state
 var model_id: String = MODEL_VESPER
@@ -85,6 +99,17 @@ var _lean_x: float = 0.0
 var _nova_anim: float = 0.0
 var _fire_state_timer: float = 0.0
 var _t: float = 0.0
+
+# F6 visual mode for VESPER: false = new true-3D GLB model (HD on desktop / Web LOD on web), true = 2D v2 cutout rig.
+# The original procedural 3D Vesper stays in the tree as a code fallback (parked off-screen while another mode is active).
+var cutout_2d_enabled: bool = false
+var _cutout_viewport: SubViewport
+var _cutout_rig = null
+var _cutout_sprite: Sprite3D
+var _cutout_shadow: MeshInstance3D
+var _cutout_shadow_mat: StandardMaterial3D
+var _vesper3d = null
+var _vesper3d_group: Node3D
 
 
 func _ready() -> void:
@@ -347,7 +372,9 @@ func _build_model() -> void:
 
 	_build_legacy_model(_legacy_group)
 	_build_vesper_model(_vesper_group)
+	_build_vesper3d_model()
 	_build_lights()
+	_build_cutout_visual()
 	_apply_model(MODEL_VESPER)
 
 
@@ -649,6 +676,188 @@ func _build_lights() -> void:
 	_facing_root.add_child(_staff_light)
 
 
+func _make_soft_shadow_texture() -> GradientTexture2D:
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.42, 0.78, 1.0])
+	grad.colors = PackedColorArray([
+		Color(1, 1, 1, 0.85), Color(1, 1, 1, 0.48), Color(1, 1, 1, 0.14), Color(1, 1, 1, 0.0),
+	])
+	var gt := GradientTexture2D.new()
+	gt.gradient = grad
+	gt.width = 64
+	gt.height = 64
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.0, 0.5)
+	gt.repeat = GradientTexture2D.REPEAT_NONE
+	return gt
+
+
+## Build the 512x512 transparent SubViewport cutout rig + billboard Sprite3D + soft ground shadow.
+func _build_cutout_visual() -> void:
+	_cutout_viewport = SubViewport.new()
+	_cutout_viewport.name = "CutoutViewport"
+	_cutout_viewport.size = CUTOUT_VIEW_SIZE
+	_cutout_viewport.transparent_bg = true
+	_cutout_viewport.disable_3d = true
+	_cutout_viewport.gui_disable_input = true
+	_cutout_viewport.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
+	_cutout_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(_cutout_viewport)
+	_cutout_rig = CutoutRig.new()
+	_cutout_rig.name = "DemonGirlCutoutRig"
+	_cutout_viewport.add_child(_cutout_rig)
+
+	_cutout_sprite = Sprite3D.new()
+	_cutout_sprite.name = "CutoutSprite3D"
+	_cutout_sprite.texture = _cutout_viewport.get_texture()
+	_cutout_sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_cutout_sprite.shaded = false
+	_cutout_sprite.double_sided = true
+	_cutout_sprite.centered = true
+	_cutout_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+	_cutout_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_cutout_sprite.pixel_size = CUTOUT_WORLD_HEIGHT / CUTOUT_CONTENT_HEIGHT_PX
+	# Shift the 512x512 texture so the character's feet (view-space y=492, 236 px below centre) sit at the node origin.
+	_cutout_sprite.offset = Vector2(0.0, CUTOUT_FEET_PX.y - CUTOUT_TEXTURE_CENTER_PX.y)
+	_cutout_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_cutout_sprite.visible = false
+	add_child(_cutout_sprite)
+
+	_cutout_shadow = MeshInstance3D.new()
+	_cutout_shadow.name = "CutoutSoftShadow"
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2.35, 2.35)
+	_cutout_shadow.mesh = quad
+	_cutout_shadow_mat = StandardMaterial3D.new()
+	_cutout_shadow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_cutout_shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_cutout_shadow_mat.albedo_texture = _make_soft_shadow_texture()
+	_cutout_shadow_mat.albedo_color = Color(0.015, 0.01, 0.035, 0.74)
+	_cutout_shadow_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_cutout_shadow_mat.disable_receive_shadows = true
+	_cutout_shadow_mat.disable_ambient_light = true
+	_cutout_shadow.material_override = _cutout_shadow_mat
+	_cutout_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_cutout_shadow.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	_cutout_shadow.position = Vector3(0.0, 0.038, 0.02)
+	_cutout_shadow.visible = false
+	add_child(_cutout_shadow)
+
+
+## New true-3D VESPER (Blender-built GLB with skeleton + idle/run/cast/hit clips, cel + outline shaders).
+func _build_vesper3d_model() -> void:
+	_vesper3d_group = Node3D.new()
+	_vesper3d_group.name = "Vesper3DModel"
+	_vesper3d_group.visible = false
+	_vesper3d_group.scale = Vector3.ONE * VESPER3D_SCALE
+	_pivot.add_child(_vesper3d_group)
+	_vesper3d = Vesper3DModel.new()
+	_vesper3d.name = "Vesper3D"
+	_vesper3d_group.add_child(_vesper3d)
+
+
+func _is_cutout_showing() -> bool:
+	return model_id == MODEL_VESPER and cutout_2d_enabled and alive
+
+
+## Apply 2D-vs-3D visual state. The legacy 3D Vesper stays "visible" (so old 3D gates keep inspecting it)
+## but is parked far below the arena while the 2D cutout is selected.
+func _apply_cutout_visibility() -> void:
+	var is_vesper: bool = model_id == MODEL_VESPER
+	var show_cutout: bool = is_vesper and cutout_2d_enabled and alive
+	var new3d_ready: bool = _vesper3d != null and bool(_vesper3d.model_ready)
+	var show_new3d: bool = is_vesper and not cutout_2d_enabled and alive and new3d_ready
+	var show_old3d: bool = is_vesper and not cutout_2d_enabled and alive and not new3d_ready
+	if _cutout_sprite != null:
+		_cutout_sprite.visible = show_cutout
+	if _cutout_shadow != null:
+		_cutout_shadow.visible = show_cutout
+	if _cutout_viewport != null:
+		_cutout_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if show_cutout else SubViewport.UPDATE_DISABLED
+	if _vesper3d != null:
+		_vesper3d.set_active(show_new3d)
+	if _vesper3d_group != null:
+		_vesper3d_group.visible = show_new3d
+	if _vesper_group != null:
+		# Legacy procedural 3D Vesper: kept in the tree as a fallback, parked far below the arena otherwise.
+		_vesper_group.position = Vector3(0.0, 0.0 if show_old3d else -1000.0, 0.0)
+	if _staff_light != null:
+		_staff_light.visible = (not is_vesper) or show_old3d
+	if _lantern_light != null:
+		_lantern_light.visible = (not is_vesper) or show_old3d
+
+
+func _vesper3d_showing() -> bool:
+	return model_id == MODEL_VESPER and not cutout_2d_enabled and alive and _vesper3d != null and bool(_vesper3d.model_ready)
+
+
+## Per-frame 2D rig update: aim pose weights, 0.08s crossfade, continuous aim residual, locomotion state.
+func _update_cutout_visual() -> void:
+	if _cutout_rig == null or not bool(_cutout_rig.rig_ready):
+		return
+	if model_id != MODEL_VESPER or not cutout_2d_enabled or not alive:
+		return
+	var aim_deg: float = rad_to_deg(atan2(aim_dir.x, -aim_dir.y))
+	_cutout_rig.set_aim_deg(aim_deg)
+	var playing: bool = combat != null and str(combat.state) == "playing"
+	var moving: bool = playing and (moving_amount > 0.06 or auto_run_ratio > 0.1)
+	_cutout_rig.set_motion(moving, auto_run_ratio if playing else 0.0)
+
+
+## Per-frame 3D rig update: locomotion (idle / run speed) follows movement, never the aim angle.
+func _update_vesper3d_visual() -> void:
+	if _vesper3d == null or not bool(_vesper3d.model_ready):
+		return
+	if model_id != MODEL_VESPER or cutout_2d_enabled or not alive:
+		return
+	var playing: bool = combat != null and str(combat.state) == "playing"
+	var moving: bool = playing and (moving_amount > 0.06 or auto_run_ratio > 0.1)
+	_vesper3d.set_motion(moving, auto_run_ratio if playing else 0.0)
+
+
+## F6: toggle between the new true-3D VESPER (default) and the 2D v2 cutout rig. Returns true when 2D is active.
+func toggle_cutout_mode() -> bool:
+	cutout_2d_enabled = not cutout_2d_enabled
+	_apply_cutout_visibility()
+	if _cutout_rig != null and bool(_cutout_rig.rig_ready):
+		_cutout_rig.reset_state()
+	if _vesper3d != null:
+		_vesper3d.reset_state()
+	if cutout_2d_enabled and alive and model_id == MODEL_VESPER:
+		_update_cutout_visual()
+	_update_vesper3d_visual()
+	return cutout_2d_enabled
+
+
+func is_cutout_mode_enabled() -> bool:
+	return cutout_2d_enabled
+
+
+func is_cutout_showing() -> bool:
+	return _is_cutout_showing()
+
+
+func get_cutout_rig():
+	return _cutout_rig
+
+
+func get_cutout_sprite() -> Sprite3D:
+	return _cutout_sprite
+
+
+func get_cutout_viewport() -> SubViewport:
+	return _cutout_viewport
+
+
+func get_vesper3d_model():
+	return _vesper3d
+
+
+func get_vesper3d_group() -> Node3D:
+	return _vesper3d_group
+
+
 ## Switch the visible model group + palette/lights for the chosen character.
 func _apply_model(id: String) -> void:
 	model_id = id if id in [MODEL_VESPER, MODEL_ORBWARDEN] else MODEL_ORBWARDEN
@@ -697,6 +906,9 @@ func _apply_model(id: String) -> void:
 		_lantern_light.position = Vector3(0, 1.1, 0.85)
 		_staff_glow_mat.albedo_color = Color(0.42, 0.96, 0.9, _staff_glow_base_alpha)
 		_lantern_glow_mat.albedo_color = Color(1.0, 0.67, 0.25, 0.32)
+	if is_vesper and _vesper3d != null:
+		_vesper3d.reset_state()
+	_apply_cutout_visibility()
 
 
 # ---------------------------------------------------------------------------
@@ -716,15 +928,24 @@ func _sync_stats() -> void:
 
 
 func apply_damage(amount: float, source_info: Dictionary = {}) -> float:
-	if not alive or invuln > 0.0 or debug_invincible:
+	# Escaped-enemy leaks set ignore_invuln: every monster costs HP and leaks never grant i-frames.
+	var ignore_invuln: bool = bool(source_info.get("ignore_invuln", false))
+	if not alive or debug_invincible:
+		return 0.0
+	if invuln > 0.0 and not ignore_invuln:
 		return 0.0
 	var mult: float = 1.0
 	if combat != null and combat.stats != null:
 		mult = float(combat.stats.damage_taken_mult)
 	var applied: float = maxf(0.0, amount * mult)
 	hp = maxf(0.0, hp - applied)
-	invuln = INVULN_TIME
+	if not ignore_invuln:
+		invuln = INVULN_TIME
 	_flash_left = 0.16
+	if _is_cutout_showing() and _cutout_rig != null and bool(_cutout_rig.rig_ready):
+		_cutout_rig.play_hit()
+	if _vesper3d_showing():
+		_vesper3d.play_hit()
 	if not _flash_on:
 		_flash_on = true
 		for mi in _flash_parts:
@@ -742,7 +963,9 @@ func apply_damage(amount: float, source_info: Dictionary = {}) -> float:
 
 ## Phase 3 unified player damage entry (enemy melee, enemy projectiles, etc.).
 func take_damage_info(damage_info: Dictionary) -> float:
-	if not alive or invuln > 0.0:
+	if not alive:
+		return 0.0
+	if invuln > 0.0 and not bool(damage_info.get("ignore_invuln", false)):
 		return 0.0
 	var base: float = float(damage_info.get("base_damage", 0.0))
 	var mult: float = float(damage_info.get("multiplier", 1.0))
@@ -776,6 +999,8 @@ func reset_for_run() -> void:
 	move_input = Vector2.ZERO
 	moving_amount = 0.0
 	firing_slow_active = false
+	auto_run_ratio = 0.0
+	_run_dust_timer = 0.0
 	_fire_state_timer = 0.0
 	_flash_left = 0.0
 	_flash_on = false
@@ -816,6 +1041,11 @@ func reset_for_run() -> void:
 	for mi in _flash_parts:
 		if is_instance_valid(mi):
 			mi.material_override = mi.get_meta("base_mat")
+	if _cutout_rig != null and bool(_cutout_rig.rig_ready):
+		_cutout_rig.reset_state()
+	if _vesper3d != null:
+		_vesper3d.reset_state()
+	_apply_cutout_visibility()
 
 
 func heal(amount: float) -> void:
@@ -831,6 +1061,10 @@ func cast_nova() -> bool:
 		return false
 	nova_cd = nova_cd_max
 	_nova_anim = 0.38
+	if _is_cutout_showing() and _cutout_rig != null and bool(_cutout_rig.rig_ready):
+		_cutout_rig.play_cast()
+	if _vesper3d_showing():
+		_vesper3d.play_cast()
 	combat.do_nova(global_position)
 	return true
 
@@ -847,6 +1081,7 @@ func play_death() -> void:
 	_death_tween.tween_property(_staff_light, "light_energy", 0.0, 0.7)
 	_death_tween.tween_property(_staff_glow_mat, "albedo_color:a", 0.0, 0.7)
 	_death_tween.tween_property(_lantern_light, "light_energy", 0.3, 0.8)
+	_apply_cutout_visibility()
 
 
 func on_caught_ball() -> void:
@@ -922,18 +1157,25 @@ func _read_aim_vector() -> Vector2:
 		var web_aim: Vector2 = combat.hud.get_aim_vector()
 		if web_aim.length() > 0.05:
 			return web_aim
+		if combat.hud.has_method("is_cursor_aim_allowed") and not bool(combat.hud.is_cursor_aim_allowed()):
+			return Vector2.ZERO
 	# Otherwise project the OS mouse cursor into the XZ aim plane.
-	if combat != null and combat.camera != null:
-		var mouse_pos: Vector2 = get_viewport().get_mouse_position()
-		var ray_origin: Vector3 = combat.camera.project_ray_origin(mouse_pos)
-		var ray_dir: Vector3 = combat.camera.project_ray_normal(mouse_pos)
-		if absf(ray_dir.y) > 0.0001:
-			var t: float = (0.3 - ray_origin.y) / ray_dir.y
-			if t > 0.0:
-				var hit: Vector3 = ray_origin + ray_dir * t
-				var v := Vector2(hit.x - position.x, hit.z - position.z)
-				if v.length() >= float(Data.AIM_MIN_TARGET_DIST):
-					return v
+	return _aim_from_screen_point(get_viewport().get_mouse_position())
+
+
+## Project a screen-space point (mouse cursor) onto the XZ aim plane relative to the player.
+func _aim_from_screen_point(screen_pos: Vector2) -> Vector2:
+	if combat == null or combat.camera == null:
+		return Vector2.ZERO
+	var ray_origin: Vector3 = combat.camera.project_ray_origin(screen_pos)
+	var ray_dir: Vector3 = combat.camera.project_ray_normal(screen_pos)
+	if absf(ray_dir.y) > 0.0001:
+		var t: float = (0.3 - ray_origin.y) / ray_dir.y
+		if t > 0.0:
+			var hit: Vector3 = ray_origin + ray_dir * t
+			var v := Vector2(hit.x - position.x, hit.z - position.z)
+			if v.length() >= float(Data.AIM_MIN_TARGET_DIST):
+				return v
 	return Vector2.ZERO
 
 
@@ -966,6 +1208,58 @@ func _update_facing(delta: float) -> void:
 	_facing_turn_vel = lerpf(_facing_turn_vel, angle_difference(prev, _facing_yaw) / dt, 1.0 - exp(-12.0 * dt))
 
 
+func set_scroll_mode(enabled: bool) -> void:
+	scroll_mode = enabled
+	if not enabled:
+		auto_run_ratio = 0.0
+		_run_dust_timer = 0.0
+	elif combat != null and bool(alive):
+		clamp_to_current_bounds()
+
+
+func clamp_to_current_bounds() -> void:
+	if combat == null:
+		return
+	var half_lane: float = float(combat.get_lane_half_width()) if combat.has_method("get_lane_half_width") else 6.6
+	var half_x: float = maxf(1.0, half_lane - float(Data.PLAYER_WALL_MARGIN))
+	var min_z: float = float(Data.PLAYER_ZONE_MIN_Z)
+	if combat.has_method("get_player_min_z"):
+		min_z = float(combat.get_player_min_z())
+	var max_z: float = float(Data.PLAYER_ZONE_MAX_Z)
+	if combat.has_method("get_player_max_z"):
+		max_z = float(combat.get_player_max_z())
+	position.x = clampf(float(position.x), -half_x, half_x)
+	position.z = clampf(float(position.z), min_z, maxf(min_z, max_z))
+
+
+func _push_out_of_obstacles(np: Vector2, half_x: float, min_z: float, max_z: float) -> Vector2:
+	if not scroll_mode or combat == null or not combat.has_method("get_scroll_manager"):
+		return np
+	var sm = combat.get_scroll_manager()
+	if sm == null:
+		return np
+	var obs: Array = sm.get_obstacles()
+	if obs.is_empty():
+		return np
+	var pr: float = 0.42
+	for o in obs:
+		if o == null or not is_instance_valid(o):
+			continue
+		var oc := Vector2(float(o.position.x), float(o.position.z))
+		var min_d: float = pr + float(o.radius)
+		var d: Vector2 = np - oc
+		var dl: float = d.length()
+		if dl >= min_d:
+			continue
+		if dl < 0.001:
+			d = Vector2(1.0, 0.0)
+			dl = 1.0
+		np = oc + d / dl * min_d
+	np.x = clampf(np.x, -half_x, half_x)
+	np.y = clampf(np.y, min_z, maxf(min_z, max_z))
+	return np
+
+
 func process_input(delta: float, arena_half: float) -> void:
 	if not alive or combat == null:
 		return
@@ -989,7 +1283,15 @@ func process_input(delta: float, arena_half: float) -> void:
 	var half_x: float = maxf(1.0, arena_half - float(Data.PLAYER_WALL_MARGIN))
 	var np: Vector2 = Vector2(position.x, position.z) + mv * speed * delta
 	np.x = clampf(np.x, -half_x, half_x)
-	np.y = clampf(np.y, float(Data.PLAYER_ZONE_MIN_Z), float(Data.PLAYER_ZONE_MAX_Z))
+	var min_z: float = float(Data.PLAYER_ZONE_MIN_Z)
+	if combat.has_method("get_player_min_z"):
+		min_z = float(combat.get_player_min_z())
+	var max_z: float = float(Data.PLAYER_ZONE_MAX_Z)
+	if combat.has_method("get_player_max_z"):
+		max_z = float(combat.get_player_max_z())
+	max_z = maxf(max_z, min_z)
+	np.y = clampf(np.y, min_z, max_z)
+	np = _push_out_of_obstacles(np, half_x, min_z, max_z)
 	position.x = np.x
 	position.z = np.y
 	moving_amount = mv.length()
@@ -1040,6 +1342,8 @@ func _process(delta: float) -> void:
 
 	# Characters always face the current aim direction (clamped to the forward aim cone).
 	_update_facing(delta)
+	_update_cutout_visual()
+	_update_vesper3d_visual()
 
 	# tiny invulnerability blink
 	if invuln > 0.0 and not _flash_on:
@@ -1048,39 +1352,57 @@ func _process(delta: float) -> void:
 		_pivot.visible = true
 
 	# movement animation: bob / cast squash + lean expressed in the model's local frame
-	var moving_now: bool = moving_amount > 0.06
-	_walk_phase += delta * (10.0 if moving_now else 2.4)
+	auto_run_ratio = 0.0
+	if scroll_mode and combat != null and str(combat.state) == "playing" and combat.scroll_manager != null:
+		auto_run_ratio = clampf(absf(float(combat.scroll_manager.current_speed)) / maxf(0.05, float(combat.scroll_manager.scroll_speed)), 0.0, 1.5)
+	var auto_ratio: float = auto_run_ratio
+	var moving_now: bool = moving_amount > 0.06 or auto_ratio > 0.1
+	_walk_phase += delta * ((10.0 + 2.5 * auto_ratio) if moving_now else 2.4)
 	var fc: float = cos(_facing_yaw)
 	var fs: float = sin(_facing_yaw)
 	var local_mv := Vector2(move_input.x * fc - move_input.y * fs, move_input.x * fs + move_input.y * fc)
 	_lean_z = lerpf(_lean_z, clampf(-local_mv.x * 9.0, -9.0, 9.0), 1.0 - exp(-13.0 * delta))
-	_lean_x = lerpf(_lean_x, clampf(local_mv.y * 6.0, -6.0, 6.0), 1.0 - exp(-13.0 * delta))
-	var bob: float = absf(sin(_walk_phase)) * 0.1 if moving_now else sin(_walk_phase) * 0.035
+	_lean_x = lerpf(_lean_x, clampf(local_mv.y * 6.0 - 5.0 * auto_ratio, -9.0, 6.0), 1.0 - exp(-13.0 * delta))
+	var bob: float = absf(sin(_walk_phase)) * (0.1 + 0.02 * auto_ratio) if moving_now else sin(_walk_phase) * 0.035
 	var cast_boost: float = clampf(_nova_anim / 0.38, 0.0, 1.0)
 	var fire_boost: float = 1.0 if firing_slow_active else 0.0
 	_pivot.position.y = bob + cast_boost * 0.1
-	_pivot.rotation_degrees = Vector3((-4.0 * clampf(moving_amount, 0.0, 1.0) if moving_now else 0.0) + _lean_x, 0.0, _lean_z)
+	var run_lean_base: float = maxf(clampf(moving_amount, 0.0, 1.0), 0.78 * minf(auto_ratio, 1.0))
+	_pivot.rotation_degrees = Vector3((-4.0 * run_lean_base if moving_now else 0.0) + _lean_x, 0.0, _lean_z)
 	_pivot.scale = Vector3(1.0 + cast_boost * 0.07, 1.0 - cast_boost * 0.05 + sin(_walk_phase * 2.0) * 0.012, 1.0 + cast_boost * 0.07) * BASE_PIVOT_SCALE
 
-	# Vesper secondary motion: bat wings, long hair inertia, back ribbon
+	# Vesper secondary motion: bat wings, long hair inertia, back ribbon (react to auto-run speed)
 	if _wing_r != null and _wing_l != null:
-		var wing_energy: float = 0.55 if moving_now else 0.0
-		var flap: float = sin(_t * 2.4) * 2.6 + sin(_t * 5.9) * 0.9 + wing_energy * 1.6 + fire_boost * 1.2 + cast_boost * 5.0
-		var sweep: float = sin(_t * 1.7 + 0.6) * 2.0
-		var wing_x: float = 32.0 + sin(_t * 2.4 + 0.4) * 1.8
+		var wing_energy: float = maxf(0.55 if moving_now else 0.0, 0.95 * minf(auto_ratio, 1.2))
+		var flap_speed: float = 1.0 + 0.55 * minf(auto_ratio, 1.0)
+		var flap: float = sin(_t * 2.4 * flap_speed) * 2.6 + sin(_t * 5.9 * flap_speed) * 0.9 + wing_energy * 1.9 + fire_boost * 1.2 + cast_boost * 5.0
+		var sweep: float = sin(_t * 1.7 + 0.6) * (2.0 + 1.5 * auto_ratio)
+		var wing_x: float = 32.0 + sin(_t * 2.4 + 0.4) * 1.8 + 3.0 * auto_ratio
 		_wing_r.rotation_degrees = Vector3(wing_x, -sweep, 8.0 + flap)
 		_wing_l.rotation_degrees = Vector3(wing_x, sweep, -8.0 - flap)
 	if _is_vesper_model() and _hair_pivot != null:
-		var hair_sway: float = sin(_t * 1.9) * 1.5 + clampf(_facing_turn_vel * 0.7, -5.0, 5.0)
-		var hair_lift: float = _lean_x * 0.45 - (1.8 if moving_now else 0.0)
+		var hair_sway: float = sin(_t * 1.9 + auto_ratio * 0.6) * (1.5 + 1.8 * auto_ratio) + clampf(_facing_turn_vel * 0.7, -5.0, 5.0)
+		var hair_lift: float = _lean_x * 0.45 - (1.8 if moving_now else 0.0) - 2.6 * auto_ratio + sin(_t * 7.0) * 0.8 * auto_ratio
 		var hair_twist: float = clampf(-_facing_turn_vel * 2.0, -12.0, 12.0)
-		_hair_pivot.rotation_degrees = Vector3(clampf(hair_lift, -5.0, 5.0), hair_twist, clampf(hair_sway, -7.0, 7.0))
+		_hair_pivot.rotation_degrees = Vector3(clampf(hair_lift, -7.5, 5.0), hair_twist, clampf(hair_sway, -9.0, 9.0))
 	if _is_vesper_model() and _ribbon_pivot != null:
 		_ribbon_pivot.rotation_degrees = Vector3(
-			-1.5 + sin(_t * 2.6 + 0.8) * 2.0 + clampf(_lean_x * 0.25, -2.0, 2.0),
+			-1.5 + sin(_t * 2.6 + 0.8) * 2.0 + clampf(_lean_x * 0.25, -2.0, 2.0) - 3.2 * auto_ratio,
 			0.0,
-			sin(_t * 2.1 + 0.3) * 2.2 + clampf(-_facing_turn_vel * 1.2, -4.0, 4.0)
+			sin(_t * (2.1 + 2.4 * auto_ratio) + 0.3) * (2.2 + 2.6 * auto_ratio) + clampf(-_facing_turn_vel * 1.2, -4.0, 4.0)
 		)
+
+	# Foot dust / speed motes kicked behind the auto-running warden while scrolling.
+	if auto_ratio > 0.25 and combat != null and combat.effects_root != null and bool(alive):
+		_run_dust_timer -= delta
+		if _run_dust_timer <= 0.0:
+			_run_dust_timer = 0.105
+			var side_dust: float = 1.0 if randf() > 0.5 else -1.0
+			var dust_pos := Vector3(position.x + side_dust * (0.34 + randf() * 0.42), 0.085, position.z + 0.52 + randf() * 0.32)
+			var dust_col := Color(0.58, 0.46, 0.96, 0.62) if randf() > 0.35 else Color(0.42, 0.94, 0.9, 0.55)
+			Fx.burst(combat.effects_root, dust_pos, dust_col, 2, 1.35, 0.26, 0.17, 0.55, "spark")
+	else:
+		_run_dust_timer = 0.0
 
 	var st: float = 1.0 + 0.08 * sin(_t * 4.3) + cast_boost * 0.55 + fire_boost * 0.16
 	_staff_orb.scale = Vector3.ONE * (_staff_orb_pulse * st)

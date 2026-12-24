@@ -1,5 +1,5 @@
 extends SceneTree
-## QA helper: jumps straight to notable states (boss wave, Nova Ward, game over, R restart)
+## QA helper: jumps straight to notable states (final boss, Nova Ward, game over, R restart)
 ## and saves screenshots + checks results. Not part of the shipped gameplay.
 
 var _out_dir: String = "C:/Users/user/AppData/Local/Temp/opencode/abyss_ballade_states"
@@ -47,19 +47,19 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	var combat = _scene
-	# jump straight to the boss wave
-	combat.wave_active = false
-	combat.intermission = 0.0
-	combat.pending_next = -1
-	combat.spawn_queue.clear()
-	combat.spawn_cursor = 0
-	for e in combat.enemies.duplicate():
-		e.queue_free()
-	combat.enemies.clear()
+	# jump straight to the final boss encounter through the StageDirector debug hook
+	combat.start_run("wanderer")
 	await process_frame
-	combat._start_wave(5)
+	combat.stage_director.debug_force_segment(2, true)
+	combat.stage_director.debug_summon_boss()
+	combat.stage_director.set_director_paused(true)
+	for e in combat.enemies.duplicate():
+		if e == combat.boss_enemy:
+			continue
+		e.queue_free()
+		combat.enemies.erase(e)
 	await create_timer(2.7).timeout
-	await _snap("boss_wave")
+	await _snap("final_boss")
 	# wait for the eye to appear, then fire Nova Ward
 	combat.player.position.x = 0.0
 	combat.player.nova_cd = 0.0
@@ -76,8 +76,8 @@ func _run() -> void:
 	await _key(KEY_R)
 	await create_timer(0.9).timeout
 	var new_scene = current_scene
-	var ok: bool = new_scene != null and new_scene != combat and str(new_scene.state) == "playing" and int(new_scene.wave_index) == 0
-	print("RESTART_TEST ok=", ok, " state=", str(new_scene.state) if new_scene != null else "null", " wave=", int(new_scene.wave_index) if new_scene != null else -1, " hp=", int(new_scene.player.hp) if new_scene != null else -1)
+	var ok: bool = new_scene != null and new_scene != combat and str(new_scene.state) == "playing" and new_scene.stage_director != null and int(new_scene.stage_director.segment_index) == 0
+	print("RESTART_TEST ok=", ok, " state=", str(new_scene.state) if new_scene != null else "null", " segment=", (int(new_scene.stage_director.segment_index) + 1) if new_scene != null and new_scene.stage_director != null else -1, " hp=", int(new_scene.player.hp) if new_scene != null else -1)
 	await _snap("after_restart")
 	# P to pause, then R to restart straight from the pause overlay
 	await _key(KEY_P)
@@ -85,7 +85,7 @@ func _run() -> void:
 	await _key(KEY_R)
 	await create_timer(0.7).timeout
 	var third_scene = current_scene
-	var ok2: bool = pause_now and not paused and third_scene != null and third_scene != new_scene and str(third_scene.state) == "playing" and int(third_scene.wave_index) == 0
+	var ok2: bool = pause_now and not paused and third_scene != null and third_scene != new_scene and str(third_scene.state) == "playing" and third_scene.stage_director != null and int(third_scene.stage_director.segment_index) == 0
 	print("PAUSE_RESTART_TEST paused=", pause_now, " ok=", ok2, " paused_after=", paused, " state=", str(third_scene.state) if third_scene != null else "null")
 	# leave the test machine with no saved records
 	if FileAccess.file_exists(cfg_path):

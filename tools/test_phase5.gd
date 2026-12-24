@@ -1,4 +1,4 @@
-﻿extends SceneTree
+extends SceneTree
 ## Phase 5 gate test: run drops (gold / material shards / heal motes + drop tables),
 ## persistent JSON profile, permanent currencies & meta upgrades, permanent bonuses in
 ## PlayerStats, formal settlement, Workshop overlay input and F1-F5 debug actions.
@@ -84,19 +84,16 @@ func _clear_enemies() -> void:
 	_combat.boss_enemy = null
 
 
-func _silence_waves() -> void:
-	_combat.wave_active = false
-	_combat.spawn_queue.clear()
-	_combat.spawn_cursor = 0
-	_combat.intermission = 0.0
-	_combat.pending_next = -1
+func _silence_director() -> void:
+	if _combat.stage_director != null:
+		_combat.stage_director.set_director_paused(true)
 	_clear_enemies()
 
 
 func _fresh(character_id: String = "wanderer") -> void:
 	_combat.start_run(character_id)
 	_combat.events.allow_random_crits = false
-	_silence_waves()
+	_silence_director()
 	if _combat.projectiles != null:
 		_combat.projectiles.clear()
 	_events.clear()
@@ -226,7 +223,7 @@ func _test_launch_profile_defaults_and_data() -> void:
 	_check(cur.size() == 4 and int(cur.ember_shard) == 0 and int(cur.frost_shard) == 0 and int(cur.void_ash) == 0 and int(cur.aether) == 0, "empty_currencies_zeroed")
 	_check(int(Data.AETHER_GOLD_COST) == 5 and _near(float(Data.MATERIAL_WEIGHTS.ember_shard) + float(Data.MATERIAL_WEIGHTS.frost_shard) + float(Data.MATERIAL_WEIGHTS.void_ash), 1.0), "aether_rate_and_material_weights")
 	_check(Data.material_color("ember_shard") != Data.material_color("frost_shard") and Data.material_color("frost_shard") != Data.material_color("void_ash"), "material_colors_distinct")
-	_check(str(Data.currency_name("aether")) == "AETHER" and str(Data.currency_name("void_ash")) == "VOID", "currency_display_names")
+	_check(str(Data.currency_name("aether")) == "乙太" and str(Data.currency_name("void_ash")) == "虛空", "currency_display_names")
 
 	# defaults / fresh in-memory profile
 	_pm.reset_to_defaults()
@@ -357,7 +354,7 @@ func _test_profile_file_io() -> void:
 	disk.add_currency("aether", 1)
 	_check(disk.buy_meta("warded_soul") and disk.buy_meta("warded_soul"), "disk_profile_buys_two_warded_levels")
 	var stl: Dictionary = disk.record_run({
-		"character": "piercer", "result": "victory", "score": 7777, "wave_reached": 6, "kills": 88,
+		"character": "piercer", "result": "victory", "score": 7777, "wave_reached": 3, "kills": 88,
 		"time": 240.5, "level": 9, "gold_collected": 54, "gold_unspent": 19,
 		"materials": {"ember_shard": 5, "frost_shard": 3, "void_ash": 1},
 		"fusions": 2, "fissions": 1, "evolutions": 1,
@@ -365,7 +362,7 @@ func _test_profile_file_io() -> void:
 	_check(FileAccess.file_exists(TEST_PATH), "profile_json_written_to_disk", TEST_PATH)
 	var raw_txt: String = FileAccess.get_file_as_string(TEST_PATH)
 	var parsed = JSON.parse_string(raw_txt)
-	_check(parsed is Dictionary and int(parsed.get("best_score", -1)) == 7777 and int(parsed.get("best_wave", -1)) == 6, "profile_json_parses_with_bests")
+	_check(parsed is Dictionary and int(parsed.get("best_score", -1)) == 7777 and int(parsed.get("best_wave", -1)) == 3, "profile_json_parses_with_bests")
 	_check(str(parsed.get("last_character", "")) == "piercer" and int(parsed.get("meta_levels", {}).get("warded_soul", 0)) == 2, "profile_json_stores_character_and_meta")
 	# gains: ember 5, frost 3, void 1, aether 19/5=3; bank started 6/4/2/1 - costs(2+4 ember, 1 frost) = 0/3/2/1 then +
 	_check(int(stl.gains.ember_shard) == 5 and int(stl.gains.frost_shard) == 3 and int(stl.gains.void_ash) == 1 and int(stl.gains.aether) == 3, "record_run_gains_materials_and_aether_from_unspent_gold", str(stl.gains))
@@ -375,7 +372,7 @@ func _test_profile_file_io() -> void:
 	var disk2 = ProfileScript.new()
 	disk2.configure_storage(TEST_PATH, true)
 	_check(disk2.load_profile() == true and disk2.last_load_error == "", "second_manager_loads_saved_profile")
-	_check(disk2.best_score() == 7777 and disk2.best_wave() == 6 and disk2.last_character() == "piercer", "loaded_bests_and_character_roundtrip")
+	_check(disk2.best_score() == 7777 and disk2.best_wave() == 3 and disk2.last_character() == "piercer", "loaded_bests_and_character_roundtrip")
 	_check(disk2.currency("ember_shard") == 5 and disk2.currency("frost_shard") == 6 and disk2.currency("void_ash") == 3 and disk2.currency("aether") == 4, "loaded_currencies_roundtrip")
 	_check(disk2.meta_level("warded_soul") == 2 and _near(float(disk2.permanent_bonuses().get("max_hp_add", 0.0)), 20.0), "loaded_meta_levels_roundtrip")
 	var lt2: Dictionary = disk2.lifetime()
@@ -404,7 +401,7 @@ func _test_profile_file_io() -> void:
 		"history": "oops",
 	}))
 	fb.close()
-	_check(disk3.load_profile() == true and disk3.best_score() == 0 and disk3.best_wave() == 6 and disk3.last_character() == "", "sanitize_clamps_bests_and_bad_character")
+	_check(disk3.load_profile() == true and disk3.best_score() == 0 and disk3.best_wave() == 3 and disk3.last_character() == "", "sanitize_clamps_bests_and_bad_character")
 	_check(disk3.currency("ember_shard") == 7 and disk3.currency("frost_shard") == 0 and not disk3.currencies().has("bogus"), "sanitize_currencies")
 	_check(disk3.meta_level("warded_soul") == 5 and disk3.meta_level("ember_edge") == 0 and not disk3.profile.meta_levels.has("bogus"), "sanitize_meta_levels_clamped")
 	_check(int(disk3.lifetime().runs) == 4 and int(disk3.lifetime().kills) == 0 and disk3.history().is_empty(), "sanitize_lifetime_and_bad_history")
@@ -724,12 +721,12 @@ func _test_settlement() -> void:
 	_combat.elapsed = 95.5
 	_combat.catches = 7
 	_combat.misses = 3
-	_combat.wave_index = 2
+	_combat.stage_director.segment_index = 2  # died in segment 3
 	_check(_combat.last_settlement.is_empty() and not bool(_combat._end_saved), "settlement_empty_before_run_end")
 	_combat._trigger_game_over()
 	var stl: Dictionary = _combat.last_settlement
 	_check(str(_combat.state) == "game_over" and bool(_combat._end_saved), "game_over_triggers_settlement_once")
-	_check(str(stl.result) == "game_over" and int(stl.wave_reached) == 3 and int(stl.score) == 1234, "settlement_game_over_fields", "wave=%d score=%d" % [int(stl.wave_reached), int(stl.score)])
+	_check(str(stl.result) == "game_over" and int(stl.segment_reached) == 3 and int(stl.segment_count) == 3 and int(stl.wave_reached) == 3 and int(stl.score) == 1234, "settlement_game_over_fields", "seg=%d score=%d" % [int(stl.segment_reached), int(stl.score)])
 	_check(int(stl.gains.ember_shard) == 3 and int(stl.gains.frost_shard) == 2 and int(stl.gains.void_ash) == 1 and int(stl.gains.aether) == 3, "settlement_banks_run_materials_and_unspent_gold_as_aether", str(stl.gains))
 	_check(int(stl.currencies.ember_shard) == 3 and int(stl.currencies.frost_shard) == 2 and int(stl.currencies.void_ash) == 1 and int(stl.currencies.aether) == 3, "settlement_profile_currencies_updated", str(stl.currencies))
 	_check(int(stl.level) == 5 and int(stl.kills) == 12 and _near(float(stl.time), 95.5) and int(stl.gold_collected) == 31 and int(stl.gold_unspent) == 17, "settlement_carries_run_tally", "lv=%d kills=%d" % [int(stl.level), int(stl.kills)])
@@ -758,7 +755,7 @@ func _test_settlement() -> void:
 	_combat.score = 5000
 	_combat.kills = 40
 	_combat.elapsed = 180.0
-	_combat.wave_index = 5
+	_combat.stage_director.segment_index = 2
 	_combat.catches = 30
 	_combat.misses = 10
 	_fm.fusions_done = 1
@@ -767,8 +764,8 @@ func _test_settlement() -> void:
 	_combat._trigger_victory()
 	var vs: Dictionary = _combat.last_settlement
 	var expected_score: int = 5000 + 500 + int(round(hp_at_end)) * 3
-	_check(str(_combat.state) == "victory" and int(_combat.best_wave) == int(Data.stage_count()) and int(_combat.score) == expected_score, "victory_sets_state_bonus_and_best_wave", "score=%d expected=%d" % [int(_combat.score), expected_score])
-	_check(str(vs.result) == "victory" and int(vs.wave_reached) == int(_combat.wave_count) and int(vs.score) == expected_score and bool(vs.new_best_score), "victory_settlement_full_wave_and_score", "res=%s wave=%d score=%d new=%s" % [str(vs.result), int(vs.wave_reached), int(vs.score), str(vs.new_best_score)])
+	_check(str(_combat.state) == "victory" and int(_combat.best_stage) == int(Data.stage_count()) and int(_combat.score) == expected_score, "victory_sets_state_bonus_and_best_stage", "score=%d expected=%d" % [int(_combat.score), expected_score])
+	_check(str(vs.result) == "victory" and int(vs.segment_reached) == int(Data.stage_count()) and int(vs.segment_count) == int(Data.stage_count()) and int(vs.wave_reached) == int(Data.stage_count()) and int(vs.score) == expected_score and bool(vs.new_best_score), "victory_settlement_full_segment_and_score", "res=%s seg=%d score=%d new=%s" % [str(vs.result), int(vs.segment_reached), int(vs.score), str(vs.new_best_score)])
 	_check(int(vs.gains.ember_shard) == 1 and int(vs.gains.frost_shard) == 0 and int(vs.gains.void_ash) == 2 and int(vs.gains.aether) == 1, "victory_settlement_gains_and_aether", str(vs.gains))
 	_check(int(_pm.lifetime().victories) == 1 and int(_pm.lifetime().runs) == 1 and _pm.last_character() == "piercer" and _pm.best_wave() == int(Data.stage_count()), "victory_profile_lifetime_and_best_wave")
 	_check(_named("on_run_settled").size() == 1 and int(vs.fusions) == 1 and int(vs.evolutions) == 1, "victory_settlement_event_and_fusion_counts")
@@ -777,7 +774,7 @@ func _test_settlement() -> void:
 	# HUD settlement geometry + required keys for the formal screen
 	var sr: Rect2 = _combat.hud._settlement_rect()
 	_check(sr.position.x >= 0.0 and sr.position.y >= 0.0 and sr.end.x <= 1280.0 and sr.end.y <= 720.0, "settlement_panel_fits_1280x720", str(sr))
-	var required: Array = ["result", "score", "best_score", "new_best_score", "wave_reached", "wave_count", "kills", "time", "level", "gold_collected", "gold_unspent", "materials", "xp_collected", "heals_collected", "fusions", "fissions", "evolutions", "catches", "misses", "gains", "currencies", "runs", "meta_hint", "character"]
+	var required: Array = ["result", "score", "best_score", "new_best_score", "segment_reached", "segment_count", "wave_reached", "wave_count", "kills", "time", "level", "gold_collected", "gold_unspent", "materials", "xp_collected", "heals_collected", "fusions", "fissions", "evolutions", "catches", "misses", "gains", "currencies", "runs", "meta_hint", "character"]
 	var missing: Array = []
 	for k in required:
 		if not vs.has(k):
@@ -815,24 +812,24 @@ func _test_workshop_and_select_input() -> void:
 	_check(hud.workshop_open() and str(_combat.state) == "select" and paused, "real_T_opens_workshop_on_select")
 	await _tap_key(KEY_1)
 	_check(_pm.meta_level("warded_soul") == 0 and str(_combat.state) == "select" and hud.workshop_open(), "workshop_key_1_without_shards_denied_no_run_started")
-	_check(hud._workshop_message.contains("NOT ENOUGH") or hud._workshop_message == "", "workshop_deny_message", hud._workshop_message)
+	_check(hud._workshop_message.contains("碎片不足") or hud._workshop_message == "", "workshop_deny_message", hud._workshop_message)
 	var meta_events_before: int = _named("on_meta_purchased").size()
 	_pm.add_currency("ember_shard", 12)
 	await _tap_key(KEY_1)
 	_check(_pm.meta_level("warded_soul") == 1 and _pm.currency("ember_shard") == 10 and str(_combat.state) == "select", "real_key_1_in_workshop_buys_warded_soul", "lv=%d ember=%d" % [_pm.meta_level("warded_soul"), _pm.currency("ember_shard")])
-	_check(hud._workshop_message.contains("WARDED SOUL") and hud._workshop_flash > 0.0 and _named("on_meta_purchased").size() == meta_events_before + 1 and str(_named("on_meta_purchased")[meta_events_before].payload.id) == "warded_soul", "workshop_purchase_message_flash_and_event")
+	_check(hud._workshop_message.contains("守護之魂") and hud._workshop_flash > 0.0 and _named("on_meta_purchased").size() == meta_events_before + 1 and str(_named("on_meta_purchased")[meta_events_before].payload.id) == "warded_soul", "workshop_purchase_message_flash_and_event")
 	# Mouse click buy button for ember_edge (index 1, costs 3 ember)
 	var click_buy: InputEventMouseButton = _mouse_click(hud._workshop_buy_rect(1).get_center())
 	_check(bool(hud._handle_workshop_input(click_buy)) and _pm.meta_level("ember_edge") == 1 and _pm.currency("ember_shard") == 7 and hud.workshop_open(), "mouse_buy_button_purchases_ember_edge", "ember=%d" % _pm.currency("ember_shard"))
 	# Mouse click anywhere on card also buys (index 2 magnet_sigil costs 2 frost -> denied)
 	var click_card: InputEventMouseButton = _mouse_click(hud._workshop_card_rect(2).get_center())
-	_check(bool(hud._handle_workshop_input(click_card)) and _pm.meta_level("magnet_sigil") == 0 and hud._workshop_message.contains("NOT ENOUGH"), "click_card_without_shards_denied")
+	_check(bool(hud._handle_workshop_input(click_card)) and _pm.meta_level("magnet_sigil") == 0 and hud._workshop_message.contains("碎片不足"), "click_card_without_shards_denied")
 	# Maxed upgrade denies
 	_pm.add_currency("frost_shard", 50)
 	_pm.add_currency("void_ash", 50)
 	for i in 3:
 		_pm.buy_meta("fortune_charm")
-	_check(_pm.meta_level("fortune_charm") == 2 and not bool(hud._workshop_buy("fortune_charm")) and hud._workshop_message.contains("MAX"), "maxed_upgrade_workshop_denies_with_message", hud._workshop_message)
+	_check(_pm.meta_level("fortune_charm") == 2 and not bool(hud._workshop_buy("fortune_charm")) and hud._workshop_message.contains("最高等級"), "maxed_upgrade_workshop_denies_with_message", hud._workshop_message)
 	# Close with T
 	await _tap_key(KEY_T)
 	_check(not hud.workshop_open() and str(_combat.state) == "select" and paused, "real_T_closes_workshop_back_to_select")
@@ -885,7 +882,7 @@ func _test_debug_actions() -> void:
 	# F2 -> opens Fusion Reactor (paused) with debug message
 	_fresh("wanderer")
 	await _tap_key(KEY_F2)
-	_check(bool(_fm.reactor_open) and paused and str(_combat.hud._reactor_message).contains("DEBUG"), "F2_debug_reactor_opens_paused", str(_combat.hud._reactor_message))
+	_check(bool(_fm.reactor_open) and paused and str(_combat.hud._reactor_message).contains("除錯"), "F2_debug_reactor_opens_paused", str(_combat.hud._reactor_message))
 	# F4 ignored while reactor modal open
 	await _tap_key(KEY_F4)
 	_check(not bool(_combat.debug_invincible) and bool(_fm.reactor_open), "F4_ignored_while_reactor_open")
@@ -893,23 +890,25 @@ func _test_debug_actions() -> void:
 	await _frames(2)
 	_check(not bool(_fm.reactor_open) and not paused, "reactor_closed_for_next_debug_check")
 
-	# F3 -> clear current wave, next wave starts through normal intermission flow
+	# F3 -> jump to current segment end, then step through warning -> boss -> expand -> next segment
 	_fresh("wanderer")
-	_combat._start_wave(0)  # _fresh() silences waves; start a real wave for F3
-	_check(bool(_combat.wave_active) and int(_combat.wave_index) == 0 and _combat.spawn_queue.size() > 0, "fresh_run_has_active_first_wave", "active=%s queue=%d" % [str(_combat.wave_active), _combat.spawn_queue.size()])
-	var e_a = _spawn_high("brute", -1.0, 0.5)
-	var e_b = _spawn_high("skitter", 1.2, 0.2)
+	var sd = _combat.stage_director
+	var base_half: float = float(Data.BASE_LANE_HALF_WIDTH)
+	_check(sd.state == "segment" and sd.segment_index == 0 and _near(sd.progress, 0.0), "fresh_run_starts_segment1", sd.room_description())
 	await _tap_key(KEY_F3)
-	_check(not bool(_combat.wave_active) and _combat.enemies.is_empty() and _combat.spawn_queue.is_empty() and _combat.boss_enemy == null, "F3_debug_checkpoint_clears_wave_without_kill_credit", "enemies=%d" % _combat.enemies.size())
-	_check(int(_combat.kills) == 0 and int(_combat.pending_next) == 1 and float(_combat.intermission) > 0.0 and int(_combat.wave_index) == 0, "F3_sets_intermission_for_next_wave", "pending=%d inter=%.2f" % [int(_combat.pending_next), float(_combat.intermission)])
-	_check(int(_combat.score) == 100 and _combat.best_wave >= 1, "F3_applies_normal_wave_clear_score", "score=%d" % int(_combat.score))
-	_combat.intermission = 0.05
-	await create_timer(0.25).timeout
-	_check(int(_combat.wave_index) == 1 and bool(_combat.wave_active) and int(_combat.spawn_queue.size()) > 0, "F3_next_wave_starts_after_intermission", "wave=%d" % int(_combat.wave_index))
-	_silence_waves()
-	# F3 with no active wave returns false / does nothing
-	var wave_before_f3: int = int(_combat.wave_index)
-	_check(not bool(_combat.handle_debug_action("debug_checkpoint")) and int(_combat.wave_index) == wave_before_f3, "F3_noop_when_wave_not_active")
+	_check(sd.state == "boss_warning" and _near(sd.progress, 1.0) and _combat.boss_enemy == null and _near(_combat.lane_half_width, base_half), "F3_jumps_to_segment_end_warning", sd.room_description())
+	await _tap_key(KEY_F3)
+	_check(sd.state == "miniboss" and _combat.boss_enemy != null and _combat.boss_enemy.kind == "bog_tyrant", "F3_warning_spawns_current_miniboss", sd.room_description())
+	await _tap_key(KEY_F3)
+	_check(sd.state == "expanding" and sd.reactor_drop_pending and _combat._reactor_drop_node != null, "F3_boss_defeat_drops_reactor_and_expands", sd.room_description())
+	await _tap_key(KEY_F3)
+	await _frames(2)
+	_check(sd.state == "segment" and sd.segment_index == 1 and _near(_combat.lane_half_width, base_half * 1.2, 0.01) and _near(_combat.arena.scale.x, 1.2, 0.01), "F3_respite_finishes_into_widened_segment2", "half=%.2f scale=%.3f" % [_combat.lane_half_width, _combat.arena.scale.x])
+	_check(bool(_fm.reactor_open) and paused and str(_combat.hud._stage_status_label(sd)) == "狩獵中", "F3_segment2_opens_reactor_and_hud_synced", "reactor=%s paused=%s label=%s" % [str(_fm.reactor_open), str(paused), str(_combat.hud._stage_status_label(sd))])
+	_fm.close_reactor()
+	await _frames(2)
+	_check(not paused and not bool(_fm.reactor_open), "reactor_closed_after_F3_expansion")
+	_silence_director()
 
 	# F4 -> invincibility toggle
 	_fresh("wanderer")
@@ -930,19 +929,23 @@ func _test_debug_actions() -> void:
 	_fresh("wanderer")
 	_check(not bool(_combat.debug_invincible) and not bool(_player.debug_invincible), "invincible_resets_on_new_run")
 
-	# F5 -> elite mini-boss spawns in the lane
+	# F5 -> immediately summons the current segment's boss (mini-boss 1/2, or final boss in 3)
 	_fresh("wanderer")
 	var enemies_before: int = _combat.enemies.size()
 	await _tap_key(KEY_F5)
-	var found_mb = null
-	for e in _combat.enemies:
-		if e != null and is_instance_valid(e) and str(e.kind) == "brute" and _near(float(e.max_hp), 108.0 * float(Data.DEBUG_MINIBOSS_HP_MULT), 0.01):
-			found_mb = e
-	_check(found_mb != null and _combat.enemies.size() == enemies_before + 1, "F5_spawns_scaled_miniboss_brute", "enemies=%d" % _combat.enemies.size())
+	var found_mb = _combat.boss_enemy
+	_check(found_mb != null and str(found_mb.kind) == "bog_tyrant" and bool(found_mb.is_boss) and sd.state == "miniboss" and _near(sd.progress, 1.0) and _combat.enemies.size() == enemies_before + 1, "F5_spawns_current_segment_miniboss", "boss=%s state=%s enemies=%d" % [str(found_mb.kind) if found_mb != null else "null", sd.state, _combat.enemies.size()])
 	if found_mb != null:
-		_check(_near(float(found_mb.damage), 13.0 * float(Data.DEBUG_MINIBOSS_DAMAGE_MULT), 0.01) and _near(float(found_mb.position.z), float(Data.DEBUG_MINIBOSS_Z), 0.3), "F5_miniboss_stats_and_position", "hp=%.1f dmg=%.2f z=%.2f" % [float(found_mb.max_hp), float(found_mb.damage), float(found_mb.position.z)])
+		_check(_near(float(found_mb.max_hp), 440.0, 0.01) and _near(float(found_mb.radius), 0.90, 0.001) and _near(float(found_mb.bar_height), 3.15, 0.001) and str(found_mb.display_name) == "BOG TYRANT", "F5_miniboss1_uses_original_tuned_definition", "hp=%.1f r=%.2f h=%.2f name=%s" % [float(found_mb.max_hp), float(found_mb.radius), float(found_mb.bar_height), str(found_mb.display_name)])
 	await _tap_key(KEY_F5)
-	_check(_combat.enemies.size() == enemies_before + 2, "F5_can_spawn_multiple_minibosses_for_qa")
+	_check(_combat.enemies.size() == enemies_before + 1 and sd.state == "miniboss", "F5_does_not_duplicate_active_boss", "enemies=%d state=%s" % [_combat.enemies.size(), sd.state])
+	# Segment 3 F5 = final boss GRAVEMAW at widened arena, scaled by segment 3 multipliers.
+	_fresh("wanderer")
+	_combat.stage_director.debug_force_segment(2, true)
+	enemies_before = _combat.enemies.size()
+	await _tap_key(KEY_F5)
+	var final_b = _combat.boss_enemy
+	_check(final_b != null and str(final_b.kind) == "gravemaw" and sd.state == "final_boss" and bool(final_b.push_boss) and _near(float(final_b.max_hp), 490.0 * 2.4, 0.01) and _near(_combat.lane_half_width, base_half * 1.4, 0.01) and _combat.enemies.size() == enemies_before + 1, "F5_segment3_spawns_final_boss_in_wide_arena", "boss=%s state=%s hp=%.1f half=%.2f" % [str(final_b.kind) if final_b != null else "null", sd.state, float(final_b.max_hp) if final_b != null else 0.0, _combat.lane_half_width])
 
 	# F1/F4 ignored while paused
 	_fresh("wanderer")
@@ -960,7 +963,7 @@ func _test_debug_actions() -> void:
 
 	# F keys ignored on the end-of-run settlement screen
 	_combat.start_run("wanderer")
-	_silence_waves()
+	_silence_director()
 	_combat.materials = {"ember_shard": 2, "frost_shard": 0, "void_ash": 0}
 	_um.gold = 0
 	_combat._trigger_game_over()
@@ -996,10 +999,10 @@ func _test_restart_from_settlement_and_isolation(real_existed_before: bool, real
 	await _tap_key(KEY_R)
 	await create_timer(0.5).timeout
 	var new_scene = current_scene
-	var ok: bool = new_scene != null and new_scene != old_combat and str(new_scene.state) == "playing" and int(new_scene.wave_index) == 0 and new_scene.character != null and str(new_scene.character.id) == char_id
-	_check(ok, "R_from_settlement_reloads_same_character_playing_wave0", "state=%s wave=%d" % [str(new_scene.state) if new_scene != null else "null", int(new_scene.wave_index) if new_scene != null else -1])
+	var ok: bool = new_scene != null and new_scene != old_combat and str(new_scene.state) == "playing" and new_scene.stage_director != null and int(new_scene.stage_director.segment_index) == 0 and new_scene.character != null and str(new_scene.character.id) == char_id
+	_check(ok, "R_from_settlement_reloads_same_character_segment1", "state=%s segment=%d" % [str(new_scene.state) if new_scene != null else "null", (int(new_scene.stage_director.segment_index) + 1) if new_scene != null and new_scene.stage_director != null else -1])
 	if new_scene != null:
-		_check(_near(float(new_scene.player.hp), 100.0) and _near(float(new_scene.player.max_hp), 100.0) and int(new_scene.wave_index) == 0, "reloaded_run_starts_full_hp", "hp=%.1f max=%.1f" % [float(new_scene.player.hp), float(new_scene.player.max_hp)])
+		_check(_near(float(new_scene.player.hp), 100.0) and _near(float(new_scene.player.max_hp), 100.0) and new_scene.stage_director != null and int(new_scene.stage_director.segment_index) == 0 and _near(float(new_scene.lane_half_width), float(Data.BASE_LANE_HALF_WIDTH)), "reloaded_run_starts_full_hp_segment1_base_width", "hp=%.1f max=%.1f half=%.2f" % [float(new_scene.player.hp), float(new_scene.player.max_hp), float(new_scene.lane_half_width)])
 		_check(new_scene.profile_manager.disk_enabled == false and new_scene.profile_manager.best_score() == 0, "reloaded_scene_still_uses_in_memory_sandbox_profile")
 		# Opening the first draft with the sandbox profile has no meta purchases
 		_check(new_scene.upgrade_manager.rerolls_free_left == int(Data.REROLL_FREE_COUNT) and _near(float(new_scene.stats.max_hp), 100.0), "reloaded_sandbox_profile_has_no_forged_bonus")

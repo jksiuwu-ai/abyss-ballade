@@ -17,7 +17,11 @@ const ACTIONS := {
 	"debug_reactor": [KEY_F2],
 	"debug_checkpoint": [KEY_F3],
 	"debug_invincible": [KEY_F4],
-	"debug_miniboss": [KEY_F5],
+	"debug_boss": [KEY_F5],
+	"debug_cutout_2d": [KEY_F6],
+	"toggle_layout_mode": [KEY_F7],
+	"debug_scroll_x2": [KEY_F8],
+	"toggle_scroll_debug": [KEY_F9],
 }
 
 

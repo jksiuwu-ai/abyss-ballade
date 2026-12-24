@@ -145,7 +145,9 @@ func update(delta: float) -> void:
 		node.rotation.y += delta * 5.0
 
 		# out of bounds / expired
-		if float(e.age) >= float(e.life) or pos.y > float(combat.BALL_MISS_Z) + 0.4 or pos.y < float(combat.BALL_TOP_Z) - 2.4 or absf(pos.x) > lane_half + 1.2:
+		var top_cleanup_z: float = float(combat.get_ball_top_z()) if combat.has_method("get_ball_top_z") else float(combat.BALL_TOP_Z)
+		var miss_cleanup_z: float = float(combat.get_ball_miss_z()) if combat.has_method("get_ball_miss_z") else float(combat.BALL_MISS_Z)
+		if float(e.age) >= float(e.life) or pos.y > miss_cleanup_z + 0.4 or pos.y < top_cleanup_z - 2.4 or absf(pos.x) > lane_half + 1.2:
 			_free_entry(i)
 			continue
 

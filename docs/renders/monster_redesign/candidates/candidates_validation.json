@@ -1,0 +1,288 @@
+{
+  "mireling": [
+    {
+      "candidate": 1,
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 765163
+    },
+    {
+      "candidate": 2,
+      "exists": false
+    },
+    {
+      "candidate": 3,
+      "exists": false
+    },
+    {
+      "candidate": 4,
+      "exists": false
+    }
+  ],
+  "skitter": [
+    {
+      "candidate": 1,
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 660588
+    },
+    {
+      "candidate": 2,
+      "exists": false
+    },
+    {
+      "candidate": 3,
+      "exists": false
+    },
+    {
+      "candidate": 4,
+      "exists": false
+    }
+  ],
+  "sporeling": [
+    {
+      "candidate": 1,
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 709879
+    },
+    {
+      "candidate": 2,
+      "exists": false
+    },
+    {
+      "candidate": 3,
+      "exists": false
+    },
+    {
+      "candidate": 4,
+      "exists": false
+    }
+  ],
+  "brute": [
+    {
+      "candidate": 1,
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1536,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 892021
+    },
+    {
+      "candidate": 2,
+      "exists": false
+    },
+    {
+      "candidate": 3,
+      "exists": false
+    },
+    {
+      "candidate": 4,
+      "exists": false
+    }
+  ],
+  "thorncast": [
+    {
+      "candidate": 1,
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 722171
+    },
+    {
+      "candidate": 2,
+      "exists": false
+    },
+    {
+      "candidate": 3,
+      "exists": false
+    },
+    {
+      "candidate": 4,
+      "exists": false
+    }
+  ],
+  "gloamjelly": [
+    {
+      "candidate": 1,
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1536,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 700216
+    },
+    {
+      "candidate": 2,
+      "exists": false
+    },
+    {
+      "candidate": 3,
+      "exists": false
+    },
+    {
+      "candidate": 4,
+      "exists": false
+    }
+  ],
+  "motejelly": [
+    {
+      "candidate": 1,
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 638509
+    },
+    {
+      "candidate": 2,
+      "exists": false
+    },
+    {
+      "candidate": 3,
+      "exists": false
+    },
+    {
+      "candidate": 4,
+      "exists": false
+    }
+  ],
+  "sporevent": [
+    {
+      "candidate": 1,
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        1536,
+        1024
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 916380
+    },
+    {
+      "candidate": 2,
+      "exists": false
+    },
+    {
+      "candidate": 3,
+      "exists": false
+    },
+    {
+      "candidate": 4,
+      "exists": false
+    }
+  ],
+  "bog_tyrant": [
+    {
+      "candidate": 1,
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        2048,
+        1536
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 1875321
+    },
+    {
+      "candidate": 2,
+      "exists": false
+    },
+    {
+      "candidate": 3,
+      "exists": false
+    },
+    {
+      "candidate": 4,
+      "exists": false
+    }
+  ],
+  "thorn_oracle": [
+    {
+      "candidate": 1,
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        2048,
+        1536
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 1554476
+    },
+    {
+      "candidate": 2,
+      "exists": false
+    },
+    {
+      "candidate": 3,
+      "exists": false
+    },
+    {
+      "candidate": 4,
+      "exists": false
+    }
+  ],
+  "gravemaw": [
+    {
+      "candidate": 1,
+      "exists": true,
+      "mode": "RGBA",
+      "size": [
+        2048,
+        1536
+      ],
+      "size_ok": true,
+      "alpha": true,
+      "bytes": 1634114
+    },
+    {
+      "candidate": 2,
+      "exists": false
+    },
+    {
+      "candidate": 3,
+      "exists": false
+    },
+    {
+      "candidate": 4,
+      "exists": false
+    }
+  ]
+}

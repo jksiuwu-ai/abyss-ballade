@@ -1,0 +1,257 @@
+{
+  "schema": "abyss_ballade.cutout_views.v2",
+  "canvas": [
+    512,
+    512
+  ],
+  "target_height": 448,
+  "feet_anchor": [
+    256.0,
+    492.0
+  ],
+  "bin_keys_deg": [
+    -72.0,
+    -40.0,
+    0.0,
+    40.0,
+    72.0
+  ],
+  "views": {
+    "aim_-72": {
+      "dir": "aim_-72",
+      "key_angle_deg": -72.0,
+      "source": "assets/characters/demon_girl/turnaround_v2/cells_rgba/aim_-72.png",
+      "source_bbox": [
+        38,
+        29,
+        504,
+        911
+      ],
+      "source_feet_x": 229.0,
+      "scale": 0.507361,
+      "paste_xy": [
+        159,
+        45
+      ],
+      "content_box": [
+        159,
+        45,
+        395,
+        492
+      ],
+      "leg_split_x": 259,
+      "leg_left_pivot": [
+        241.0,
+        335.0
+      ],
+      "leg_right_pivot": [
+        275.5,
+        335.0
+      ],
+      "leg_erase": {
+        "x0": 222,
+        "x1": 296,
+        "body_y0": 348,
+        "mask_top_y": 338,
+        "ext_top_y": 304
+      },
+      "orb_center": [
+        364.2,
+        168.1
+      ],
+      "body_texture": "assets/characters/demon_girl/parts/views/aim_-72/body_texture.png",
+      "leg_left_texture": "assets/characters/demon_girl/parts/views/aim_-72/leg_left_texture.png",
+      "leg_right_texture": "assets/characters/demon_girl/parts/views/aim_-72/leg_right_texture.png",
+      "flash_texture": "assets/characters/demon_girl/parts/views/aim_-72/flash_texture.png"
+    },
+    "aim_-40": {
+      "dir": "aim_-40",
+      "key_angle_deg": -40.0,
+      "source": "assets/characters/demon_girl/turnaround_v2/cells_rgba/aim_-40.png",
+      "source_bbox": [
+        39,
+        29,
+        524,
+        926
+      ],
+      "source_feet_x": 229.0,
+      "scale": 0.498886,
+      "paste_xy": [
+        161,
+        45
+      ],
+      "content_box": [
+        161,
+        45,
+        402,
+        492
+      ],
+      "leg_split_x": 259,
+      "leg_left_pivot": [
+        241.0,
+        335.0
+      ],
+      "leg_right_pivot": [
+        276.0,
+        335.0
+      ],
+      "leg_erase": {
+        "x0": 222,
+        "x1": 296,
+        "body_y0": 348,
+        "mask_top_y": 338,
+        "ext_top_y": 304
+      },
+      "orb_center": [
+        370.6,
+        165.1
+      ],
+      "body_texture": "assets/characters/demon_girl/parts/views/aim_-40/body_texture.png",
+      "leg_left_texture": "assets/characters/demon_girl/parts/views/aim_-40/leg_left_texture.png",
+      "leg_right_texture": "assets/characters/demon_girl/parts/views/aim_-40/leg_right_texture.png",
+      "flash_texture": "assets/characters/demon_girl/parts/views/aim_-40/flash_texture.png"
+    },
+    "aim_0": {
+      "dir": "aim_0",
+      "key_angle_deg": 0.0,
+      "source": "assets/characters/demon_girl/turnaround_v2/cells_rgba/aim_0.png",
+      "source_bbox": [
+        96,
+        31,
+        646,
+        912
+      ],
+      "source_feet_x": 334.0,
+      "scale": 0.507937,
+      "paste_xy": [
+        135,
+        45
+      ],
+      "content_box": [
+        135,
+        45,
+        414,
+        492
+      ],
+      "leg_split_x": 251,
+      "leg_left_pivot": [
+        231.0,
+        335.0
+      ],
+      "leg_right_pivot": [
+        268.0,
+        335.0
+      ],
+      "leg_erase": {
+        "x0": 212,
+        "x1": 287,
+        "body_y0": 348,
+        "mask_top_y": 338,
+        "ext_top_y": 304
+      },
+      "orb_center": [
+        381.1,
+        169.0
+      ],
+      "body_texture": "assets/characters/demon_girl/parts/views/aim_0/body_texture.png",
+      "leg_left_texture": "assets/characters/demon_girl/parts/views/aim_0/leg_left_texture.png",
+      "leg_right_texture": "assets/characters/demon_girl/parts/views/aim_0/leg_right_texture.png",
+      "flash_texture": "assets/characters/demon_girl/parts/views/aim_0/flash_texture.png"
+    },
+    "aim_+40": {
+      "dir": "aim_+40",
+      "key_angle_deg": 40.0,
+      "source": "assets/characters/demon_girl/turnaround_v2/cells_rgba/aim_+40.png",
+      "source_bbox": [
+        40,
+        29,
+        584,
+        926
+      ],
+      "source_feet_x": 288.0,
+      "scale": 0.498886,
+      "paste_xy": [
+        132,
+        45
+      ],
+      "content_box": [
+        132,
+        45,
+        403,
+        492
+      ],
+      "leg_split_x": 249,
+      "leg_left_pivot": [
+        231.0,
+        335.0
+      ],
+      "leg_right_pivot": [
+        266.0,
+        335.0
+      ],
+      "leg_erase": {
+        "x0": 212,
+        "x1": 286,
+        "body_y0": 348,
+        "mask_top_y": 338,
+        "ext_top_y": 304
+      },
+      "orb_center": [
+        370.3,
+        167.8
+      ],
+      "body_texture": "assets/characters/demon_girl/parts/views/aim_+40/body_texture.png",
+      "leg_left_texture": "assets/characters/demon_girl/parts/views/aim_+40/leg_left_texture.png",
+      "leg_right_texture": "assets/characters/demon_girl/parts/views/aim_+40/leg_right_texture.png",
+      "flash_texture": "assets/characters/demon_girl/parts/views/aim_+40/flash_texture.png"
+    },
+    "aim_+72": {
+      "dir": "aim_+72",
+      "key_angle_deg": 72.0,
+      "source": "assets/characters/demon_girl/turnaround_v2/cells_rgba/aim_+72.png",
+      "source_bbox": [
+        49,
+        29,
+        583,
+        911
+      ],
+      "source_feet_x": 290.0,
+      "scale": 0.507361,
+      "paste_xy": [
+        134,
+        45
+      ],
+      "content_box": [
+        134,
+        45,
+        404,
+        492
+      ],
+      "leg_split_x": 249,
+      "leg_left_pivot": [
+        231.0,
+        335.0
+      ],
+      "leg_right_pivot": [
+        266.0,
+        335.0
+      ],
+      "leg_erase": {
+        "x0": 212,
+        "x1": 286,
+        "body_y0": 348,
+        "mask_top_y": 338,
+        "ext_top_y": 304
+      },
+      "orb_center": [
+        370.9,
+        169.8
+      ],
+      "body_texture": "assets/characters/demon_girl/parts/views/aim_+72/body_texture.png",
+      "leg_left_texture": "assets/characters/demon_girl/parts/views/aim_+72/leg_left_texture.png",
+      "leg_right_texture": "assets/characters/demon_girl/parts/views/aim_+72/leg_right_texture.png",
+      "flash_texture": "assets/characters/demon_girl/parts/views/aim_+72/flash_texture.png"
+    }
+  },
+  "front_reference": "assets/characters/demon_girl/turnaround_v2/normalized/front.png"
+}

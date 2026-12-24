@@ -45,10 +45,8 @@ func _run() -> void:
 	_player = _combat.player
 	_combat.start_run("wanderer")
 	_combat.events.allow_random_crits = false
-	_combat.wave_active = false
-	_combat.spawn_queue.clear()
-	_combat.intermission = 0.0
-	_combat.pending_next = -1
+	if _combat.stage_director != null:
+		_combat.stage_director.set_director_paused(true)
 	for e in _combat.enemies.duplicate():
 		e.queue_free()
 	_combat.enemies.clear()
@@ -69,14 +67,14 @@ func _run() -> void:
 	await _snap("01_player_at_top_gate")
 
 	# Wide left boundary halfway up the lane.
-	_player.position = Vector3(-(4.5 - float(Data.PLAYER_WALL_MARGIN)), 0.0, -7.0)
+	_player.position = Vector3(-(float(Data.BASE_LANE_HALF_WIDTH) - float(Data.PLAYER_WALL_MARGIN)), 0.0, -7.0)
 	_player.aim_dir = Vector2(1.0, -0.4).normalized()
 	_player._update_aim(0.016)
 	await create_timer(0.2).timeout
 	await _snap("02_player_left_edge_mid_lane")
 
 	# Bottom right corner near bottom HUD / miss line.
-	_player.position = Vector3(4.5 - float(Data.PLAYER_WALL_MARGIN), 0.0, float(Data.PLAYER_ZONE_MAX_Z) - 0.15)
+	_player.position = Vector3(float(Data.BASE_LANE_HALF_WIDTH) - float(Data.PLAYER_WALL_MARGIN), 0.0, float(Data.PLAYER_ZONE_MAX_Z) - 0.15)
 	_player.aim_dir = Vector2(-0.7, -0.7).normalized()
 	_player._update_aim(0.016)
 	await create_timer(0.2).timeout

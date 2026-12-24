@@ -18,8 +18,21 @@ const EVENTS := [
 	"on_xp_collected",
 	"on_brood_spawned",
 	"on_run_started",
-	"on_wave_started",
-	"on_wave_cleared",
+	"on_stage_state_changed",
+	"on_segment_started",
+	"on_segment_completed",
+	"on_boss_warning",
+	"on_boss_spawned",
+	"on_miniboss_spawned",
+	"on_miniboss_defeated",
+	"on_arena_expand_started",
+	"on_arena_expanded",
+	"on_boss_respite_started",
+	"on_heal_orb_dropped",
+	"on_reactor_collected",
+	"on_final_boss_spawned",
+	"on_final_pressure_started",
+	"on_stage_cleared",
 	"on_enemy_spawned",
 	"on_enemy_summon",
 	"on_enemy_split",
@@ -27,6 +40,7 @@ const EVENTS := [
 	"on_enemy_projectile_fired",
 	"on_enemy_projectile_hit",
 	"on_boss_phase_changed",
+	"on_game_speed_changed",
 	"on_ball_fused",
 	"on_ball_fissioned",
 	"on_ball_evolved",
@@ -35,6 +49,10 @@ const EVENTS := [
 	"on_heal_collected",
 	"on_run_settled",
 	"on_meta_purchased",
+	"on_obstacle_bounce",
+	"on_enemy_escaped",
+	"on_layout_mode_changed",
+	"on_scroll_debug_changed",
 ]
 
 var _rng := RandomNumberGenerator.new()
@@ -147,6 +165,7 @@ func make_damage(params: Dictionary) -> Dictionary:
 		"aoe_radius": float(params.get("aoe_radius", 0.0)),
 		"knockback": kb_vec,
 		"origin": params.get("origin", Vector2.ZERO),
+		"ignore_invuln": bool(params.get("ignore_invuln", false)),
 	}
 	var forced_crit = params.get("is_critical", null)
 	if forced_crit is bool:

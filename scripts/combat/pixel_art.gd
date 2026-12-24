@@ -517,3 +517,114 @@ static func shadow_quad(parent: Node, size: float, y: float = 0.035, alpha: floa
 	var mi := add_mesh(parent, quad_plane(size, size), mat, Vector3(0, y, 0), Vector3.ZERO, Vector3.ONE, "BlobShadow")
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
+
+
+## Extruded convex prism from a CCW XZ polygon. Flat-shaded side walls match the
+## collision footprint exactly from y_bottom to y_top; the top cap is triangulated
+## as a fan (all gameplay hit shapes are convex).
+static func prism(points: PackedVector2Array, y_bottom: float, y_top: float) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var n: int = points.size()
+	if n < 3:
+		return mesh
+	var y0: float = minf(y_bottom, y_top)
+	var y1: float = maxf(y_bottom, y_top)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var u_run: float = 0.0
+	for i in n:
+		var a: Vector2 = points[i]
+		var b: Vector2 = points[(i + 1) % n]
+		var edge: Vector2 = b - a
+		var elen: float = maxf(0.0001, edge.length())
+		var on: Vector2 = Vector2(edge.y, -edge.x).normalized()
+		var normal := Vector3(on.x, 0.0, on.y)
+		var a0 := Vector3(a.x, y0, a.y)
+		var b0 := Vector3(b.x, y0, b.y)
+		var b1 := Vector3(b.x, y1, b.y)
+		var a1 := Vector3(a.x, y1, a.y)
+		var uv_a0 := Vector2(u_run, y0 * 0.55)
+		var uv_b0 := Vector2(u_run + elen, y0 * 0.55)
+		var uv_b1 := Vector2(u_run + elen, y1 * 0.55)
+		var uv_a1 := Vector2(u_run, y1 * 0.55)
+		# Clockwise as seen from outside (Godot front-face winding).
+		_add_st_vertex(st, a0, normal, uv_a0)
+		_add_st_vertex(st, b0, normal, uv_b0)
+		_add_st_vertex(st, b1, normal, uv_b1)
+		_add_st_vertex(st, a0, normal, uv_a0)
+		_add_st_vertex(st, b1, normal, uv_b1)
+		_add_st_vertex(st, a1, normal, uv_a1)
+		u_run += elen
+	var top_n := Vector3(0.0, 1.0, 0.0)
+	var p0: Vector2 = points[0]
+	var t0 := Vector3(p0.x, y1, p0.y)
+	for i in range(1, n - 1):
+		var pi: Vector2 = points[i]
+		var pj: Vector2 = points[i + 1]
+		_add_st_vertex(st, t0, top_n, Vector2(p0.x * 0.5, p0.y * 0.5))
+		_add_st_vertex(st, Vector3(pi.x, y1, pi.y), top_n, Vector2(pi.x * 0.5, pi.y * 0.5))
+		_add_st_vertex(st, Vector3(pj.x, y1, pj.y), top_n, Vector2(pj.x * 0.5, pj.y * 0.5))
+	mesh = st.commit()
+	return mesh
+
+
+static func _add_st_vertex(st: SurfaceTool, v: Vector3, n: Vector3, uv: Vector2) -> void:
+	st.set_normal(n)
+	st.set_uv(uv)
+	st.add_vertex(v)
+
+
+## Thin flat ribbon following a CCW XZ polygon. Used for crisp floor hit outlines
+## and inset trim lines. Front faces point up (+Y).
+static func polygon_ring(points: PackedVector2Array, half_width: float, y: float) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var n: int = points.size()
+	if n < 3 or half_width <= 0.0:
+		return mesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var up := Vector3(0.0, 1.0, 0.0)
+	for i in n:
+		var a: Vector2 = points[i]
+		var b: Vector2 = points[(i + 1) % n]
+		var edge: Vector2 = b - a
+		if edge.length_squared() < 0.0000001:
+			continue
+		var out_n: Vector2 = Vector2(edge.y, -edge.x).normalized()
+		var a_in: Vector2 = a - out_n * half_width
+		var a_out: Vector2 = a + out_n * half_width
+		var b_in: Vector2 = b - out_n * half_width
+		var b_out: Vector2 = b + out_n * half_width
+		var ai := Vector3(a_in.x, y, a_in.y)
+		var ao := Vector3(a_out.x, y, a_out.y)
+		var bo := Vector3(b_out.x, y, b_out.y)
+		var bi := Vector3(b_in.x, y, b_in.y)
+		_add_st_vertex(st, ai, up, a_in)
+		_add_st_vertex(st, ao, up, a_out)
+		_add_st_vertex(st, bo, up, b_out)
+		_add_st_vertex(st, ai, up, a_in)
+		_add_st_vertex(st, bo, up, b_out)
+		_add_st_vertex(st, bi, up, b_in)
+	mesh = st.commit()
+	return mesh
+
+
+## Crisp filled polygon plate (top-face only) used for inset top panels.
+static func polygon_plate(points: PackedVector2Array, y: float) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var n: int = points.size()
+	if n < 3:
+		return mesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var up := Vector3(0.0, 1.0, 0.0)
+	var p0: Vector2 = points[0]
+	var v0 := Vector3(p0.x, y, p0.y)
+	for i in range(1, n - 1):
+		var pi: Vector2 = points[i]
+		var pj: Vector2 = points[i + 1]
+		_add_st_vertex(st, v0, up, Vector2(p0.x * 0.5, p0.y * 0.5))
+		_add_st_vertex(st, Vector3(pi.x, y, pi.y), up, Vector2(pi.x * 0.5, pi.y * 0.5))
+		_add_st_vertex(st, Vector3(pj.x, y, pj.y), up, Vector2(pj.x * 0.5, pj.y * 0.5))
+	mesh = st.commit()
+	return mesh

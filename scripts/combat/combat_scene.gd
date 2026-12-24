@@ -1,13 +1,19 @@
 extends Node3D
-## ABYSS BALLADE - combat director.
-## Runs the fixed-camera lane defense: spawns vivid waves, launches relay orbs,
-## resolves elemental hits, tracks score/waves and keeps the camera locked off.
+## ABYSS BALLADE - combat coordinator.
+## Runs the continuous three-segment battle: StageDirector owns progression, spawning,
+## boss flow and arena width; CombatScene only applies world/UI/combat presentation.
 
-const LANE_HALF_WIDTH := 4.5
+const LANE_HALF_WIDTH := 6.6
 const PLAYER_Z := 4.5
-const SPAWN_Z := -13.5
+const SPAWN_Z := -14.35
 const BALL_TOP_Z := -14.3
 const BALL_MISS_Z := 6.3
+## Scroll-mode miss line sits this far below the player so catches work anywhere on the field.
+const SCROLL_MISS_LEAD := 0.35
+## Player can roam the whole visible battlefield; these keep the model/head inside the view.
+const SCROLL_PLAYER_HEAD_Y := 4.2
+const SCROLL_PLAYER_TOP_MARGIN := 0.45
+const SCROLL_PLAYER_BOTTOM_MARGIN := 0.55
 const SAVE_PATH := "user://abyss_ballade.cfg"
 
 const EnemyScene = preload("res://scenes/combat/enemy.tscn")
@@ -26,6 +32,7 @@ const EffectRegistryScript = preload("res://scripts/combat/effects/effect_regist
 const ProjectileManagerScript = preload("res://scripts/combat/enemy_projectile_manager.gd")
 const StageDirectorScript = preload("res://scripts/combat/stage_director.gd")
 const ProfileManagerScript = preload("res://scripts/combat/profile_manager.gd")
+const CursorManagerScript = preload("res://scripts/combat/cursor_manager.gd")
 
 # Remember the chosen warden across an in-game R restart (scene reload keeps new instance).
 static var _resume_character_id: String = ""
@@ -35,17 +42,6 @@ const GOLD := Color("#ffc857")
 const RED := Color("#ff4f6a")
 
 var state: String = "select"  # select / playing / victory / game_over
-var wave_index: int = 0
-var wave_count: int = 6
-var wave_title: String = ""
-var wave_subtitle: String = ""
-var wave_color: Color = GOLD
-var wave_active: bool = false
-var wave_time: float = 0.0
-var spawn_queue: Array[Dictionary] = []
-var spawn_cursor: int = 0
-var intermission: float = 0.0
-var pending_next: int = -1  # -1 none, >=0 next wave index, -2 victory
 
 var enemies: Array = []
 var boss_enemy = null
@@ -65,11 +61,15 @@ var debug_invincible: bool = false
 var character: CharacterDefinition = null
 var materials: Dictionary = {}
 var _uid_seq: int = 1
-var lane_half_width: float = 4.5
+var lane_half_width: float = 6.6
+var _game_speed: int = 1  # 1x / 2x / 3x battle speed (HUD top-right buttons)
+var scroll_manager = null
+var layout_mode: String = "scroll"  # "scroll" (default normal launch) or "fixed" (backup / legacy --script)
+var _script_launched: bool = false
 
 var score: int = 0
 var best_score: int = 0
-var best_wave: int = 0
+var best_stage: int = 0  # legacy save/profile keys still use "best_wave" / "wave_reached"
 var elapsed: float = 0.0
 var kills: int = 0
 var catches: int = 0
@@ -82,6 +82,7 @@ var enemies_root: Node3D
 var balls_root: Node3D
 var effects_root: Node3D
 var hud
+var cursor_manager
 var audio
 
 var _rng := RandomNumberGenerator.new()
@@ -96,6 +97,19 @@ var _victory_t: float = 0.0
 var _victory_fx_t: float = 0.0
 var _victory_fx_i: int = 0
 var _end_saved: bool = false
+
+# Final-boss pressure presentation (visuals only; StageDirector owns damage/bounds).
+var _pressure_ratio: float = 0.0
+var _pressure_active: bool = false
+var _pressure_line: Node3D = null
+var _pressure_core_mat: StandardMaterial3D = null
+var _pressure_glow_mat: StandardMaterial3D = null
+var _pressure_visual_t: float = 0.0
+
+# Guaranteed mini-boss Fusion Reactor drop visual (StageDirector opens the modal).
+var _reactor_drop_node: Node3D = null
+var _reactor_drop_t: float = 0.0
+var _reactor_drop_ring: MeshInstance3D = null
 
 
 func _ready() -> void:
@@ -117,11 +131,17 @@ func _ready() -> void:
 	stage_director = StageDirectorScript.new()
 	projectiles = ProjectileManagerScript.new()
 	profile_manager = ProfileManagerScript.new()
+	_script_launched = OS.get_cmdline_args().has("--script")
+	layout_mode = _resolve_default_layout()
+	scroll_manager = $ScrollManager
+	scroll_manager.setup(self, events)
+	if arena != null and arena.has_method("set_scroll_layout"):
+		arena.set_scroll_layout(false)
 	var launch_args: PackedStringArray = OS.get_cmdline_args()
 	profile_manager.configure_for_launch(OS.get_cmdline_user_args(), launch_args.has("--script"))
 	profile_manager.load_profile()
 	materials = Data.empty_materials()
-	wave_count = Data.stage_count()
+	_ensure_pressure_line()
 	player.combat = self
 	player.position = Vector3(Data.PLAYER_START_POS.x, 0.0, Data.PLAYER_START_POS.y)
 	player.hp = stats.max_hp
@@ -136,6 +156,12 @@ func _ready() -> void:
 
 	hud.bind(self, camera)
 
+	# Cosmetic custom mouse cursors (arrow outside play / centre reticle while mouse-aiming).
+	cursor_manager = CursorManagerScript.new()
+	cursor_manager.name = "CursorManager"
+	cursor_manager.setup(self, hud)
+	add_child(cursor_manager)
+
 	audio = SfxScript.new()
 	audio.name = "ProceduralAudio"
 	audio.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -143,11 +169,22 @@ func _ready() -> void:
 
 	_load_best()
 	events.register("on_boss_phase_changed", _on_boss_phase_changed_event, "combat_scene")
+	events.register("on_ball_bounce_wall", _on_ball_bounce_wall_event, "combat_scene")
 	var auto_char: String = _detect_auto_character()
 	if auto_char != "":
 		start_run(auto_char)
 	else:
 		enter_character_select()
+
+
+func _resolve_default_layout() -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--layout="):
+			var wanted: String = a.substr(9).strip_edges().to_lower()
+			if wanted == "scroll" or wanted == "fixed":
+				return wanted
+	# Normal launch defaults to scrolling; --script (legacy tests/QA tools) defaults to fixed.
+	return "fixed" if _script_launched else "scroll"
 
 
 func _detect_auto_character() -> String:
@@ -169,6 +206,7 @@ func _detect_auto_character() -> String:
 
 ## Normal startup: paused on the 3-warden select screen until a card is chosen.
 func enter_character_select() -> void:
+	_reset_game_speed()
 	state = "select"
 	character = null
 	player.set_process(false)
@@ -177,6 +215,7 @@ func enter_character_select() -> void:
 
 ## Begin (or reset) a run for the chosen warden. Used by select screen, CLI and tests.
 func start_run(character_id: String) -> void:
+	_reset_game_speed()
 	var ch: CharacterDefinition = Data.character(character_id)
 	character = ch
 	get_tree().paused = false
@@ -187,15 +226,14 @@ func start_run(character_id: String) -> void:
 	kills = 0
 	catches = 0
 	misses = 0
-	wave_active = false
-	spawn_queue.clear()
-	spawn_cursor = 0
-	wave_time = 0.0
-	intermission = 0.0
-	pending_next = -1
 	boss_enemy = null
 	_shake = 0.0
 	_victory_t = 0.0
+	_pressure_ratio = 0.0
+	_pressure_active = false
+	_clear_reactor_drop_visual()
+	if scroll_manager != null:
+		scroll_manager.reset_run()
 	# Clear leftover enemies / balls from any previous run in the same scene.
 	for e in enemies.duplicate():
 		if e != null and is_instance_valid(e):
@@ -231,10 +269,13 @@ func start_run(character_id: String) -> void:
 	ball_pool.setup(self, events, [ch.starting_ball_id], ch)
 	drop_manager.reset(self)
 	refresh_stats(false)
+	_apply_layout_for_run()
 	if hud != null and hud.has_method("reset_for_run"):
 		hud.reset_for_run()
-	events.trigger("on_run_started", {"character": ch.id})
-	_start_wave(0)
+	events.trigger("on_run_started", {"character": ch.id, "layout_mode": layout_mode})
+	if stage_director != null:
+		stage_director.start_run()
+	_update_scroll_top_boundary()
 
 
 func next_uid() -> int:
@@ -316,11 +357,14 @@ func _load_best() -> void:
 	var err: int = cfg.load(SAVE_PATH)
 	if err == OK:
 		best_score = int(cfg.get_value("records", "best_score", 0))
-		best_wave = int(cfg.get_value("records", "best_wave", 0))
+		# Legacy persistent key retained for save compatibility; value is best segment reached.
+		best_stage = int(cfg.get_value("records", "best_wave", 0))
 	if profile_manager != null:
 		# Merge legacy ConfigFile records with the JSON profile's bests.
 		best_score = maxi(best_score, profile_manager.best_score())
-		best_wave = maxi(best_wave, profile_manager.best_wave())
+		best_stage = maxi(best_stage, profile_manager.best_stage())
+	# Legacy "best_wave" values came from the old 6-wave build; clamp to the 3 segments.
+	best_stage = clampi(best_stage, 0, Data.stage_count())
 
 
 func _save_best() -> void:
@@ -330,8 +374,13 @@ func _save_best() -> void:
 		return
 	var cfg := ConfigFile.new()
 	cfg.set_value("records", "best_score", best_score)
-	cfg.set_value("records", "best_wave", best_wave)
+	cfg.set_value("records", "best_wave", best_stage)
 	cfg.save(SAVE_PATH)
+
+
+## Called by StageDirector when a segment starts (keeps legacy best-stage record in sync).
+func _note_segment_reached(segment_number: int) -> void:
+	best_stage = maxi(best_stage, segment_number)
 
 
 func _sfx(event_name: String, pitch: float = 1.0) -> void:
@@ -358,7 +407,13 @@ func _process(delta: float) -> void:
 	if state == "game_over":
 		return
 
+	_update_pressure_visual(delta)
+	_update_reactor_drop_visual(delta)
 	elapsed += delta
+
+	# Scrolling mode: odometer/carrier tick before firing, drops, projectiles and StageDirector.
+	if scroll_manager != null and layout_mode == "scroll" and (stage_director == null or not stage_director.director_paused):
+		scroll_manager.tick(delta)
 
 	# Phase 1 firing loop: pool ticks timers, catches/returns, then launches with priority.
 	ball_pool.update(delta, player.wants_to_fire(), player.get_aim_direction(), player.get_aim_origin())
@@ -369,26 +424,13 @@ func _process(delta: float) -> void:
 	if state != "playing":
 		return
 
-	# StageDirector/FormationSpawner timed spawn queue.
-	if wave_active:
-		wave_time += delta
-		while spawn_cursor < spawn_queue.size() and float(spawn_queue[spawn_cursor].t) <= wave_time:
-			var entry: Dictionary = spawn_queue[spawn_cursor]
-			spawn_cursor += 1
-			_spawn_enemy(str(entry.type), float(entry.x), SPAWN_Z, {"formation": str(entry.get("formation", ""))})
-
+	# Single authority for progression, spawning, boss flow and arena width.
+	if stage_director != null:
+		stage_director.update(delta)
+	if state != "playing":
+		return
 	_prune_enemies()
-	if wave_active and spawn_cursor >= spawn_queue.size() and enemies.is_empty():
-		_on_wave_cleared()
 	_separate_enemies()
-
-	if intermission > 0.0:
-		intermission = max(0.0, intermission - delta)
-		if intermission <= 0.0:
-			if pending_next == -2:
-				_trigger_victory()
-			elif pending_next >= 0:
-				_start_wave(pending_next)
 
 
 func _update_camera(delta: float) -> void:
@@ -398,24 +440,28 @@ func _update_camera(delta: float) -> void:
 	_cam_zoom = lerpf(_cam_zoom, _cam_zoom_target, k)
 	if absf(_cam_zoom - _cam_zoom_target) < 0.0005:
 		_cam_zoom = _cam_zoom_target
-	var zoom_pos: Vector3 = _base_cam_pos * _cam_zoom
-	var target_fov: float = _base_cam_fov * (1.0 + (_cam_zoom - 1.0) * 0.45)
+	# Final-boss pressure gently pushes the camera back/top-down; zero in all other states.
+	var push_zoom: float = 1.0 + 0.055 * _pressure_ratio + (0.018 if _pressure_active else 0.0)
+	var zoom_pos: Vector3 = _base_cam_pos * (_cam_zoom * push_zoom)
+	var target_fov: float = _base_cam_fov * (1.0 + (_cam_zoom - 1.0) * 0.45 + 0.03 * _pressure_ratio)
+	var cam_rot: Vector3 = _base_cam_rot + Vector3(deg_to_rad(-1.8) * _pressure_ratio, 0.0, 0.0)
 	if absf(camera.fov - target_fov) > 0.01:
 		camera.fov = target_fov
 	if _shake > 0.0005:
 		_shake_t += delta
 		_shake = max(0.0, _shake - delta * 1.9)
-		var amp: float = _shake * 0.11  # max ~0.08 world units: barely perceptible, never rotates
+		var amp: float = _shake * 0.11  # max ~0.08 world units: barely perceptible, never rotates far
 		var off := Vector3(sin(_shake_t * 57.0) * amp, sin(_shake_t * 73.0 + 1.3) * amp * 0.65, 0.0)
 		camera.position = zoom_pos + off
-		camera.rotation = _base_cam_rot
-	elif camera.position != zoom_pos:
+		camera.rotation = cam_rot
+	elif camera.position != zoom_pos or camera.rotation != cam_rot:
 		camera.position = zoom_pos
-		camera.rotation = _base_cam_rot
+		camera.rotation = cam_rot
+	_update_scroll_top_boundary()
 
 
 func _set_camera_zoom_target(zoom: float, snap: bool = false) -> void:
-	_cam_zoom_target = clampf(zoom, 0.8, 1.6)
+	_cam_zoom_target = clampf(zoom, 0.8, 1.8)
 	if snap and camera != null:
 		_cam_zoom = _cam_zoom_target
 		camera.position = _base_cam_pos * _cam_zoom
@@ -427,65 +473,373 @@ func get_lane_half_width() -> float:
 	return lane_half_width
 
 
-func _apply_stage_framing(stage: Dictionary) -> void:
-	var half_w: float = float(stage.get("arena_half_width", Data.BASE_LANE_HALF_WIDTH))
-	lane_half_width = clampf(half_w, Data.BASE_LANE_HALF_WIDTH, 8.0)
+func get_layout_mode() -> String:
+	return layout_mode
+
+
+func is_scroll_mode() -> bool:
+	return layout_mode == "scroll"
+
+
+func get_ball_top_z() -> float:
+	if layout_mode == "scroll" and scroll_manager != null:
+		return float(scroll_manager.top_boundary_z)
+	return float(BALL_TOP_Z)
+
+
+## Bottom miss/catch expiry line for returning balls. Fixed mode keeps BALL_MISS_Z; scroll
+## mode follows the player so they can fire and catch from any position on the battlefield.
+func get_ball_miss_z() -> float:
+	if layout_mode == "scroll" and player != null:
+		return float(player.position.z) + SCROLL_MISS_LEAD
+	return float(BALL_MISS_Z)
+
+
+## Far/top end of the player's walkable area in scroll mode: the ground point where the
+## camera's top screen ray passes player head height (+ margin), keeping the whole model visible.
+func get_scroll_player_min_z() -> float:
+	if scroll_manager == null:
+		return float(Data.PLAYER_ZONE_MIN_Z)
+	if camera != null:
+		var cam_basis: Basis = camera.global_transform.basis
+		var dir: Vector3 = cam_basis.y * tan(deg_to_rad(camera.fov * 0.5)) - cam_basis.z
+		if dir.y < -0.0001:
+			var origin: Vector3 = camera.global_position
+			var t: float = (SCROLL_PLAYER_HEAD_Y - origin.y) / dir.y
+			if t > 0.0:
+				return origin.z + dir.z * t + SCROLL_PLAYER_TOP_MARGIN
+	return float(scroll_manager.top_boundary_z) + SCROLL_PLAYER_TOP_MARGIN
+
+
+## Near/bottom end of the player's walkable area in scroll mode: just inside the live
+## bottom screen edge (follows stage zoom and final-boss pressure).
+func get_scroll_player_max_z() -> float:
+	var minimum: float = get_scroll_player_min_z()
+	return maxf(minimum + 1.0, get_screen_bottom_ground_z() - SCROLL_PLAYER_BOTTOM_MARGIN)
+
+
+## Ground-plane Z seen at the top edge of the screen for the current camera framing.
+## Uses the top-center camera ray (basis.y * tan(vfov/2) - basis.z) intersected with y=0.
+func get_screen_top_ground_z() -> float:
+	if camera == null:
+		return float(BALL_TOP_Z)
+	var cam_basis: Basis = camera.global_transform.basis
+	var dir: Vector3 = cam_basis.y * tan(deg_to_rad(camera.fov * 0.5)) - cam_basis.z
+	if dir.y >= -0.0001:
+		return float(BALL_TOP_Z)
+	var origin: Vector3 = camera.global_position
+	var t: float = -origin.y / dir.y
+	return origin.z + dir.z * t
+
+
+## Ground-plane Z seen at the bottom edge of the screen for the current camera framing.
+## Uses the bottom-center camera ray (-basis.y * tan(vfov/2) - basis.z) against y=0.
+func get_screen_bottom_ground_z() -> float:
+	if camera == null:
+		return float(BALL_MISS_Z)
+	var cam_basis: Basis = camera.global_transform.basis
+	var dir: Vector3 = -cam_basis.y * tan(deg_to_rad(camera.fov * 0.5)) - cam_basis.z
+	if dir.y >= -0.0001:
+		return float(BALL_MISS_Z)
+	var origin: Vector3 = camera.global_position
+	var t: float = -origin.y / dir.y
+	return origin.z + dir.z * t
+
+
+## Keeps scroll mode's far/top boundary (invisible bounce boundary + spawn line) and the
+## bottom exit line in sync with the live camera. Fixed mode is untouched.
+func _update_scroll_top_boundary() -> void:
+	if layout_mode != "scroll" or scroll_manager == null:
+		return
+	var ground_z: float = get_screen_top_ground_z()
+	if is_finite(ground_z):
+		var inset: float = clampf(float(scroll_manager.top_boundary_inset), 0.0, 6.0)
+		scroll_manager.set_top_boundary_z(ground_z + inset)
+	var bottom_ground_z: float = get_screen_bottom_ground_z()
+	if is_finite(bottom_ground_z):
+		var margin: float = clampf(float(scroll_manager.escape_margin), 0.0, 6.0)
+		scroll_manager.set_escape_z(bottom_ground_z + margin)
+
+
+func get_scroll_manager():
+	return scroll_manager
+
+
+func get_scroll_dz() -> float:
+	if scroll_manager != null and layout_mode == "scroll":
+		return float(scroll_manager.get_scroll_delta_z())
+	return 0.0
+
+
+func get_player_min_z() -> float:
+	# Scroll mode: the whole visible battlefield is walkable. Only the final boss's
+	# pressure front can raise the lower bound (pushing the player toward the bottom edge).
+	if layout_mode == "scroll" and scroll_manager != null:
+		var base_min: float = get_scroll_player_min_z()
+		if stage_director != null and stage_director.is_final_boss_active():
+			return maxf(base_min, float(stage_director.get_player_min_z()))
+		return base_min
+	var sd_min: float = float(Data.PLAYER_ZONE_MIN_Z)
+	if stage_director != null:
+		sd_min = float(stage_director.get_player_min_z())
+	return sd_min
+
+
+func get_player_max_z() -> float:
+	if layout_mode == "scroll" and scroll_manager != null:
+		return get_scroll_player_max_z()
+	return float(Data.PLAYER_ZONE_MAX_Z)
+
+
+## Dynamic enemy clamp bounds: scroll mode allows spawns above the old top edge and
+## lets marching monsters walk down past the bottom screen edge before escaping.
+func get_enemy_zone_bounds() -> Vector2:
+	var top: float = float(Data.ENEMY_ZONE_MIN_Z)
+	var bottom: float = float(Data.ENEMY_ZONE_MAX_Z)
+	if layout_mode == "scroll" and scroll_manager != null:
+		top = float(scroll_manager.get_enemy_zone_min_z())
+		bottom = maxf(bottom, float(scroll_manager.escape_z) + 1.0)
+	return Vector2(top, bottom)
+
+
+## Apply the current layout for a fresh run (start_run). StageDirector.start_run follows.
+func _apply_layout_for_run() -> void:
+	var scrolling: bool = layout_mode == "scroll"
+	if scroll_manager != null:
+		scroll_manager.set_mode_active(scrolling, 0.0)
+		scroll_manager.lane_width = float(Data.BASE_LANE_HALF_WIDTH) * 2.0
+	if arena != null and arena.has_method("set_scroll_layout"):
+		arena.set_scroll_layout(scrolling)
+	if stage_director != null:
+		stage_director.scroll_driven = scrolling
+	if player != null and player.has_method("set_scroll_mode"):
+		player.set_scroll_mode(scrolling)
+	_update_scroll_top_boundary()
+
+
+## Runtime layout switch (F7): no scene reload; maps time/distance progress both ways.
+func set_layout_mode(mode: String) -> String:
+	var wanted: String = "scroll" if str(mode).to_lower() == "scroll" else "fixed"
+	if wanted == layout_mode and arena != null and (arena.is_scroll_layout() == (wanted == "scroll") or str(state) != "playing"):
+		return layout_mode
+	var was_playing: bool = str(state) == "playing"
+	var progress_now: float = 0.0
+	var in_segment: bool = false
+	if stage_director != null:
+		progress_now = clampf(float(stage_director.progress), 0.0, 1.0)
+		in_segment = str(stage_director.state) == "segment"
+	layout_mode = wanted
+	var scrolling: bool = wanted == "scroll"
+	if scroll_manager != null:
+		scroll_manager.set_mode_active(scrolling, progress_now if in_segment else (1.0 if progress_now >= 1.0 else 0.0))
+	if stage_director != null:
+		stage_director.set_scroll_driven(scrolling, progress_now)
+	if arena != null and arena.has_method("set_scroll_layout"):
+		arena.set_scroll_layout(scrolling)
+	if player != null and player.has_method("set_scroll_mode"):
+		player.set_scroll_mode(scrolling)
+		if was_playing and player.has_method("clamp_to_current_bounds"):
+			player.clamp_to_current_bounds()
+	_update_scroll_top_boundary()
+	if was_playing and events != null:
+		events.trigger("on_layout_mode_changed", {"mode": layout_mode, "progress": progress_now})
+	return layout_mode
+
+
+func toggle_layout_mode() -> String:
+	return set_layout_mode("fixed" if layout_mode == "scroll" else "scroll")
+
+
+func get_stage_camera_zoom_target() -> float:
+	return _cam_zoom_target
+
+
+## Apply the live arena width multiplier + camera framing. Called only by StageDirector.
+func apply_arena_framing(half_w: float, zoom: float, snap: bool = false) -> void:
+	var base_half: float = float(Data.BASE_LANE_HALF_WIDTH)
+	lane_half_width = clampf(half_w, base_half, base_half * 3.0)
 	if arena != null:
-		arena.scale = Vector3(lane_half_width / float(Data.BASE_LANE_HALF_WIDTH), 1.0, 1.0)
-	_set_camera_zoom_target(float(stage.get("camera_zoom", 1.0)), false)
+		arena.scale = Vector3(lane_half_width / base_half, 1.0, 1.0)
+	if scroll_manager != null:
+		scroll_manager.lane_width = lane_half_width * 2.0
+	_set_camera_zoom_target(zoom, snap)
+	_update_scroll_top_boundary()
 
 
 func add_shake(amount: float) -> void:
 	_shake = clamp(max(_shake, amount) + amount * 0.15, 0.0, 0.7)
 
 
-# ---------------------------------------------------------------------------
-# Waves
-# ---------------------------------------------------------------------------
-func _start_wave(index: int) -> void:
-	wave_index = clampi(index, 0, Data.stage_count() - 1)
-	wave_count = Data.stage_count()
-	if stage_director == null:
-		stage_director = StageDirectorScript.new()
-		stage_director.reset_run(self)
-	var stage: Dictionary = stage_director.stage_def(wave_index)
-	stage_director.on_stage_started(wave_index)
-	wave_title = str(stage.title)
-	wave_subtitle = str(stage.subtitle)
-	wave_color = stage.color
-	wave_active = true
-	wave_time = 0.0
-	spawn_queue.clear()
-	spawn_cursor = 0
-	intermission = 0.0
-	pending_next = -1
-	boss_enemy = null
-	best_wave = maxi(best_wave, wave_index + 1)
+func set_pressure_feedback(ratio: float, active: bool) -> void:
+	_pressure_ratio = clampf(ratio, 0.0, 1.0)
+	_pressure_active = active
 
-	_apply_stage_framing(stage)
-	if projectiles != null:
-		projectiles.clear()
-	for entry in stage_director.build_spawn_queue(wave_index):
-		if entry is Dictionary:
-			spawn_queue.append(entry)
-	if events != null:
-		events.trigger("on_wave_started", {
-			"index": wave_index, "title": wave_title, "lane_half_width": lane_half_width,
-			"queue_count": spawn_queue.size(), "camera_zoom": _cam_zoom_target,
-			"formations": FormationSpawner.formation_summary(spawn_queue),
-		})
-	hud.show_banner("WAVE %02d / %02d" % [wave_index + 1, wave_count], wave_title, wave_subtitle, wave_color, 1.8, 0.0)
-	_sfx("wave_start")
+
+func clear_pressure_feedback() -> void:
+	_pressure_ratio = 0.0
+	_pressure_active = false
+	if _pressure_line != null and is_instance_valid(_pressure_line):
+		_pressure_line.visible = false
+
+
+# ---------------------------------------------------------------------------
+# Final-boss pressure line + arena expansion FX (visuals for StageDirector state)
+# ---------------------------------------------------------------------------
+func _ensure_pressure_line() -> void:
+	if _pressure_line != null and is_instance_valid(_pressure_line):
+		return
+	if effects_root == null:
+		return
+	_pressure_line = Node3D.new()
+	_pressure_line.name = "PressureFront"
+	_pressure_line.visible = false
+	effects_root.add_child(_pressure_line)
+	_pressure_core_mat = PixelArt.material(Color("#ff526d"), {"tex": "speckle", "emission": Color("#ff2a4a"), "energy": 2.8, "roughness": 0.35, "mipmaps": false})
+	var core := PixelArt.add_mesh(_pressure_line, PixelArt.box(Vector3(1.0, 0.035, 0.18)), _pressure_core_mat, Vector3(0, 0.08, 0), Vector3.ZERO, Vector3.ONE, "PressureCore")
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_pressure_glow_mat = PixelArt.glow_material("glow_soft", Color(1.0, 0.25, 0.36, 0.42), {"vertex_color": false, "priority": 3, "mipmaps": false})
+	var glow := PixelArt.add_mesh(_pressure_line, PixelArt.quad_plane(1.0, 1.5), _pressure_glow_mat, Vector3(0, 0.075, 0), Vector3.ZERO, Vector3.ONE, "PressureGlow")
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## StageDirector gives the live pressure boundary Z and lane width; the line spans the lane.
+func set_pressure_line(active: bool, z_pos: float, _ratio: float, half_width: float) -> void:
+	_ensure_pressure_line()
+	if _pressure_line == null or not is_instance_valid(_pressure_line):
+		return
+	_pressure_line.visible = active
+	if not active:
+		return
+	var width: float = maxf(2.0, half_width * 2.0 + 1.8)
+	_pressure_line.position = Vector3(0.0, 0.0, z_pos)
+	_pressure_line.scale = Vector3(width, 1.0, 1.0)
+
+
+func _update_pressure_visual(delta: float) -> void:
+	_pressure_visual_t += delta
+	if _pressure_line == null or not is_instance_valid(_pressure_line) or not _pressure_line.visible:
+		return
+	var pulse: float = 0.5 + 0.5 * sin(_pressure_visual_t * 6.2)
+	if _pressure_core_mat != null:
+		_pressure_core_mat.emission_energy_multiplier = 2.2 + 1.4 * pulse + 1.3 * _pressure_ratio
+	if _pressure_glow_mat != null:
+		_pressure_glow_mat.albedo_color = Color(1.0, 0.24, 0.34, 0.26 + 0.16 * pulse + 0.18 * _pressure_ratio)
+
+
+func arena_expand_fx(half_width: float) -> void:
+	if effects_root == null:
+		return
+	var w: float = maxf(4.0, half_width)
+	Fx.ring_pulse(effects_root, Vector3(0, 0.06, -3.5), GOLD, w, 0.85, 0.25, 0.55)
+	Fx.glow_flash(effects_root, Vector3(-half_width, 1.1, -3.5), GOLD, 3.0, 4.5, 0.45, 0.8, true)
+	Fx.glow_flash(effects_root, Vector3(half_width, 1.1, -3.5), GOLD, 3.0, 4.5, 0.45, 0.8, true)
+
+
+# ---------------------------------------------------------------------------
+# Guaranteed Fusion Reactor drop from mini-bosses (opens the existing Phase 4 flow)
+# ---------------------------------------------------------------------------
+func spawn_reactor_drop(pos: Vector2) -> void:
+	_clear_reactor_drop_visual()
+	if effects_root == null:
+		return
+	_reactor_drop_t = 0.0
+	var root := Node3D.new()
+	root.name = "ReactorDrop"
+	root.position = Vector3(pos.x, 0.72, pos.y)
+	effects_root.add_child(root)
+	_reactor_drop_node = root
+	var core_mat := PixelArt.material(Color("#ffd66b"), {"tex": "speckle", "emission": Color("#ffb13b"), "energy": 3.4, "roughness": 0.22, "mipmaps": false})
+	PixelArt.add_mesh(root, PixelArt.sphere(0.36, 8, 5), core_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "ReactorCore")
+	var ring_mat := PixelArt.glow_material("ring", Color(0.42, 0.96, 1.0, 0.95), {"vertex_color": false, "priority": 3})
+	_reactor_drop_ring = PixelArt.add_mesh(root, PixelArt.quad_plane(2.4, 2.4), ring_mat, Vector3(0, -0.60, 0), Vector3.ZERO, Vector3.ONE, "ReactorRing")
+	_reactor_drop_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var light := OmniLight3D.new()
+	light.name = "ReactorLight"
+	light.light_color = Color("#ffd66b")
+	light.light_energy = 2.2
+	light.omni_range = 5.8
+	light.position = Vector3(0, 0.2, 0)
+	root.add_child(light)
+	Fx.glow_flash(effects_root, root.position, Color("#ffe08a"), 2.8, 0.55, 0.55, 1.0, true)
+	Fx.ring_pulse(effects_root, Vector3(pos.x, 0.06, pos.y), Color("#5cf5e6"), 2.4, 0.65, 0.2, 0.9)
+
+
+func _update_reactor_drop_visual(delta: float) -> void:
+	if _reactor_drop_node == null or not is_instance_valid(_reactor_drop_node):
+		return
+	_reactor_drop_t += delta
+	var bob: float = 0.72 + 0.14 * sin(_reactor_drop_t * 4.2)
+	var cx: float = float(_reactor_drop_node.position.x)
+	var cz: float = float(_reactor_drop_node.position.z)
+	# After the 2s expansion, the core drifts to the warden during the respite.
+	if _reactor_drop_t > 1.4 and player != null and is_instance_valid(player):
+		var k: float = 1.0 - exp(-2.8 * maxf(0.0, delta))
+		cx = lerpf(cx, float(player.position.x), k)
+		cz = lerpf(cz, float(player.position.z), k)
+	_reactor_drop_node.position = Vector3(cx, bob, cz)
+	_reactor_drop_node.rotation.y += delta * 2.2
+	if _reactor_drop_ring != null and is_instance_valid(_reactor_drop_ring):
+		_reactor_drop_ring.rotation.y -= delta * 1.2
+
+
+## Opens the existing Fusion Reactor modal (Phase 4 flow). StageDirector retries if false.
+func collect_reactor_drop() -> bool:
+	if fusion_manager == null:
+		_clear_reactor_drop_visual()
+		return true
+	if bool(fusion_manager.reactor_open):
+		_clear_reactor_drop_visual()
+		return true
+	var opened: bool = bool(fusion_manager.open_reactor())
+	if opened:
+		_clear_reactor_drop_visual()
+		return true
+	return false
+
+
+func _clear_reactor_drop_visual() -> void:
+	if _reactor_drop_node != null and is_instance_valid(_reactor_drop_node):
+		_reactor_drop_node.queue_free()
+	_reactor_drop_node = null
+	_reactor_drop_ring = null
+	_reactor_drop_t = 0.0
+
 
 
 func _spawn_enemy(type_key: String, x: float, z_pos: float = SPAWN_Z, opts: Dictionary = {}) -> Node3D:
-	var e: Node3D = EnemyScene.instantiate()
-	e.setup(type_key, self, opts)
+	var e: Node3D = null
+	var kind_key: String = type_key if Data.has_enemy(type_key) else Data.DEFAULT_ENEMY_ID
+	var pooled_ok: bool = (
+		layout_mode == "scroll" and scroll_manager != null
+		and not bool(opts.get("elite", false))
+		and not bool(opts.get("stage_boss", false))
+		and not bool(opts.get("push_boss", false))
+		and not (opts.get("custom_def", null) is Dictionary)
+		and not bool(Data.enemy(kind_key).boss)
+	)
+	if pooled_ok:
+		e = scroll_manager.take_pooled_enemy(kind_key)
+	if e != null:
+		e.reparent(enemies_root, false)
+		e.reactivate(type_key, self, opts)
+	else:
+		e = EnemyScene.instantiate()
+		e.setup(type_key, self, opts)
+		enemies_root.add_child(e)
 	var half_lim: float = lane_half_width - float(e.radius) * 0.55
 	e.position = Vector3(clampf(x, -half_lim, half_lim), 0.0, z_pos)
-	enemies_root.add_child(e)
+	if bool(opts.get("director_spawn", false)):
+		e.set_meta("director_spawn", true)
+	if bool(opts.get("director_progress", false)):
+		e.set_meta("director_progress", true)
+	if bool(opts.get("elite", false)):
+		e.set_meta("elite", true)
+		e.set_meta("elite_affix", str(opts.get("elite_affix", "")))
+	if bool(opts.get("stage_boss", false)):
+		e.set_meta("stage_boss", true)
 	enemies.append(e)
-	e.died.connect(_on_enemy_died)
+	if not e.died.is_connected(_on_enemy_died):
+		e.died.connect(_on_enemy_died)
 	var summoned: bool = bool(opts.get("summoned", false))
 	var with_fx: bool = bool(opts.get("with_fx", true))
 	var col: Color = e.body_color
@@ -503,6 +857,9 @@ func _spawn_enemy(type_key: String, x: float, z_pos: float = SPAWN_Z, opts: Dict
 		events.trigger("on_enemy_spawned", {
 			"enemy": e, "kind": e.kind, "position": Vector2(e.position.x, e.position.z),
 			"summoned": summoned, "formation": str(opts.get("formation", "")),
+			"director_spawn": bool(opts.get("director_spawn", false)),
+			"elite": bool(opts.get("elite", false)),
+			"elite_affix": str(opts.get("elite_affix", "")),
 		})
 	return e
 
@@ -514,7 +871,8 @@ func spawn_enemy_at(kind: String, pos: Vector2, opts: Dictionary = {}) -> Node3D
 		o["summoned"] = true
 	if not o.has("with_fx"):
 		o["with_fx"] = true
-	var zc: float = clampf(pos.y, float(Data.ENEMY_ZONE_MIN_Z), float(Data.ENEMY_ZONE_MAX_Z))
+	var zb: Vector2 = get_enemy_zone_bounds()
+	var zc: float = clampf(pos.y, zb.x, zb.y)
 	return _spawn_enemy(kind, pos.x, zc, o)
 
 
@@ -576,43 +934,22 @@ func _on_enemy_died(enemy) -> void:
 			"position": Vector2(epos.x, epos.z), "is_boss": was_boss,
 		})
 	if drop_manager != null and str(state) == "playing":
-		drop_manager.spawn_enemy_drops(def, Vector2(epos.x, epos.z))
-
-
-func _on_wave_cleared() -> void:
-	if not wave_active:
-		return
-	wave_active = false
-	if projectiles != null:
-		projectiles.clear()
-	var bonus: int = 100 * (wave_index + 1)
-	add_score(bonus)
-	player.heal(8.0)
-	if events != null:
-		events.trigger("on_wave_cleared", {"index": wave_index, "bonus": bonus})
-	Fx.ring_pulse(effects_root, Vector3(player.position.x, 0.06, player.position.z), TEAL, 2.8, 0.6, 0.2, 0.9)
-	Fx.burst(effects_root, Vector3(player.position.x, 1.3, player.position.z), TEAL, 16, 3.0, 0.34, 0.6, -3.5, "spark")
-	_sfx("wave_clear")
-	_save_best()
-	if wave_index >= Data.stage_count() - 1:
-		pending_next = -2
-		intermission = 1.75
-		hud.show_banner("THE GATE FALLS SILENT", "VICTORY LOOMS", "LANTERN RESTORED +8", GOLD, 1.7, 0.0)
-	else:
-		pending_next = wave_index + 1
-		intermission = 2.35
-		hud.show_banner("WAVE CLEAR", "+%d SCORE" % bonus, "LANTERN RESTORED +8 - NEXT WAVE INCOMING", GOLD, 1.8, 0.0)
+		drop_manager.spawn_enemy_drops(def, Vector2(epos.x, epos.z), bool(enemy.is_elite))
+	# StageDirector observes every death last, after score/drops/FX are fully processed.
+	if stage_director != null:
+		stage_director.notify_enemy_killed(enemy)
 
 
 func _trigger_victory() -> void:
 	if state != "playing":
 		return
+	_reset_game_speed()
+	_stop_scroll_for_end()
 	state = "victory"
-	pending_next = -1
 	_clear_orbs_for_end()
 	var bonus: int = 500 + int(round(player.hp)) * 3
 	add_score(bonus)
-	best_wave = Data.stage_count()
+	best_stage = Data.stage_count()
 	_save_best()
 	_settle_run("victory")
 	_victory_t = 0.0
@@ -620,20 +957,24 @@ func _trigger_victory() -> void:
 	_sfx("victory")
 	add_shake(0.25)
 	hud.on_victory()
+	if stage_director != null:
+		stage_director.on_run_ended("victory")
 
 
 func _trigger_game_over() -> void:
 	if state != "playing":
 		return
+	_reset_game_speed()
+	_stop_scroll_for_end()
 	state = "game_over"
-	wave_active = false
-	pending_next = -1
 	_clear_orbs_for_end()
 	_save_best()
 	_settle_run("game_over")
 	add_shake(0.55)
 	_sfx("game_over")
 	hud.on_game_over()
+	if stage_director != null:
+		stage_director.on_run_ended("defeat")
 
 
 ## Formal end-of-run settlement: banks run materials + leftover gold (as aether) into the
@@ -643,10 +984,20 @@ func _settle_run(result: String) -> Dictionary:
 	if _end_saved:
 		return last_settlement
 	_end_saved = true
-	var wave_reached: int = wave_count if result == "victory" else mini(wave_index + 1, wave_count)
+	var seg_count: int = Data.stage_count()
+	var current_seg: int = 1
+	if stage_director != null:
+		current_seg = clampi(int(stage_director.segment_index) + 1, 1, seg_count)
+	var segment_reached_val: int = seg_count if result == "victory" else current_seg
+	# Legacy persistence keys (`wave_reached` / `wave_count` / profile `best_wave`) keep
+	# save compatibility; their values now represent segments (1..3).
+	var wave_reached: int = segment_reached_val
+	var wave_count_legacy: int = seg_count
 	var summary := {
 		"character": character.id if character != null else "",
-		"result": result, "score": score, "wave_reached": wave_reached, "wave_count": wave_count,
+		"result": result, "score": score,
+		"wave_reached": wave_reached, "wave_count": wave_count_legacy,
+		"segment_reached": segment_reached_val, "segment_count": seg_count,
 		"kills": kills, "time": elapsed,
 		"level": int(upgrade_manager.level) if upgrade_manager != null else 1,
 		"gold_collected": int(drop_manager.total_gold_collected) if drop_manager != null else 0,
@@ -665,7 +1016,7 @@ func _settle_run(result: String) -> Dictionary:
 	else:
 		last_settlement = {
 			"result": result, "score": score, "wave_reached": wave_reached,
-			"best_score": best_score, "best_wave": best_wave, "new_best_score": false,
+			"best_score": best_score, "best_wave": best_stage, "new_best_score": false,
 			"gains": Data.empty_currencies(), "currencies": Data.empty_currencies(),
 			"runs": 0, "meta_hint": {},
 		}
@@ -674,7 +1025,9 @@ func _settle_run(result: String) -> Dictionary:
 	last_settlement["result"] = result
 	last_settlement["score"] = score
 	last_settlement["wave_reached"] = wave_reached
-	last_settlement["wave_count"] = wave_count
+	last_settlement["wave_count"] = wave_count_legacy
+	last_settlement["segment_reached"] = segment_reached_val
+	last_settlement["segment_count"] = seg_count
 	last_settlement["kills"] = kills
 	last_settlement["time"] = elapsed
 	last_settlement["level"] = summary.level
@@ -704,7 +1057,7 @@ func handle_debug_action(action: String) -> bool:
 			if upgrade_manager == null or upgrade_manager.draft_active:
 				return false
 			var need: float = maxf(1.0, float(upgrade_manager.xp_to_next) - float(upgrade_manager.xp) + 0.01)
-			_float(Vector3(player.position.x, 2.7, player.position.z), "DEBUG LEVEL UP", GOLD, 2, 0.9)
+			_float(Vector3(player.position.x, 2.7, player.position.z), "除錯：升級", GOLD, 2, 0.9)
 			upgrade_manager.add_xp(need)
 			return true
 		"debug_reactor":
@@ -712,47 +1065,78 @@ func handle_debug_action(action: String) -> bool:
 				return false
 			var opened: bool = bool(fusion_manager.open_reactor())
 			if opened:
-				hud.on_reactor_action("debug", "DEBUG: REACTOR OPENED")
+				hud.on_reactor_action("debug", "除錯：反應爐已開啟")
 			return opened
 		"debug_checkpoint":
-			if not wave_active:
+			if stage_director == null:
 				return false
-			_debug_clear_wave()
-			return true
+			var jumped: bool = bool(stage_director.debug_jump_to_checkpoint())
+			if jumped:
+				_float(Vector3(player.position.x, 2.7, player.position.z), "除錯：檢查點", TEAL, 2, 0.9)
+			return jumped
 		"debug_invincible":
 			debug_invincible = not debug_invincible
 			player.debug_invincible = debug_invincible
-			_float(Vector3(player.position.x, 2.7, player.position.z), "INVINCIBLE ON" if debug_invincible else "INVINCIBLE OFF", TEAL if debug_invincible else GOLD, 2, 1.0)
+			_float(Vector3(player.position.x, 2.7, player.position.z), "無敵開啟" if debug_invincible else "無敵關閉", TEAL if debug_invincible else GOLD, 2, 1.0)
 			_sfx("select", 1.25 if debug_invincible else 0.85)
 			return true
-		"debug_miniboss":
-			if enemies_root == null:
+		"debug_boss":
+			if stage_director == null or enemies_root == null:
 				return false
-			var mbx: float = clampf(float(player.position.x) * 0.4, -1.5, 1.5)
-			var mb = _spawn_enemy(str(Data.DEBUG_MINIBOSS_KIND), mbx, float(Data.DEBUG_MINIBOSS_Z), {
-				"hp_mult": float(Data.DEBUG_MINIBOSS_HP_MULT),
-				"damage_mult": float(Data.DEBUG_MINIBOSS_DAMAGE_MULT),
-				"debug_miniboss": true,
-			})
-			if mb == null:
+			var summoned: bool = bool(stage_director.debug_summon_boss())
+			if summoned:
+				_float(Vector3(player.position.x, 2.7, player.position.z), "除錯：召喚", RED.lightened(0.2), 2, 1.0)
+			return summoned
+		"cutout_toggle":
+			if not player.has_method("toggle_cutout_mode"):
 				return false
-			_float(Vector3(float(mb.position.x), float(mb.bar_height) + 0.4, float(mb.position.z)), "DEBUG MINI-BOSS", RED.lightened(0.2), 2, 1.1)
+			var is_2d: bool = bool(player.toggle_cutout_mode())
+			if is_2d:
+				_float(Vector3(player.position.x, 2.7, player.position.z), "2D 拆骨模式", Color("#c46bff"), 2, 1.1)
+			else:
+				_float(Vector3(player.position.x, 2.7, player.position.z), "3D 高精度模式", GOLD, 2, 1.1)
+			_sfx("select", 1.25 if is_2d else 0.85)
 			return true
+		"layout_toggle":
+			var now_mode: String = toggle_layout_mode()
+			var scroll_now: bool = now_mode == "scroll"
+			_float(Vector3(player.position.x, 2.7, player.position.z), "捲動模式" if scroll_now else "固定模式", TEAL if scroll_now else GOLD, 2, 1.1)
+			_sfx("select", 1.2 if scroll_now else 0.85)
+			return true
+		"scroll_debug_x2":
+			if layout_mode != "scroll" or scroll_manager == null:
+				return false
+			var on_x2: bool = scroll_manager.toggle_debug_speed_x2()
+			_float(Vector3(player.position.x, 2.7, player.position.z), "捲動除錯 ×2" if on_x2 else "捲動除錯 ×1", GOLD if on_x2 else TEAL, 2, 1.0)
+			_sfx("select", 1.25 if on_x2 else 0.85)
+			return true
+		"scroll_debug_overlay":
+			if hud != null and hud.has_method("toggle_scroll_debug_overlay"):
+				var shown: bool = bool(hud.toggle_scroll_debug_overlay())
+				_sfx("select", 1.1 if shown else 0.85)
+				return true
+			return false
 	return false
 
 
-## F3: silently clear the current wave (no kill credit), then let normal wave-clear flow advance.
-func _debug_clear_wave() -> void:
-	for e in enemies:
-		if e != null and is_instance_valid(e):
-			e.queue_free()
-	enemies.clear()
-	boss_enemy = null
-	spawn_queue.clear()
-	spawn_cursor = 0
-	if projectiles != null:
-		projectiles.clear()
-	_on_wave_cleared()
+## Bounce off the top energy wall in scrolling mode -> flash the visible boundary.
+func _on_ball_bounce_wall_event(payload: Dictionary) -> void:
+	if layout_mode != "scroll" or arena == null or not arena.has_method("pulse_top_wall"):
+		return
+	var n = payload.get("normal", Vector2.ZERO)
+	if n is Vector2 and float(n.y) > 0.5:
+		arena.pulse_top_wall()
+
+
+func _stop_scroll_for_end() -> void:
+	if scroll_manager != null:
+		scroll_manager.current_speed = 0.0
+		scroll_manager.scroll_dz = 0.0
+		scroll_manager.segment_dz = 0.0
+		scroll_manager.is_scrolling = false
+		scroll_manager.reverse_timer = 0.0
+	if arena != null and arena.has_method("set_scroll_gate_locked"):
+		arena.set_scroll_gate_locked(true, false)
 
 
 func _clear_orbs_for_end() -> void:
@@ -765,16 +1149,24 @@ func _clear_orbs_for_end() -> void:
 func _spawn_victory_fx(i: int) -> void:
 	var cols: Array[Color] = [Color("#ffc857"), Color("#5cf5e6"), Color("#ff6a9e"), Color("#b98cff"), Color("#9dff6a")]
 	var col: Color = cols[i % cols.size()]
-	var x: float = _rng.randf_range(-3.3, 3.3)
+	var spread_x: float = maxf(3.3, lane_half_width * 0.5)
+	var x: float = _rng.randf_range(-spread_x, spread_x)
 	var z: float = _rng.randf_range(-11.5, 1.5)
 	Fx.ring_pulse(effects_root, Vector3(x, 0.06, z), col, _rng.randf_range(1.4, 2.7), 0.55, 0.15, 0.8)
 	Fx.burst(effects_root, Vector3(x, 1.2, z), col, 14, 4.2, 0.4, 0.65, -4.5, "spark")
 	Fx.glow_flash(effects_root, Vector3(x, 1.8, z), col, 1.8, 0.4, 0.36, 1.0, true)
 
 
+func get_living_enemy_count() -> int:
+	var n: int = 0
+	for e in enemies:
+		if e != null and is_instance_valid(e) and not bool(e.is_dead):
+			n += 1
+	return n
+
+
 func enemies_remaining() -> int:
-	var queued: int = max(0, spawn_queue.size() - spawn_cursor)
-	return queued + enemies.size()
+	return get_living_enemy_count()
 
 
 # ---------------------------------------------------------------------------
@@ -801,9 +1193,9 @@ func get_move_axis() -> float:
 	return get_move_vector().x
 
 
-func _float(world_pos: Vector3, text: String, color: Color, scale: int = 2, duration: float = 0.7) -> void:
+func _float(world_pos: Vector3, text: String, color: Color, scale: int = 2, duration: float = 0.7, kind: String = "") -> void:
 	if hud != null:
-		hud.add_float_text(world_pos, text, color, scale, duration)
+		hud.add_float_text(world_pos, text, color, scale, duration, kind)
 
 
 func _prune_enemies() -> void:
@@ -816,36 +1208,40 @@ func _prune_enemies() -> void:
 
 
 func _separate_enemies() -> void:
-	var n: int = enemies.size()
-	if n < 2:
+	# Scrolling mode: non-boss monsters keep their column X and march straight down; no
+	# pairwise separation or obstacle deflection. Fixed mode keeps the original behavior.
+	if layout_mode == "scroll":
 		return
+	var n: int = enemies.size()
 	var half_x: float = lane_half_width - 0.68
-	var z_top: float = float(Data.ENEMY_ZONE_MIN_Z)
-	var z_bottom: float = float(Data.ENEMY_ZONE_MAX_Z)
-	for i in n:
-		var a = enemies[i]
-		if a == null or not is_instance_valid(a) or a.is_dead:
-			continue
-		for j in range(i + 1, n):
-			var b = enemies[j]
-			if b == null or not is_instance_valid(b) or b.is_dead:
+	var zb: Vector2 = get_enemy_zone_bounds()
+	var z_top: float = zb.x
+	var z_bottom: float = zb.y
+	if n >= 2:
+		for i in n:
+			var a = enemies[i]
+			if a == null or not is_instance_valid(a) or a.is_dead:
 				continue
-			var dx: float = float(b.position.x) - float(a.position.x)
-			var dz: float = float(b.position.z) - float(a.position.z)
-			var min_d: float = float(a.radius) + float(b.radius) + 0.06
-			var d2: float = dx * dx + dz * dz
-			if d2 >= min_d * min_d or d2 < 0.00001:
-				continue
-			var d: float = sqrt(d2)
-			var overlap: float = min_d - d
-			var nx: float = dx / d
-			var nz: float = dz / d
-			var a_share: float = 0.2 if a.is_boss else (0.8 if b.is_boss else 0.5)
-			var b_share: float = 1.0 - a_share
-			a.position.x = clampf(float(a.position.x) - nx * overlap * a_share, -half_x, half_x)
-			a.position.z = clampf(float(a.position.z) - nz * overlap * a_share, z_top, z_bottom)
-			b.position.x = clampf(float(b.position.x) + nx * overlap * b_share, -half_x, half_x)
-			b.position.z = clampf(float(b.position.z) + nz * overlap * b_share, z_top, z_bottom)
+			for j in range(i + 1, n):
+				var b = enemies[j]
+				if b == null or not is_instance_valid(b) or b.is_dead:
+					continue
+				var dx: float = float(b.position.x) - float(a.position.x)
+				var dz: float = float(b.position.z) - float(a.position.z)
+				var min_d: float = float(a.radius) + float(b.radius) + 0.06
+				var d2: float = dx * dx + dz * dz
+				if d2 >= min_d * min_d or d2 < 0.00001:
+					continue
+				var d: float = sqrt(d2)
+				var overlap: float = min_d - d
+				var nx: float = dx / d
+				var nz: float = dz / d
+				var a_share: float = 0.2 if a.is_boss else (0.8 if b.is_boss else 0.5)
+				var b_share: float = 1.0 - a_share
+				a.position.x = clampf(float(a.position.x) - nx * overlap * a_share, -half_x, half_x)
+				a.position.z = clampf(float(a.position.z) - nz * overlap * a_share, z_top, z_bottom)
+				b.position.x = clampf(float(b.position.x) + nx * overlap * b_share, -half_x, half_x)
+				b.position.z = clampf(float(b.position.z) + nz * overlap * b_share, z_top, z_bottom)
 
 
 # ---------------------------------------------------------------------------
@@ -941,14 +1337,51 @@ func _on_boss_phase_changed_event(payload: Dictionary) -> void:
 	Fx.light_flash(effects_root, epos, col, 4.6, 8.5, 0.4)
 	add_shake(0.38)
 	_sfx("boss_roar", 0.78 + 0.1 * float(phase))
-	_float(epos + Vector3(0, float(enemy.bar_height) + 0.5, 0), "PHASE " + roman, col.lightened(0.25), 3, 1.1)
-	hud.show_banner("%s  //  PHASE %s" % [str(enemy.display_name), roman], str(payload.get("name", "PHASE")), "THE EYE CHANGES ITS HUNGER", col, 1.25, 0.0)
+	_float(epos + Vector3(0, float(enemy.bar_height) + 0.5, 0), "第 " + roman + " 階段", col.lightened(0.25), 3, 1.1)
+	hud.show_banner("%s  //  第 %s 階段" % [str(enemy.display_name), roman], str(payload.get("name", "階段")), "巨門的飢渴改變了", col, 1.25, 0.0)
 
 
 func restart_run() -> void:
 	_resume_character_id = character.id if character != null else ""
+	_reset_game_speed()
 	get_tree().paused = false
 	get_tree().reload_current_scene()
+
+
+func _exit_tree() -> void:
+	# Never leak a selected 2x/3x speed into another scene/test after this scene is freed.
+	if _game_speed != 1:
+		Engine.time_scale = 1.0
+		_game_speed = 1
+
+
+## Current battle speed multiplier: 1 (normal), 2 or 3.
+func get_game_speed() -> int:
+	return _game_speed
+
+
+## Directly set battle speed (1/2/3). Use toggle_game_speed() for the HUD buttons.
+func set_game_speed(multiplier: int) -> int:
+	var target: int = multiplier if multiplier in [1, 2, 3] else 1
+	_game_speed = target
+	Engine.time_scale = float(target)
+	if events != null:
+		events.trigger("on_game_speed_changed", {"multiplier": target})
+	return _game_speed
+
+
+## HUD 2X / 3X button behaviour: pressing the active multiplier toggles back to 1X.
+func toggle_game_speed(multiplier: int) -> int:
+	var target: int = multiplier if multiplier in [2, 3] else 1
+	if _game_speed == target:
+		target = 1
+	return set_game_speed(target)
+
+
+func _reset_game_speed() -> void:
+	if _game_speed != 1:
+		Engine.time_scale = 1.0
+	_game_speed = 1
 
 
 func add_score(points: int) -> void:

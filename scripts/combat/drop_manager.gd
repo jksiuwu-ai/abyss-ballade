@@ -46,6 +46,8 @@ var shards_by_material: Dictionary = {}
 var total_heals_spawned: int = 0
 var total_heals_collected: int = 0
 var total_healed: float = 0.0
+var total_random_heal_orbs_spawned: int = 0
+var heal_orb_pity: int = 0
 
 var _collect_fx_t: float = 0.0
 var _gold_fx_t: float = 0.0
@@ -53,6 +55,92 @@ var _mat_fx_t: float = 0.0
 var _heal_fx_t: float = 0.0
 var _spawn_seq: int = 0
 var _rng := RandomNumberGenerator.new()
+var _pooled_pickups: Dictionary = {}  # scroll-mode pickup node free lists by visual key
+
+
+func _scroll_mode() -> bool:
+	return combat != null and combat.has_method("is_scroll_mode") and bool(combat.is_scroll_mode())
+
+
+func _scroll_dz() -> float:
+	if _scroll_mode() and combat.has_method("get_scroll_dz"):
+		return float(combat.get_scroll_dz())
+	return 0.0
+
+
+func _despawn_z() -> float:
+	if _scroll_mode() and combat.has_method("get_scroll_manager"):
+		var sm = combat.get_scroll_manager()
+		if sm != null:
+			# Keep pickups alive through the live zoomed/expanded battlefield and just past the exit line.
+			return float(sm.escape_z) + 0.15
+	return 100000.0
+
+
+func _spawn_clamp_z(z: float) -> float:
+	if _scroll_mode() and combat.has_method("get_scroll_manager"):
+		var sm = combat.get_scroll_manager()
+		if sm != null:
+			return clampf(z, float(sm.get_spawn_z()) + 0.2, float(sm.escape_z) - 0.05)
+	return clampf(z, -13.4, 4.2)
+
+
+func _take_pickup_node(key: String):
+	var arr = _pooled_pickups.get(key, [])
+	while not arr.is_empty():
+		var n = arr.pop_back()
+		if n != null and is_instance_valid(n):
+			return n
+	return null
+
+
+func _spawn_pickup_node(key: String, kind: String, p: Vector2, phase: float, material_id: String = "") -> Node3D:
+	var node = _take_pickup_node(key) if _scroll_mode() else null
+	if node != null:
+		node.position = Vector3(p.x, 0.0, p.y)
+		node.rotation = Vector3.ZERO
+		node.visible = true
+		return node
+	match kind:
+		"gem":
+			node = _make_gem_node(p, phase)
+		"gold":
+			node = _make_gold_node(p, phase)
+		"shard":
+			node = _make_shard_node(p, phase, material_id)
+		_:
+			node = _make_heal_node(p, phase)
+	combat.effects_root.add_child(node)
+	return node
+
+
+func _release_pickup_node(node, key: String) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	if _scroll_mode():
+		node.visible = false
+		var arr: Array = _pooled_pickups.get(key, [])
+		if arr.size() < 48:
+			arr.append(node)
+			_pooled_pickups[key] = arr
+			return
+	if node.get_parent() != null:
+		node.queue_free()
+
+
+func _flush_pickup_pool() -> void:
+	for k in _pooled_pickups.keys():
+		for n in _pooled_pickups[k]:
+			if n != null and is_instance_valid(n):
+				n.queue_free()
+	_pooled_pickups.clear()
+
+
+func pooled_pickup_count() -> int:
+	var n: int = 0
+	for k in _pooled_pickups.keys():
+		n += (_pooled_pickups[k] as Array).size()
+	return n
 
 
 func reset(combat_ref) -> void:
@@ -69,6 +157,8 @@ func reset(combat_ref) -> void:
 	total_heals_spawned = 0
 	total_heals_collected = 0
 	total_healed = 0.0
+	total_random_heal_orbs_spawned = 0
+	heal_orb_pity = 0
 	_collect_fx_t = 0.0
 	_gold_fx_t = 0.0
 	_mat_fx_t = 0.0
@@ -88,6 +178,7 @@ func clear() -> void:
 			if node != null and is_instance_valid(node):
 				node.queue_free()
 		arr.clear()
+	_flush_pickup_pool()
 
 
 func gem_count() -> int:
@@ -152,7 +243,7 @@ func _lane_lim() -> float:
 
 func _clamp_floor(p: Vector2) -> Vector2:
 	var lim: float = _lane_lim()
-	return Vector2(clampf(p.x, -lim, lim), clampf(p.y, -13.4, 4.2))
+	return Vector2(clampf(p.x, -lim, lim), _spawn_clamp_z(p.y))
 
 
 func _scatter_pos(pos: Vector2, i: int, count: int, radius: float, z_scale: float = 0.72) -> Vector2:
@@ -237,15 +328,15 @@ func _make_heal_node(pos: Vector2, phase: float) -> Node3D:
 	root.position = Vector3(pos.x, 0.0, pos.y)
 	var col: Color = Data.DROP_HEAL_COLOR
 	var mat := PixelArt.material(col, {"emission": col, "energy": 1.7, "roughness": 0.34, "tex": "speckle"})
-	var bead := PixelArt.add_mesh(root, PixelArt.sphere(0.17, 6, 4), mat, Vector3(0, 0.58, 0), Vector3.ZERO, Vector3(1.0, 1.0, 1.0), "HealBead")
+	var bead := PixelArt.add_mesh(root, PixelArt.sphere(0.23, 6, 4), mat, Vector3(0, 0.62, 0), Vector3.ZERO, Vector3(1.0, 1.0, 1.0), "HealBead")
 	bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var core: Color = Data.DROP_HEAL_CORE_COLOR
-	var core_mat := PixelArt.material(core, {"emission": core, "energy": 2.4, "roughness": 0.25, "tex": "speckle"})
-	var cross_v := PixelArt.add_mesh(root, PixelArt.box(Vector3(0.075, 0.21, 0.075)), core_mat, Vector3(0, 0.58, 0), Vector3(0, 0, 0), Vector3.ONE, "HealCrossV")
+	var core_mat := PixelArt.material(core, {"emission": core, "energy": 1.85, "roughness": 0.25, "tex": "speckle"})
+	var cross_v := PixelArt.add_mesh(root, PixelArt.box(Vector3(0.10, 0.28, 0.10)), core_mat, Vector3(0, 0.62, 0), Vector3(0, 0, 0), Vector3.ONE, "HealCrossV")
 	cross_v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var cross_h := PixelArt.add_mesh(root, PixelArt.box(Vector3(0.21, 0.075, 0.075)), core_mat, Vector3(0, 0.58, 0), Vector3(0, 0, 0), Vector3.ONE, "HealCrossH")
+	var cross_h := PixelArt.add_mesh(root, PixelArt.box(Vector3(0.28, 0.10, 0.10)), core_mat, Vector3(0, 0.62, 0), Vector3(0, 0, 0), Vector3.ONE, "HealCrossH")
 	cross_h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_glow_quad(root, Vector3(0, 0.58, 0), col, 1.35, 0.42, "HealGlow")
+	_glow_quad(root, Vector3(0, 0.62, 0), col, 1.75, 0.54, "HealGlow")
 	root.set_meta("phase", phase)
 	return root
 
@@ -275,10 +366,9 @@ func _spawn_entries(pos: Vector2, value: int) -> void:
 		var ang: float = TAU * float(i) / float(max(1, count)) + float(total_spawned) * 0.71
 		var scatter: float = 0.22 + 0.16 * float(i % 3)
 		var lane_lim: float = float(combat.get_lane_half_width()) - 0.78 if combat != null and combat.has_method("get_lane_half_width") else 3.72
-		var p := Vector2(clampf(pos.x + cos(ang) * scatter, -lane_lim, lane_lim), clampf(pos.y + sin(ang) * scatter, -13.4, 4.2))
+		var p := Vector2(clampf(pos.x + cos(ang) * scatter, -lane_lim, lane_lim), _spawn_clamp_z(pos.y + sin(ang) * scatter))
 		var phase: float = float(total_spawned) * 1.37
-		var node: Node3D = _make_gem_node(p, phase)
-		combat.effects_root.add_child(node)
+		var node: Node3D = _spawn_pickup_node("gem", "gem", p, phase)
 		gems.append({
 			"node": node,
 			"pos": p,
@@ -320,8 +410,7 @@ func spawn_gold(pos: Vector2, amount: int, chunks: int = 1) -> void:
 		_spawn_seq += 1
 		var p: Vector2 = _scatter_pos(pos, i, n, 0.34)
 		var phase: float = float(_spawn_seq) * 1.61 + float(i) * 0.9
-		var node: Node3D = _make_gold_node(p, phase)
-		combat.effects_root.add_child(node)
+		var node: Node3D = _spawn_pickup_node("gold", "gold", p, phase)
 		var ang: float = TAU * float(i) / float(maxi(1, n)) + float(_spawn_seq) * 0.61
 		gold_coins.append({
 			"node": node, "pos": p, "value": share,
@@ -345,8 +434,7 @@ func spawn_material(pos: Vector2, material_id: String, count: int = 1) -> void:
 	_spawn_seq += 1
 	var p: Vector2 = _scatter_pos(pos, _spawn_seq % 4, 4, 0.42)
 	var phase: float = float(_spawn_seq) * 1.93
-	var node: Node3D = _make_shard_node(p, phase, material_id)
-	combat.effects_root.add_child(node)
+	var node: Node3D = _spawn_pickup_node("shard_" + material_id, "shard", p, phase, material_id)
 	shards.append({
 		"node": node, "pos": p, "kind": material_id, "amount": count,
 		"vel": Vector2(cos(float(_spawn_seq) * 1.7), sin(float(_spawn_seq) * 1.7)) * 1.35,
@@ -372,8 +460,7 @@ func spawn_heal(pos: Vector2, amount: float, chunks: int = 1) -> void:
 		_spawn_seq += 1
 		var p: Vector2 = _scatter_pos(pos, i, n, 0.38)
 		var phase: float = float(_spawn_seq) * 2.11
-		var node: Node3D = _make_heal_node(p, phase)
-		combat.effects_root.add_child(node)
+		var node: Node3D = _spawn_pickup_node("heal", "heal", p, phase)
 		var ang: float = TAU * float(i) / float(maxi(1, n)) + float(_spawn_seq) * 0.47
 		heal_motes.append({
 			"node": node, "pos": p, "value": share,
@@ -420,8 +507,38 @@ func _player_hurting() -> bool:
 	return bool(combat.player.alive) and float(combat.player.hp) < float(combat.player.max_hp) - 0.01
 
 
+func _random_heal_orb_amount() -> float:
+	if combat == null or combat.player == null:
+		return float(Data.HEAL_ORB_MIN_HEAL)
+	var pct_amount: float = float(combat.player.max_hp) * float(Data.HEAL_ORB_HEAL_PERCENT)
+	return maxf(float(Data.HEAL_ORB_MIN_HEAL), ceilf(pct_amount))
+
+
+## Random heal orb on non-boss kills while hurt; pity guarantees one within HEAL_ORB_PITY_KILLS.
+func _try_spawn_random_heal_orb(pos: Vector2, is_elite: bool, rolled: Dictionary) -> bool:
+	heal_orb_pity += 1
+	var chance: float = float(Data.HEAL_ORB_ELITE_CHANCE) if is_elite else float(Data.HEAL_ORB_NORMAL_CHANCE)
+	var pity: bool = heal_orb_pity >= int(Data.HEAL_ORB_PITY_KILLS)
+	if not pity and _rng.randf() >= chance:
+		return false
+	var amount: float = _random_heal_orb_amount()
+	spawn_heal(pos, amount, 1)
+	total_random_heal_orbs_spawned += 1
+	heal_orb_pity = 0
+	rolled["heal"] = amount
+	rolled["heal_chunks"] = 1
+	rolled["random_heal_orb"] = true
+	rolled["heal_pity_trigger"] = pity
+	if combat != null and combat.events != null:
+		combat.events.trigger("on_heal_orb_dropped", {
+			"position": pos, "amount": amount, "elite": is_elite, "pity": pity,
+			"total_random": total_random_heal_orbs_spawned,
+		})
+	return true
+
+
 ## Roll the drop table and spawn XP gems + rolled gold / material / heal pickups at `pos`.
-func spawn_enemy_drops(def: EnemyDefinition, pos: Vector2) -> Dictionary:
+func spawn_enemy_drops(def: EnemyDefinition, pos: Vector2, is_elite: bool = false) -> Dictionary:
 	if combat == null or def == null:
 		return {}
 	# XP gems first (identical split rules to Phase 2).
@@ -433,8 +550,12 @@ func spawn_enemy_drops(def: EnemyDefinition, pos: Vector2) -> Dictionary:
 	var mats: Dictionary = rolled.materials
 	for mid in mats.keys():
 		spawn_material(pos, str(mid), int(mats[mid]))
-	if float(rolled.heal) > 0.0 and _player_hurting():
+	var hurt: bool = _player_hurting()
+	if float(rolled.heal) > 0.0 and hurt:
 		spawn_heal(pos, float(rolled.heal), int(rolled.heal_chunks))
+		heal_orb_pity = 0
+	elif hurt and not def.boss:
+		_try_spawn_random_heal_orb(pos, is_elite, rolled)
 	return rolled
 
 
@@ -497,7 +618,7 @@ func _update_gems(delta: float, ppos: Vector2, magnet_r: float) -> void:
 					_collect_fx_t = 0.055
 					Fx.burst(combat.effects_root, Vector3(ppos.x, 1.15, ppos.y), GEM_COLOR, 4, 1.8, 0.22, 0.26, -2.5, "spark")
 					combat._sfx("xp", 1.0 + fmod(float(total_collected) * 0.03, 0.25))
-				node.queue_free()
+				_release_pickup_node(node, "gem")
 				gems.remove_at(i)
 				continue
 		else:
@@ -508,7 +629,15 @@ func _update_gems(delta: float, ppos: Vector2, magnet_r: float) -> void:
 			g.vel = vel
 			var lane_lim2: float = float(combat.get_lane_half_width()) - 0.78 if combat.has_method("get_lane_half_width") else 3.72
 			p.x = clampf(p.x, -lane_lim2, lane_lim2)
-			p.y = clampf(p.y, -13.4, 4.25)
+			if _scroll_mode():
+				# Scroll carrier drifts non-magnet pickups toward the warden; despawn/recycle past line.
+				p.y += _scroll_dz()
+				if p.y >= _despawn_z():
+					_release_pickup_node(node, "gem")
+					gems.remove_at(i)
+					continue
+			else:
+				p.y = clampf(p.y, -13.4, 4.25)
 			g.pos = p
 		# keep visual synced (bobbing + spin)
 		node.position = Vector3(p.x, 0.0, p.y)
@@ -524,6 +653,12 @@ func _pickup_spin(group: String) -> float:
 			return SHARD_SPIN_SPEED
 		_:
 			return 0.9
+
+
+func _pickup_key(group: String, g: Dictionary) -> String:
+	if group == "material":
+		return "shard_" + str(g.get("kind", "ember_shard"))
+	return group
 
 
 func _update_pickups(list: Array, delta: float, ppos: Vector2, magnet_r: float, group: String) -> void:
@@ -549,7 +684,7 @@ func _update_pickups(list: Array, delta: float, ppos: Vector2, magnet_r: float, 
 			if p.distance_to(ppos) <= float(Data.DROP_COLLECT_RADIUS):
 				g.collected = true
 				_collect_pickup(g, group, ppos)
-				node.queue_free()
+				_release_pickup_node(node, _pickup_key(group, g))
 				list.remove_at(i)
 				continue
 		else:
@@ -557,7 +692,16 @@ func _update_pickups(list: Array, delta: float, ppos: Vector2, magnet_r: float, 
 			p += vel * delta
 			vel *= exp(-5.8 * delta)
 			g.vel = vel
-			p = _clamp_floor(p)
+			if _scroll_mode():
+				p.y += _scroll_dz()
+				var lim_scr: float = _lane_lim()
+				p.x = clampf(p.x, -lim_scr, lim_scr)
+				if p.y >= _despawn_z():
+					_release_pickup_node(node, _pickup_key(group, g))
+					list.remove_at(i)
+					continue
+			else:
+				p = _clamp_floor(p)
 			g.pos = p
 		node.position = Vector3(p.x, 0.0, p.y)
 		node.rotation.y = float(g.phase) + float(g.age) * spin * (2.2 if bool(g.magnet) else 1.0)
@@ -581,7 +725,7 @@ func _collect_pickup(g: Dictionary, group: String, ppos: Vector2) -> void:
 			gold_coins_collected += 1
 			if ev != null:
 				ev.trigger("on_gold_collected", {"value": gain, "base": base_value, "total": total_gold_collected, "gold": int(combat.upgrade_manager.gold), "position": pos})
-			combat._float(Vector3(pos.x, 1.5, pos.y), "+%d G" % gain, Data.DROP_GOLD_COLOR, 2, 0.62)
+			combat._float(Vector3(pos.x, 1.5, pos.y), "+%d 金幣" % gain, Data.DROP_GOLD_COLOR, 2, 0.62)
 			if combat.hud != null and combat.hud.has_method("on_pickup_feedback"):
 				combat.hud.on_pickup_feedback("gold", gain)
 			if _gold_fx_t <= 0.0:
@@ -616,7 +760,7 @@ func _collect_pickup(g: Dictionary, group: String, ppos: Vector2) -> void:
 			total_heals_collected += 1
 			if ev != null:
 				ev.trigger("on_heal_collected", {"amount": amount_hp, "healed": healed, "hp": float(combat.player.hp), "total_healed": total_healed, "position": pos})
-			combat._float(Vector3(pos.x, 1.7, pos.y), "+%d HP" % int(round(healed)), Data.DROP_HEAL_COLOR.lightened(0.15), 2, 0.82)
+			combat._float(Vector3(pos.x, 1.7, pos.y), "+%d 生命" % int(round(healed)), Data.DROP_HEAL_COLOR.lightened(0.15), 2, 0.82)
 			if combat.hud != null and combat.hud.has_method("on_pickup_feedback"):
 				combat.hud.on_pickup_feedback("heal", int(round(healed)))
 			if _heal_fx_t <= 0.0:

@@ -3,6 +3,7 @@ extends Node3D
 ## and its original low-poly pixel visuals read from BallDefinition.
 ## No aim logic, no slot bookkeeping, no hardcoded element effects live here.
 
+const HitShape = preload("res://scripts/combat/hit_shape.gd")
 const PixelArt = preload("res://scripts/combat/pixel_art.gd")
 
 const HOVER_Y := 0.86
@@ -53,8 +54,36 @@ func launch(origin: Vector2, dir: Vector2, launch_speed: float) -> void:
 	vel = d * _launch_speed
 	position = Vector3(origin.x, HOVER_Y, origin.y)
 	finished = false
+	set_physics_process(true)
+	set_process(true)
+	visible = true
 	if runtime is Dictionary:
 		runtime["speed"] = _launch_speed
+
+
+## Scroll-mode pooling: reuse the same node (same ball definition visuals).
+func reset_for_reuse(pool_ref, runtime_ref: Dictionary) -> void:
+	configure(pool_ref, runtime_ref)
+	finished = false
+	vel = Vector2.ZERO
+	_t = 0.0
+	_phase = randf() * TAU
+	if _pivot != null:
+		_pivot.position = Vector3.ZERO
+	if _ground_glow != null:
+		_ground_glow.scale = Vector3.ONE
+	set_physics_process(true)
+	set_process(true)
+	visible = true
+
+
+func deactivate_for_pool() -> void:
+	finished = true
+	vel = Vector2.ZERO
+	visible = false
+	set_physics_process(false)
+	set_process(false)
+	runtime = {}
 
 
 func _fade_ramp(alpha_mid: float = 0.7) -> Gradient:
@@ -203,8 +232,24 @@ func _physics_process(delta: float) -> void:
 		return
 	if pool.combat == null or str(pool.combat.state) != "playing":
 		return
+	# Sub-step long frames / fast balls so a circle can never tunnel through a
+	# narrow polygon edge or clip a corner before contact is resolved.
+	var move_len: float = vel.length() * delta
+	var max_step: float = maxf(0.055, collision_radius * 0.34)
+	var steps: int = clampi(int(ceil(move_len / max_step)), 1, 16)
+	var sub_dt: float = delta / float(steps)
+	for _i in steps:
+		if finished or runtime.is_empty() or bool(runtime.get("finished", false)):
+			return
+		if not _step_motion(sub_dt):
+			return
+
+
+## Advance one short step and resolve walls, scrolling obstacles and enemy hit shapes.
+## Returns false when the ball was consumed/finished and must stop simulating.
+func _step_motion(dt: float) -> bool:
 	var pos2 := Vector2(position.x, position.z)
-	pos2 += vel * delta
+	pos2 += vel * dt
 
 	# side cliffs / walls
 	var x_limit: float = pool.get_wall_limit(collision_radius)
@@ -227,37 +272,92 @@ func _physics_process(delta: float) -> void:
 	position.x = pos2.x
 	position.z = pos2.y
 
-	# enemies (circle collision on XZ); snapshot so summons/splits spawned mid-hit are safe
+	# pooled scrolling obstacles (solid bog-stone monoliths)
+	if pool.combat != null and pool.combat.has_method("get_scroll_manager"):
+		var sm = pool.combat.get_scroll_manager()
+		if sm != null:
+			for o in sm.get_obstacles():
+				if o == null or not is_instance_valid(o):
+					continue
+				var oc := Vector2(float(o.position.x), float(o.position.z))
+				var odiff := pos2 - oc
+				var omin: float = collision_radius + float(o.radius) * 0.94
+				var od2: float = odiff.length_squared()
+				if od2 >= omin * omin:
+					continue
+				var on: Vector2 = odiff.normalized() if od2 > 0.000001 else Vector2(0, 1)
+				pos2 = oc + on * (omin + 0.025)
+				var ovn: float = vel.dot(on)
+				if ovn < 0.0:
+					vel -= (2.02 * ovn) * on
+					if vel.length() > _launch_speed * 1.08:
+						vel = vel.normalized() * _launch_speed * 1.08
+				position.x = pos2.x
+				position.z = pos2.y
+				pool.on_obstacle_bounce(self, pos2, on)
+
+	# enemies: exact convex-polygon or circle contact on XZ; snapshot so summons/splits
+	# spawned mid-hit stay safe.
 	var enemies: Array = pool.combat.get_enemies().duplicate()
 	for e in enemies:
 		if e == null or not is_instance_valid(e) or e.is_dead:
 			continue
 		var ep := Vector2(float(e.position.x), float(e.position.z))
+		var poly: PackedVector2Array = e.hit_polygon_local
+		if poly.size() >= 3:
+			var contact: Dictionary = HitShape.circle_vs_polygon(pos2 - ep, collision_radius, poly)
+			if contact.is_empty():
+				continue
+			# `n` points out of the monster toward the ball (bounce + correction).
+			var n: Vector2 = contact.get("normal", Vector2(0.0, 1.0))
+			var hit_xz: Vector2 = ep + Vector2(contact.get("point", Vector2.ZERO))
+			# Keep the callback's historical normal orientation (incoming ball -> enemy).
+			var outcome: String = pool.resolve_enemy_contact(self, e, -n, hit_xz)
+			if finished or bool(runtime.get("finished", false)):
+				return false
+			if outcome == "bounce":
+				pos2 = hit_xz + n * (collision_radius + 0.025)
+				var vn: float = vel.dot(n)
+				if vn < 0.0:
+					vel -= (2.04 * vn) * n
+					if vel.length() > _launch_speed * 1.08:
+						vel = vel.normalized() * _launch_speed * 1.08
+				if vel.length_squared() < 0.5:
+					vel = n * _launch_speed
+				position.x = pos2.x
+				position.z = pos2.y
+				break
+			elif outcome == "consumed":
+				return false
+			# "pass": piercing or on cooldown; keep flying through.
+			continue
+		# Circle-bodied monsters keep the exact original contact response.
 		var diff := ep - pos2
 		var min_d: float = collision_radius + float(e.radius)
 		var d2: float = diff.length_squared()
 		if d2 >= min_d * min_d:
 			continue
-		var n: Vector2 = diff.normalized() if d2 > 0.000001 else Vector2(0, -1)
-		var hit_xz: Vector2 = pos2.lerp(ep, 0.55)
-		var outcome: String = pool.resolve_enemy_contact(self, e, n, hit_xz)
+		var cn: Vector2 = diff.normalized() if d2 > 0.000001 else Vector2(0, -1)
+		var chit_xz: Vector2 = pos2.lerp(ep, 0.55)
+		var c_outcome: String = pool.resolve_enemy_contact(self, e, cn, chit_xz)
 		if finished or bool(runtime.get("finished", false)):
-			return
-		if outcome == "bounce":
-			pos2 = ep - n * (min_d + 0.025)
-			var vn: float = vel.dot(n)
-			if vn > 0.0:
-				vel -= (2.04 * vn) * n
+			return false
+		if c_outcome == "bounce":
+			pos2 = ep - cn * (min_d + 0.025)
+			var cvn: float = vel.dot(cn)
+			if cvn > 0.0:
+				vel -= (2.04 * cvn) * cn
 				if vel.length() > _launch_speed * 1.08:
 					vel = vel.normalized() * _launch_speed * 1.08
 			if vel.length_squared() < 0.5:
-				vel = -n * _launch_speed
+				vel = -cn * _launch_speed
 			position.x = pos2.x
 			position.z = pos2.y
 			break
-		elif outcome == "consumed":
-			return
-		# "pass": piercing or on cooldown; keep flying
+		elif c_outcome == "consumed":
+			return false
+		# "pass": piercing or on cooldown; keep flying.
+	return true
 
 
 func _process(delta: float) -> void:

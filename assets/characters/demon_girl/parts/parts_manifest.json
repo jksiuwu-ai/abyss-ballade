@@ -1,0 +1,742 @@
+{
+  "method": "manual polygon masks (SAM2Segment text segmentation unavailable: GroundingDINO dependency not installed)",
+  "source": "assets/characters/demon_girl/directions/front.png (2048x3072)",
+  "mask_space": [
+    1024,
+    1536
+  ],
+  "scale": 2,
+  "side_naming": "left/right are screen-left/screen-right in this front view",
+  "parts": {
+    "hair_back": {
+      "file": "assets/characters/demon_girl/parts/front_set/hair_back.png",
+      "description": "top hair cap + outer long hair silhouette (U-shape around face)",
+      "size": [
+        698,
+        1435
+      ],
+      "bbox_2048": [
+        733,
+        354,
+        1431,
+        1789
+      ],
+      "pivot_norm": [
+        0.53,
+        0.2
+      ],
+      "pivot_2048": [
+        1085.4,
+        614.4
+      ],
+      "pivot_local": [
+        352.4,
+        260.4
+      ],
+      "has_alpha": true
+    },
+    "hair_left": {
+      "file": "assets/characters/demon_girl/parts/front_set/hair_left.png",
+      "description": "screen-left long side lock",
+      "size": [
+        196,
+        718
+      ],
+      "bbox_2048": [
+        723,
+        1009,
+        919,
+        1727
+      ],
+      "pivot_norm": [
+        0.43,
+        0.34
+      ],
+      "pivot_2048": [
+        880.6,
+        1044.5
+      ],
+      "pivot_local": [
+        157.6,
+        35.5
+      ],
+      "has_alpha": true
+    },
+    "hair_right": {
+      "file": "assets/characters/demon_girl/parts/front_set/hair_right.png",
+      "description": "screen-right long side lock",
+      "size": [
+        196,
+        810
+      ],
+      "bbox_2048": [
+        1245,
+        979,
+        1441,
+        1789
+      ],
+      "pivot_norm": [
+        0.63,
+        0.33
+      ],
+      "pivot_2048": [
+        1290.2,
+        1013.8
+      ],
+      "pivot_local": [
+        45.2,
+        34.8
+      ],
+      "has_alpha": true
+    },
+    "horn_left": {
+      "file": "assets/characters/demon_girl/parts/front_set/horn_left.png",
+      "description": "screen-left purple curved horn",
+      "size": [
+        104,
+        282
+      ],
+      "bbox_2048": [
+        787,
+        263,
+        891,
+        545
+      ],
+      "pivot_norm": [
+        0.41,
+        0.16
+      ],
+      "pivot_2048": [
+        839.7,
+        491.5
+      ],
+      "pivot_local": [
+        52.7,
+        228.5
+      ],
+      "has_alpha": true
+    },
+    "horn_right": {
+      "file": "assets/characters/demon_girl/parts/front_set/horn_right.png",
+      "description": "screen-right purple curved horn",
+      "size": [
+        178,
+        303
+      ],
+      "bbox_2048": [
+        1223,
+        282,
+        1401,
+        585
+      ],
+      "pivot_norm": [
+        0.64,
+        0.17
+      ],
+      "pivot_2048": [
+        1310.7,
+        522.2
+      ],
+      "pivot_local": [
+        87.7,
+        240.2
+      ],
+      "has_alpha": true
+    },
+    "head_face": {
+      "file": "assets/characters/demon_girl/parts/front_set/head_face.png",
+      "description": "face with bangs, eyes, mouth and upper neck",
+      "size": [
+        462,
+        540
+      ],
+      "bbox_2048": [
+        845,
+        579,
+        1307,
+        1119
+      ],
+      "pivot_norm": [
+        0.53,
+        0.335
+      ],
+      "pivot_2048": [
+        1085.4,
+        1029.1
+      ],
+      "pivot_local": [
+        240.4,
+        450.1
+      ],
+      "has_alpha": true
+    },
+    "torso_dress": {
+      "file": "assets/characters/demon_girl/parts/front_set/torso_dress.png",
+      "description": "bodice + main skirt + waist ribbons (overlapped with sleeves/skirt shells)",
+      "size": [
+        785,
+        978
+      ],
+      "bbox_2048": [
+        691,
+        1071,
+        1476,
+        2049
+      ],
+      "pivot_norm": [
+        0.53,
+        0.43
+      ],
+      "pivot_2048": [
+        1085.4,
+        1321.0
+      ],
+      "pivot_local": [
+        394.4,
+        250.0
+      ],
+      "has_alpha": true
+    },
+    "sleeve_left": {
+      "file": "assets/characters/demon_girl/parts/front_set/sleeve_left.png",
+      "description": "screen-left wide bell sleeve",
+      "size": [
+        360,
+        596
+      ],
+      "bbox_2048": [
+        527,
+        1085,
+        887,
+        1681
+      ],
+      "pivot_norm": [
+        0.4,
+        0.37
+      ],
+      "pivot_2048": [
+        819.2,
+        1136.6
+      ],
+      "pivot_local": [
+        292.2,
+        51.6
+      ],
+      "has_alpha": true
+    },
+    "arm_left": {
+      "file": "assets/characters/demon_girl/parts/front_set/arm_left.png",
+      "description": "screen-left hand gripping the staff",
+      "size": [
+        131,
+        196
+      ],
+      "bbox_2048": [
+        490,
+        1515,
+        621,
+        1711
+      ],
+      "pivot_norm": [
+        0.29,
+        0.505
+      ],
+      "pivot_2048": [
+        593.9,
+        1551.4
+      ],
+      "pivot_local": [
+        103.9,
+        36.4
+      ],
+      "has_alpha": true
+    },
+    "sleeve_right": {
+      "file": "assets/characters/demon_girl/parts/front_set/sleeve_right.png",
+      "description": "screen-right wide bell sleeve with ruffle cuff",
+      "size": [
+        339,
+        748
+      ],
+      "bbox_2048": [
+        1265,
+        1071,
+        1604,
+        1819
+      ],
+      "pivot_norm": [
+        0.64,
+        0.37
+      ],
+      "pivot_2048": [
+        1310.7,
+        1136.6
+      ],
+      "pivot_local": [
+        45.7,
+        65.6
+      ],
+      "has_alpha": true
+    },
+    "arm_right": {
+      "file": "assets/characters/demon_girl/parts/front_set/arm_right.png",
+      "description": "screen-right open hand",
+      "size": [
+        148,
+        127
+      ],
+      "bbox_2048": [
+        1459,
+        1685,
+        1607,
+        1812
+      ],
+      "pivot_norm": [
+        0.735,
+        0.565
+      ],
+      "pivot_2048": [
+        1505.3,
+        1735.7
+      ],
+      "pivot_local": [
+        46.3,
+        50.7
+      ],
+      "has_alpha": true
+    },
+    "wing_left": {
+      "file": "assets/characters/demon_girl/parts/front_set/wing_left.png",
+      "description": "screen-left bat wing",
+      "size": [
+        370,
+        348
+      ],
+      "bbox_2048": [
+        467,
+        1039,
+        837,
+        1387
+      ],
+      "pivot_norm": [
+        0.38,
+        0.355
+      ],
+      "pivot_2048": [
+        778.2,
+        1090.6
+      ],
+      "pivot_local": [
+        311.2,
+        51.6
+      ],
+      "has_alpha": true
+    },
+    "wing_right": {
+      "file": "assets/characters/demon_girl/parts/front_set/wing_right.png",
+      "description": "screen-right bat wing",
+      "size": [
+        322,
+        512
+      ],
+      "bbox_2048": [
+        1347,
+        1039,
+        1669,
+        1551
+      ],
+      "pivot_norm": [
+        0.68,
+        0.355
+      ],
+      "pivot_2048": [
+        1392.6,
+        1090.6
+      ],
+      "pivot_local": [
+        45.6,
+        51.6
+      ],
+      "has_alpha": true
+    },
+    "skirt_back": {
+      "file": "assets/characters/demon_girl/parts/front_set/skirt_back.png",
+      "description": "inner/back skirt layer and lower hem",
+      "size": [
+        789,
+        396
+      ],
+      "bbox_2048": [
+        691,
+        1653,
+        1480,
+        2049
+      ],
+      "pivot_norm": [
+        0.53,
+        0.47
+      ],
+      "pivot_2048": [
+        1085.4,
+        1443.8
+      ],
+      "pivot_local": [
+        394.4,
+        -209.2
+      ],
+      "has_alpha": true
+    },
+    "skirt_front": {
+      "file": "assets/characters/demon_girl/parts/front_set/skirt_front.png",
+      "description": "central ruffled front skirt",
+      "size": [
+        708,
+        350
+      ],
+      "bbox_2048": [
+        733,
+        1623,
+        1441,
+        1973
+      ],
+      "pivot_norm": [
+        0.53,
+        0.525
+      ],
+      "pivot_2048": [
+        1085.4,
+        1612.8
+      ],
+      "pivot_local": [
+        352.4,
+        -10.2
+      ],
+      "has_alpha": true
+    },
+    "skirt_side_left": {
+      "file": "assets/characters/demon_girl/parts/front_set/skirt_side_left.png",
+      "description": "screen-left asymmetric long skirt tail",
+      "size": [
+        248,
+        460
+      ],
+      "bbox_2048": [
+        619,
+        1653,
+        867,
+        2113
+      ],
+      "pivot_norm": [
+        0.375,
+        0.555
+      ],
+      "pivot_2048": [
+        768.0,
+        1705.0
+      ],
+      "pivot_local": [
+        149.0,
+        52.0
+      ],
+      "has_alpha": true
+    },
+    "skirt_side_right": {
+      "file": "assets/characters/demon_girl/parts/front_set/skirt_side_right.png",
+      "description": "screen-right asymmetric long skirt tail",
+      "size": [
+        222,
+        423
+      ],
+      "bbox_2048": [
+        1285,
+        1653,
+        1507,
+        2076
+      ],
+      "pivot_norm": [
+        0.675,
+        0.555
+      ],
+      "pivot_2048": [
+        1382.4,
+        1705.0
+      ],
+      "pivot_local": [
+        97.4,
+        52.0
+      ],
+      "has_alpha": true
+    },
+    "leg_left": {
+      "file": "assets/characters/demon_girl/parts/front_set/leg_left.png",
+      "description": "screen-left thigh + black thigh-high stocking",
+      "size": [
+        196,
+        504
+      ],
+      "bbox_2048": [
+        865,
+        1899,
+        1061,
+        2403
+      ],
+      "pivot_norm": [
+        0.47,
+        0.625
+      ],
+      "pivot_2048": [
+        962.6,
+        1920.0
+      ],
+      "pivot_local": [
+        97.6,
+        21.0
+      ],
+      "has_alpha": true
+    },
+    "leg_right": {
+      "file": "assets/characters/demon_girl/parts/front_set/leg_right.png",
+      "description": "screen-right thigh + black thigh-high stocking",
+      "size": [
+        228,
+        534
+      ],
+      "bbox_2048": [
+        1049,
+        1899,
+        1277,
+        2433
+      ],
+      "pivot_norm": [
+        0.565,
+        0.625
+      ],
+      "pivot_2048": [
+        1157.1,
+        1920.0
+      ],
+      "pivot_local": [
+        108.1,
+        21.0
+      ],
+      "has_alpha": true
+    },
+    "boot_left": {
+      "file": "assets/characters/demon_girl/parts/front_set/boot_left.png",
+      "description": "screen-left strap boot",
+      "size": [
+        165,
+        325
+      ],
+      "bbox_2048": [
+        906,
+        2363,
+        1071,
+        2688
+      ],
+      "pivot_norm": [
+        0.478,
+        0.785
+      ],
+      "pivot_2048": [
+        978.9,
+        2411.5
+      ],
+      "pivot_local": [
+        72.9,
+        48.5
+      ],
+      "has_alpha": true
+    },
+    "boot_right": {
+      "file": "assets/characters/demon_girl/parts/front_set/boot_right.png",
+      "description": "screen-right strap boot",
+      "size": [
+        185,
+        325
+      ],
+      "bbox_2048": [
+        1039,
+        2391,
+        1224,
+        2716
+      ],
+      "pivot_norm": [
+        0.568,
+        0.795
+      ],
+      "pivot_2048": [
+        1163.3,
+        2442.2
+      ],
+      "pivot_local": [
+        124.3,
+        51.2
+      ],
+      "has_alpha": true
+    },
+    "bow_nape": {
+      "file": "assets/characters/demon_girl/parts/front_set/bow_nape.png",
+      "description": "front substitute for nape bow: neck ribbon/choker",
+      "size": [
+        190,
+        164
+      ],
+      "bbox_2048": [
+        995,
+        979,
+        1185,
+        1143
+      ],
+      "pivot_norm": [
+        0.53,
+        0.34
+      ],
+      "pivot_2048": [
+        1085.4,
+        1044.5
+      ],
+      "pivot_local": [
+        90.4,
+        65.5
+      ],
+      "has_alpha": true
+    },
+    "bow_waist": {
+      "file": "assets/characters/demon_girl/parts/front_set/bow_waist.png",
+      "description": "black waist bow with ribbon tails",
+      "size": [
+        330,
+        336
+      ],
+      "bbox_2048": [
+        917,
+        1315,
+        1247,
+        1651
+      ],
+      "pivot_norm": [
+        0.515,
+        0.445
+      ],
+      "pivot_2048": [
+        1054.7,
+        1367.0
+      ],
+      "pivot_local": [
+        137.7,
+        52.0
+      ],
+      "has_alpha": true
+    },
+    "cross_left": {
+      "file": "assets/characters/demon_girl/parts/front_set/cross_left.png",
+      "description": "screen-left hanging cross charm",
+      "size": [
+        111,
+        225
+      ],
+      "bbox_2048": [
+        712,
+        1931,
+        823,
+        2156
+      ],
+      "pivot_norm": [
+        0.378,
+        0.642
+      ],
+      "pivot_2048": [
+        774.1,
+        1972.2
+      ],
+      "pivot_local": [
+        62.1,
+        41.2
+      ],
+      "has_alpha": true
+    },
+    "cross_right": {
+      "file": "assets/characters/demon_girl/parts/front_set/cross_right.png",
+      "description": "screen-right hanging cross charm",
+      "size": [
+        122,
+        220
+      ],
+      "bbox_2048": [
+        1287,
+        1991,
+        1409,
+        2211
+      ],
+      "pivot_norm": [
+        0.655,
+        0.665
+      ],
+      "pivot_2048": [
+        1341.4,
+        2042.9
+      ],
+      "pivot_local": [
+        54.4,
+        51.9
+      ],
+      "has_alpha": true
+    },
+    "staff": {
+      "file": "assets/characters/demon_girl/parts/front_set/staff.png",
+      "description": "black staff shaft + claw head + pink gem; orb ellipse cut out so orb_glow is independent",
+      "size": [
+        682,
+        2143
+      ],
+      "bbox_2048": [
+        172,
+        581,
+        854,
+        2724
+      ],
+      "pivot_norm": [
+        0.285,
+        0.505
+      ],
+      "pivot_2048": [
+        583.7,
+        1551.4
+      ],
+      "pivot_local": [
+        411.7,
+        970.4
+      ],
+      "has_alpha": true
+    },
+    "orb_glow": {
+      "file": "assets/characters/demon_girl/parts/front_set/orb_glow.png",
+      "description": "glowing magenta staff orb + soft additive glow, separated from staff",
+      "size": [
+        354,
+        450
+      ],
+      "bbox_2048": [
+        176,
+        624,
+        530,
+        1074
+      ],
+      "pivot_norm": [
+        0.1719,
+        0.276
+      ],
+      "pivot_2048": [
+        352,
+        848
+      ],
+      "pivot_local": [
+        176,
+        224
+      ],
+      "has_alpha": true,
+      "additive_glow": true
+    }
+  }
+}

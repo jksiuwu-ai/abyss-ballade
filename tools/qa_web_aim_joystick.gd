@@ -50,10 +50,8 @@ func _run() -> void:
 	_player = _combat.player
 	_combat.start_run("wanderer")
 	_combat.events.allow_random_crits = false
-	_combat.wave_active = false
-	_combat.spawn_queue.clear()
-	_combat.intermission = 0.0
-	_combat.pending_next = -1
+	if _combat.stage_director != null:
+		_combat.stage_director.set_director_paused(true)
 	for e in _combat.enemies.duplicate():
 		e.queue_free()
 	_combat.enemies.clear()

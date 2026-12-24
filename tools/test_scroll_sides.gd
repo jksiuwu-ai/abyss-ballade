@@ -1,0 +1,142 @@
+extends SceneTree
+## Scroll-mode side scenery acceptance test: pooled layout intact, decorative meshes stay
+## outside the playable lane, far parallax layer wraps, no fake collision is introduced.
+
+var _pass: int = 0
+var _fail: int = 0
+var _scene
+var _combat
+var _arena
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _check(cond: bool, label: String, detail: String = "") -> void:
+	if cond:
+		_pass += 1
+		print("PASS ", label, (" | " + detail) if detail != "" else "")
+	else:
+		_fail += 1
+		print("FAIL ", label, (" | " + detail) if detail != "" else "")
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _node_min_abs_x(node: Node3D) -> float:
+	var worst: float = 999.0
+	var stack: Array = [node]
+	while not stack.is_empty():
+		var cur = stack.pop_back()
+		if cur is MeshInstance3D:
+			var mi := cur as MeshInstance3D
+			var aabb: AABB = mi.get_aabb()
+			var xf: Transform3D = _arena._scroll_root.global_transform.affine_inverse() * mi.global_transform
+			for i in 8:
+				var corner: Vector3 = aabb.position + Vector3(aabb.size.x * float(i & 1), aabb.size.y * float((i >> 1) & 1), aabb.size.z * float((i >> 2) & 1))
+				var p: Vector3 = xf * corner
+				worst = minf(worst, absf(p.x))
+		for ch in cur.get_children():
+			stack.append(ch)
+	return worst
+
+
+func _run() -> void:
+	var packed: PackedScene = load("res://scenes/combat/combat_scene.tscn")
+	_scene = packed.instantiate()
+	root.add_child(_scene)
+	current_scene = _scene
+	await _frames(2)
+	_combat = _scene
+	_arena = _combat.arena
+	_combat.start_run("wanderer")
+	_combat.set_layout_mode("scroll")
+	await _frames(3)
+
+	_check(_arena.is_scroll_layout() and _arena._scroll_tiles.size() == 7, "scroll_mode_uses_7_tile_pool")
+	_check(_arena._scroll_bg_tiles.size() == 7, "existing_near_parallax_layer_kept_7")
+	_check(_arena._scroll_far_tiles.size() == 7, "new_far_parallax_layer_has_7_tiles")
+	_check(_arena.SCROLL_SIDE_VARIANTS == 5, "five_side_scenery_variants")
+
+	var batch_ok: bool = true
+	var batch_count: int = 0
+	var batch_names: Dictionary = {}
+	for tile in _arena._scroll_tiles:
+		for side_name in ["SideBatch_L", "SideBatch_R"]:
+			var b = tile.get_node_or_null(side_name)
+			if b == null or not (b is MeshInstance3D) or b.mesh == null or b.mesh.get_surface_count() == 0:
+				batch_ok = false
+			else:
+				batch_count += 1
+				batch_names[str(b.name)] = true
+	_check(batch_ok and batch_count == 14, "one_merged_static_batch_per_flank_per_tile", "count=%d" % batch_count)
+
+	# Every new decorative mesh must stay beyond the inner cliff foot (outside lane + curb).
+	var prefixes: Array = ["SideBatch_", "SideCrystal", "Banner", "Lantern", "FarSilhouettes", "FarBeacon"]
+	var min_x: float = 999.0
+	var min_node: String = ""
+	var checked: int = 0
+	for tile in _arena._scroll_tiles:
+		for ch in tile.get_children():
+			var nm: String = str(ch.name)
+			var is_decor: bool = false
+			for px in prefixes:
+				if nm.begins_with(str(px)):
+					is_decor = true
+					break
+			if not is_decor:
+				continue
+			if ch is Node3D:
+				var mx: float = _node_min_abs_x(ch as Node3D)
+				checked += 1
+				if mx < min_x:
+					min_x = mx
+					min_node = nm
+	for far in _arena._scroll_far_tiles:
+		var fx: float = _node_min_abs_x(far)
+		checked += 1
+		if fx < min_x:
+			min_x = fx
+			min_node = str(far.name)
+	_check(checked > 20 and min_x >= 7.15, "all_side_scenery_stays_outside_playable_lane", "checked=%d min_abs_x=%.3f node=%s" % [checked, min_x, min_node])
+
+	var collisions: Array = _arena._scroll_root.find_children("*", "CollisionObject3D", true, false)
+	_check(collisions.is_empty(), "side_scenery_adds_no_physics_collision")
+	_check(_arena._scroll_root.find_child("FogCurtain", true, false) == null, "no_fog_curtain_added")
+	var wall_root = _arena._scroll_root.get_node_or_null("ScrollEnergyWall")
+	_check(wall_root != null and wall_root.get_child_count() == 0, "top_boundary_marker_still_has_no_visuals")
+
+	# Verify far layer wraps continuously over 60 seconds of forward scroll.
+	var prev_far: Array = []
+	for far in _arena._scroll_far_tiles:
+		prev_far.append(float(far.position.z))
+	var far_ok: bool = true
+	var far_span_ok: bool = true
+	for step in 3600:
+		_arena.advance_scroll(0.11, 0.0)
+		if step % 60 == 0:
+			for far in _arena._scroll_far_tiles:
+				var fz: float = float(far.position.z)
+				if fz > 12.001 or fz < 12.0 - _arena.SCROLL_POOL_SPAN - 0.001:
+					far_span_ok = false
+	_check(far_span_ok and _arena._scroll_far_tiles.size() == 7, "far_layer_stays_inside_64_4u_wrap_ring")
+
+	# Animated pieces exist and are registered for motion.
+	var lantern_nodes: Array = []
+	var banner_nodes: Array = []
+	for sp in _arena._spin_nodes:
+		if str(sp.get("type", "")) == "lantern":
+			lantern_nodes.append(sp)
+		elif str(sp.get("type", "")) == "banner":
+			banner_nodes.append(sp)
+	_check(lantern_nodes.size() >= 1 and banner_nodes.size() >= 4, "lanterns_and_banners_registered_for_sway", "lanterns=%d banners=%d" % [lantern_nodes.size(), banner_nodes.size()])
+	_check(_arena._scroll_dust_nodes.size() == 2, "two_side_only_mote_emitters_built")
+
+	print("SCROLL_SIDES_RESULT pass=%d fail=%d" % [_pass, _fail])
+	_combat.queue_free()
+	await _frames(1)
+	quit(1 if _fail > 0 else 0)

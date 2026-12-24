@@ -1,0 +1,32 @@
+ABYSS BALLADE — VESPER true-3D rebuild gate summary (2026-12-25, hair blade-sheet pass)
+========================================================================================
+All headless gates exit=0, 0 FAIL, 0 SCRIPT ERROR (current working tree):
+
+test_vesper3d.gd        VESPER3D_RESULT pass=243 fail=0
+test_cutout_2d.gd       CUTOUT_2D_RESULT pass=323 fail=0
+test_vesper_facing.gd   VESPER_FACING_RESULT pass=114 fail=0
+test_combat_hud_layout  COMBAT_HUD_LAYOUT_RESULT pass=46 fail=0
+test_web_joystick.gd    WEB_AIM_JOYSTICK_RESULT pass=82 fail=0
+test_phase1.gd          PHASE1_RESULT pass=46 fail=0
+test_phase2.gd          PHASE2_RESULT pass=166 fail=0
+test_phase3.gd          PHASE3_RESULT pass=137 fail=0
+test_phase4.gd          PHASE4_RESULT pass=130 fail=0
+test_phase5.gd          PHASE5_RESULT pass=219 fail=0
+test_arena_bounds.gd    ARENA_BOUNDS_RESULT pass=30 fail=0
+input_melee_test.gd     INPUT_TEST moved_right=true moved_left=true nova_ok=true / MELEE_TEST took_damage=true
+playtest.gd             PLAYTEST_RESULT time=12.0 state=playing hp=100 fired=11 catches=2 misses=6 kills=3 active=3
+
+Asset numbers (build_stats.json):
+  HD  : 91,206 tris / 48,262 verts / GLB 3,272,404 bytes   (Hair: 15,842 verts / 30,856 tris)
+  Web : 27,163 tris / 15,589 verts / GLB 1,187,936 bytes   (Hair:  4,546 verts /  8,331 tris; decimate Hair 0.27)
+  43 bones / 4 clips (idle 72f, run 20f, cast 27f, hit 15f @30fps) / 11 materials / 17 surfaces
+
+Runtime QA (qa_vesper3d.gd, 1280x720, 180 frames, GL Compatibility, RTX 5090 D):
+  3D HD   (91,206 tris): 3.28 ms/frame (~305.1 FPS)
+  3D Web  (27,163 tris): 3.23 ms/frame (~309.6 FPS)
+  2D v2   cutout      : 3.50 ms/frame (~286.1 FPS)
+  Captured: 34 PNG + 6 contact sheets + qa_meta.json
+
+Web export (temp dir only, not deployed, build/web untouched):
+  godot --headless --path . --export-release "Web" <out>/index.html  -> exit 0
+  index.pck 38.0 MB (38,924 KB); contains vesper3d_web, vesper3d_hd, vesper3d_cel, hair_sheen

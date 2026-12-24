@@ -1,0 +1,36 @@
+{
+  "schema": "abyss_ballade.turnaround_selection.v2",
+  "source": "docs/reference/demon_girl_turnaround_sheet.png (user-supplied 2000x2000 Nano Banana 3 6-panel sheet, saved from conversation upload)",
+  "layout": [
+    "aim_-72",
+    "aim_0",
+    "aim_+72",
+    "aim_-40",
+    "front",
+    "aim_+40"
+  ],
+  "bin_keys_deg": [
+    -72.0,
+    -40.0,
+    0.0,
+    40.0,
+    72.0
+  ],
+  "combat_views": [
+    "aim_-72",
+    "aim_-40",
+    "aim_0",
+    "aim_+40",
+    "aim_+72"
+  ],
+  "front_reference": "front (not used as a combat aim bin)",
+  "cells_rgba_dir": "assets/characters/demon_girl/turnaround_v2/cells_rgba/",
+  "normalized_dir": "assets/characters/demon_girl/turnaround_v2/normalized/",
+  "rig_views_dir": "assets/characters/demon_girl/parts/views/",
+  "contact_sheet": "assets/characters/demon_girl/turnaround_v2/cells_contact_sheet.png",
+  "matte": "ComfyUI BiRefNetRMBG BiRefNet-general, refine_foreground=true, Alpha, connected-component cleanup",
+  "notes": [
+    "All 5 rear views keep the black staff in her anatomical right hand on the viewer's right; the front view has staff on viewer's left.",
+    "Direction keys are -72/-40/0/+40/+72 deg; switch thresholds ?56/?20 with 3 deg hysteresis; exactly one view visible at a time."
+  ]
+}

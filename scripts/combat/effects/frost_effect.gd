@@ -31,4 +31,4 @@ func on_event(_event_id: String, payload: Dictionary) -> void:
 	var pos := Vector3(float(enemy.position.x), 0.7, float(enemy.position.z))
 	Fx.burst(combat.effects_root, pos, Color("#bdf5ff"), 8, 2.2, 0.26, 0.4, -2.0, "spark")
 	Fx.ring_pulse(combat.effects_root, Vector3(pos.x, 0.06, pos.z), Color("#7fe8ff"), 1.15, 0.32, 0.25, 0.75)
-	combat._float(Vector3(pos.x, float(enemy.bar_height) + 0.6, pos.z), "FROZEN", Color("#9beeff"), 1, 0.6)
+	combat._float(Vector3(pos.x, float(enemy.bar_height) + 0.6, pos.z), "凍結", Color("#9beeff"), 1, 0.6)

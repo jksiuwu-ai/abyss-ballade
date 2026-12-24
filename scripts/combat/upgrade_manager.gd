@@ -164,8 +164,8 @@ func _make_ball_card(card_type: String, def: BallDefinition, target_level: int, 
 		"tagline": def.description, "color": def.color, "ring_color": def.ring_color,
 		"card_type": "ball_new" if is_new else "ball_upgrade",
 		"is_new": is_new, "target_level": target_level, "slot_index": slot_index,
-		"level_label": "LV 1" if is_new else "LV %d > LV %d" % [target_level - 1, target_level],
-		"tag": "NEW SPECIAL" if is_new else "UPGRADE SPECIAL",
+		"level_label": "等級 1" if is_new else "等級 %d > 等級 %d" % [target_level - 1, target_level],
+		"tag": "新特殊球" if is_new else "特殊球升級",
 		"text": def.level_note_for(target_level),
 	}
 
@@ -178,8 +178,8 @@ func _make_passive_card(card_type: String, def: PassiveDefinition, target_level:
 		"tagline": def.tagline, "color": def.color, "ring_color": def.color,
 		"card_type": "passive_new" if is_new else "passive_upgrade",
 		"is_new": is_new, "target_level": target_level, "slot_index": slot_index,
-		"level_label": "LV 1" if is_new else "LV %d > LV %d" % [target_level - 1, target_level],
-		"tag": "NEW RELIC" if is_new else "UPGRADE RELIC",
+		"level_label": "等級 1" if is_new else "等級 %d > 等級 %d" % [target_level - 1, target_level],
+		"tag": "新遺物" if is_new else "遺物升級",
 		"text": def.text_for_level(target_level),
 	}
 

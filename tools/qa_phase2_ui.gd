@@ -46,9 +46,8 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	_combat = _scene
-	_combat.wave_active = false
-	_combat.spawn_queue.clear()
-	_combat.intermission = 0.0
+	if _combat.stage_director != null:
+		_combat.stage_director.set_director_paused(true)
 	await create_timer(0.2).timeout
 
 	# 1) Character select (normal launch state)
@@ -58,8 +57,8 @@ func _run() -> void:
 
 	# 2) Start Run & draft overlay
 	_combat.start_run("wanderer")
-	_combat.wave_active = false
-	_combat.spawn_queue.clear()
+	if _combat.stage_director != null:
+		_combat.stage_director.set_director_paused(true)
 	_combat.events.allow_random_crits = false
 	await create_timer(0.2).timeout
 	_combat.upgrade_manager.add_xp(_combat.upgrade_manager.xp_to_next)
@@ -74,8 +73,8 @@ func _run() -> void:
 
 	# 3) Live gameplay HUD: 4 specials + 4 passives + statuses + damage numbers
 	_combat.start_run("wanderer")
-	_combat.wave_active = false
-	_combat.spawn_queue.clear()
+	if _combat.stage_director != null:
+		_combat.stage_director.set_director_paused(true)
 	_combat.events.allow_random_crits = false
 	var pool = _combat.ball_pool
 	var ids := ["serrated", "frost", "venom", "bomb"]

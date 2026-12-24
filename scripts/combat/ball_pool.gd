@@ -23,6 +23,7 @@ var enabled: bool = true
 var total_fired: int = 0
 
 var _uid_counter: int = 1
+var _free_balls: Dictionary = {}  # ball def id -> Array of hidden pooled ball nodes (scroll mode)
 
 
 # ---------------------------------------------------------------------------
@@ -131,6 +132,52 @@ func _clear_nodes_only() -> void:
 	for slot in small_slots:
 		slot["runtime"] = {}
 	temp_balls.clear()
+	_flush_ball_pool()
+
+
+func _pool_enabled() -> bool:
+	return combat != null and combat.has_method("is_scroll_mode") and bool(combat.is_scroll_mode())
+
+
+func _take_pooled_ball(def_id: String):
+	var arr = _free_balls.get(def_id, [])
+	while not arr.is_empty():
+		var b = arr.pop_back()
+		if b != null and is_instance_valid(b):
+			return b
+	return null
+
+
+func _store_pooled_ball(node, def_id: String) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	if node.has_method("deactivate_for_pool"):
+		node.deactivate_for_pool()
+	else:
+		node.visible = false
+		node.set_physics_process(false)
+		node.set_process(false)
+	var arr: Array = _free_balls.get(def_id, [])
+	if arr.size() < 32:
+		arr.append(node)
+		_free_balls[def_id] = arr
+	else:
+		node.queue_free()
+
+
+func _flush_ball_pool() -> void:
+	for k in _free_balls.keys():
+		for b in _free_balls[k]:
+			if b != null and is_instance_valid(b):
+				b.queue_free()
+	_free_balls.clear()
+
+
+func pooled_ball_count() -> int:
+	var n: int = 0
+	for k in _free_balls.keys():
+		n += (_free_balls[k] as Array).size()
+	return n
 
 
 func _free_runtime_node(rt) -> void:
@@ -139,7 +186,11 @@ func _free_runtime_node(rt) -> void:
 		var node = rt.get("node", null)
 		if node != null and is_instance_valid(node):
 			node.set("finished", true)
-			node.queue_free()
+			if _pool_enabled() and rt.get("def", null) != null and node is Node3D:
+				var def_id: String = str(rt.def.id)
+				_store_pooled_ball(node, def_id)
+			else:
+				node.queue_free()
 		rt["node"] = null
 
 
@@ -164,6 +215,7 @@ func clear_active() -> void:
 	for rt3 in temp_balls:
 		_free_runtime_node(rt3)
 	temp_balls.clear()
+	_flush_ball_pool()
 	fire_timer = 0.0
 
 
@@ -238,7 +290,7 @@ func _poll_slots(slots: Array[Dictionary], kind: String) -> void:
 		if bool(rt.get("armed", false)) and dist <= catch_r:
 			_finish_caught(slot, kind, rt)
 			continue
-		if pos2.y > float(combat.BALL_MISS_Z):
+		if pos2.y > get_miss_z():
 			_finish_lost(slot, kind, rt, pos2)
 
 
@@ -261,7 +313,7 @@ func _poll_temp_balls() -> void:
 			_free_runtime_node(rt)
 			temp_balls.remove_at(i)
 			continue
-		if pos2.y > float(combat.BALL_MISS_Z):
+		if pos2.y > get_miss_z():
 			rt["finished"] = true
 			events.trigger("on_ball_expired", _payload(rt, "temp", {"reason": "bottom_miss", "position": pos2}))
 			_free_runtime_node(rt)
@@ -351,9 +403,13 @@ func _spawn_ball(kind: String, def: BallDefinition, inst: BallInstance, slot: Di
 		"fired_at": clock,
 		"effect_state": {},
 	}
-	var ball = BallScene.instantiate()
-	ball.configure(self, rt)
-	combat.balls_root.add_child(ball)
+	var ball = _take_pooled_ball(str(def.id)) if _pool_enabled() else null
+	if ball != null:
+		ball.reset_for_reuse(self, rt)
+	else:
+		ball = BallScene.instantiate()
+		ball.configure(self, rt)
+		combat.balls_root.add_child(ball)
 	ball.launch(origin, dir, speed)
 	rt["node"] = ball
 	total_fired += 1
@@ -435,7 +491,13 @@ func resolve_enemy_contact(ball_node, enemy, normal: Vector2, hit_xz: Vector2) -
 	var applied: float = float(enemy.take_damage_info(info))
 	var pop_color: Color = def.color.lightened(0.18)
 	var pop_text: String = str(int(round(applied))) + ("!" if bool(info.is_critical) else "")
-	_float(Vector3(enemy_pos_before.x, float(enemy.bar_height) * 0.9 + 0.15, enemy_pos_before.z), pop_text, Color("#ffe06a") if bool(info.is_critical) else pop_color, 2, 0.62)
+	# Display-only damage category: warm-white physical, gold crit, purple/magenta magic.
+	var d_tags: Array = def.tags
+	var physical_hit: bool = d_tags.has("small") or d_tags.has("slash") or (d_tags.has("heavy") and not d_tags.has("bomb") and not d_tags.has("fusion"))
+	var pop_kind: String = "normal" if physical_hit else "magic"
+	if bool(info.is_critical):
+		pop_kind = "crit"
+	_float(Vector3(enemy_pos_before.x, float(enemy.bar_height) * 0.9 + 0.15, enemy_pos_before.z), pop_text, pop_color, 2, 0.62, pop_kind)
 	Fx.hit_spark(combat.effects_root, Vector3(hit_xz.x, 0.78, hit_xz.y), def.color, 8, def.id == "bomb" or def.id == "heavy")
 	Fx.ring_pulse(combat.effects_root, Vector3(hit_xz.x, 0.055, hit_xz.y), def.ring_color, 0.62, 0.25, 0.3, 0.55)
 	combat.add_shake(0.055 if def.id != "bomb" else 0.09)
@@ -506,9 +568,13 @@ func spawn_temp_ball(origin: Vector2, dir: Vector2, owner_uid: int = -1) -> bool
 		"temp": true,
 		"owner_uid": owner_uid,
 	}
-	var ball = BallScene.instantiate()
-	ball.configure(self, rt)
-	combat.balls_root.add_child(ball)
+	var ball = _take_pooled_ball(str(def.id)) if _pool_enabled() else null
+	if ball != null:
+		ball.reset_for_reuse(self, rt)
+	else:
+		ball = BallScene.instantiate()
+		ball.configure(self, rt)
+		combat.balls_root.add_child(ball)
 	ball.launch(origin, dir2, speed)
 	rt["node"] = ball
 	temp_balls.append(rt)
@@ -536,6 +602,25 @@ func on_wall_bounce(ball_node, pos2: Vector2, normal: Vector2) -> void:
 	}))
 
 
+## Solid lane obstacle bounce (scroll mode). Kept separate from wall events so the
+## top energy-boundary flash only reacts to real top-wall bounces.
+func on_obstacle_bounce(ball_node, pos2: Vector2, normal: Vector2) -> void:
+	if combat == null:
+		return
+	var rt = ball_node.runtime
+	if not (rt is Dictionary) or rt.is_empty():
+		return
+	var def: BallDefinition = rt.def
+	var hit_world := Vector3(pos2.x, 0.78, pos2.y)
+	Fx.burst(combat.effects_root, hit_world, def.ring_color, 8, 2.3, 0.26, 0.3, -2.0, "spark")
+	Fx.ring_pulse(combat.effects_root, Vector3(pos2.x, 0.055, pos2.y), Color("#b98cff"), 0.78, 0.28, 0.32, 0.65)
+	combat.add_shake(0.045)
+	combat._sfx("bounce", 0.78 + randf() * 0.2)
+	events.trigger("on_obstacle_bounce", _payload(rt, str(rt.kind), {
+		"normal": normal, "position": pos2, "world_position": hit_world,
+	}))
+
+
 # ---------------------------------------------------------------------------
 # End states
 # ---------------------------------------------------------------------------
@@ -551,6 +636,10 @@ func _finish_caught(slot: Dictionary, kind: String, rt: Dictionary) -> void:
 	slot["flash"] = 0.35
 	if kind == "special" and slot.get("instance", null) == null:
 		slot["state"] = "empty"
+	# Scroll mode: catching near the player refunds the global fire gate so the next
+	# ready ball launches immediately ("catch = immediate fire, no cooldown").
+	if _pool_enabled():
+		fire_timer = 0.0
 	var pp := Vector3(combat.player.position.x, 0.0, combat.player.position.z)
 	catches += 1
 	combat.catches = catches
@@ -561,7 +650,7 @@ func _finish_caught(slot: Dictionary, kind: String, rt: Dictionary) -> void:
 	Fx.glow_flash(combat.effects_root, Vector3(pp.x, 1.45, pp.z - 0.1), def.color, 1.4, 0.24, 0.38, 1.0, true)
 	combat.player.on_caught_ball()
 	combat.add_score(5)
-	_float(Vector3(pp.x, 2.95, pp.z), "CAUGHT +5", def.color.lightened(0.25), 2, 0.65)
+	_float(Vector3(pp.x, 2.95, pp.z), "接球 +5", def.color.lightened(0.25), 2, 0.65)
 	combat._sfx("catch", def.sfx_pitch)
 
 
@@ -604,9 +693,9 @@ func _consume_ball(rt: Dictionary, pos2: Vector2) -> void:
 	events.trigger("on_ball_expired", _payload(rt, str(rt.kind), {"reason": "consumed", "position": pos2}))
 
 
-func _float(world_pos: Vector3, text: String, color: Color, scale: int = 2, duration: float = 0.7) -> void:
+func _float(world_pos: Vector3, text: String, color: Color, scale: int = 2, duration: float = 0.7, kind: String = "") -> void:
 	if combat != null and combat.has_method("_float"):
-		combat._float(world_pos, text, color, scale, duration)
+		combat._float(world_pos, text, color, scale, duration, kind)
 
 
 # ---------------------------------------------------------------------------
@@ -618,7 +707,15 @@ func get_wall_limit(radius: float = 0.36) -> float:
 
 
 func get_top_limit(radius: float = 0.36) -> float:
-	return float(combat.BALL_TOP_Z) + radius
+	var top_z: float = float(combat.get_ball_top_z()) if combat != null and combat.has_method("get_ball_top_z") else float(combat.BALL_TOP_Z)
+	return top_z + radius
+
+
+## Bottom return/miss line. Scroll mode follows the player; fixed mode keeps BALL_MISS_Z.
+func get_miss_z() -> float:
+	if combat != null and combat.has_method("get_ball_miss_z"):
+		return float(combat.get_ball_miss_z())
+	return float(combat.BALL_MISS_Z) if combat != null else 6.3
 
 
 func build_aim_preview(origin: Vector2, dir: Vector2, radius: float = Data.AIM_PREVIEW_RADIUS, max_bounces: int = Data.AIM_PREVIEW_BOUNCES) -> PackedVector2Array:
@@ -630,7 +727,7 @@ func build_aim_preview(origin: Vector2, dir: Vector2, radius: float = Data.AIM_P
 	var d: Vector2 = dir.normalized()
 	var limit: float = get_wall_limit(radius)
 	var top_z: float = get_top_limit(radius)
-	var bottom_z: float = float(combat.BALL_MISS_Z)
+	var bottom_z: float = get_miss_z()
 	for _step in maxi(1, max_bounces):
 		var best_t: float = INF
 		var best_n := Vector2.ZERO
@@ -669,7 +766,7 @@ func get_hud_slots() -> Array:
 	for slot in special_slots:
 		var inst: BallInstance = slot.get("instance", null)
 		if inst == null or inst.definition == null:
-			out.append({"empty": true, "name": "EMPTY", "color": Color("#4d5680"), "ring_color": Color("#4d5680"), "state": "empty", "label": "EMPTY SLOT", "ratio": 0.0, "active": false, "flash": 0.0, "level": 0, "kind": ""})
+			out.append({"empty": true, "name": "空", "color": Color("#4d5680"), "ring_color": Color("#4d5680"), "state": "empty", "label": "空球槽", "ratio": 0.0, "active": false, "flash": 0.0, "level": 0, "kind": ""})
 			continue
 		var def: BallDefinition = inst.definition
 		var st: String = str(slot.get("state", "ready"))
@@ -677,16 +774,16 @@ func get_hud_slots() -> Array:
 		var ratio: float = 0.0
 		var active: bool = st == "in_flight"
 		if st == "ready":
-			label = "CAUGHT!" if float(slot.get("flash", 0.0)) > 0.0 else "READY"
+			label = "接球！" if float(slot.get("flash", 0.0)) > 0.0 else "就緒"
 			ratio = 1.0
 		elif st == "in_flight":
-			label = "IN FLIGHT"
+			label = "飛行中"
 			ratio = 1.0
 		elif st == "reloading":
-			label = "RELOAD %.1fS" % float(slot.get("timer_left", 0.0))
+			label = "裝填 %.1f 秒" % float(slot.get("timer_left", 0.0))
 			ratio = 1.0 - clampf(float(slot.get("timer_left", 0.0)) / maxf(0.001, float(slot.get("timer_total", 1.0))), 0.0, 1.0)
 		elif st == "cooldown":
-			label = "COOLDOWN %.1fS" % float(slot.get("timer_left", 0.0))
+			label = "冷卻 %.1f 秒" % float(slot.get("timer_left", 0.0))
 			ratio = 1.0 - clampf(float(slot.get("timer_left", 0.0)) / maxf(0.001, float(slot.get("timer_total", 1.0))), 0.0, 1.0)
 		out.append({
 			"empty": false,

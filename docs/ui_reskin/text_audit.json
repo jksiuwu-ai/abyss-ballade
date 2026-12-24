@@ -1,0 +1,26 @@
+{
+  "01_hud_clean": {
+    "out_of_screen": [],
+    "text_count": 120
+  },
+  "02_hud_low_hp": {
+    "out_of_screen": [],
+    "text_count": 100
+  },
+  "03_hud_speed2_selected": {
+    "out_of_screen": [],
+    "text_count": 72
+  },
+  "04_hud_debug_overlay": {
+    "out_of_screen": [],
+    "text_count": 87
+  },
+  "05_hud_web_joysticks": {
+    "out_of_screen": [],
+    "text_count": 78
+  },
+  "06_hud_final_boss": {
+    "out_of_screen": [],
+    "text_count": 108
+  }
+}

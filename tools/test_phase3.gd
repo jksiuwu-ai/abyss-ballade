@@ -1,7 +1,7 @@
 extends SceneTree
 ## Phase 3 gate test: EnemyDefinition catalog, FormationSpawner layouts, StageDirector
 ## 6-stage queues, arena growth + camera framing, ranged/projectile enemies, splitter,
-## spawner, 3-phase boss, unified DamageInfo for melee/Nova and wave-clear flow.
+## spawner, 3-phase boss, unified DamageInfo for melee/Nova and continuous segment flow.
 ## Targeted logic tests only (no full-run bot).
 
 const Data = preload("res://scripts/combat/combat_data.gd")
@@ -60,19 +60,16 @@ func _clear_enemies() -> void:
 	_combat.boss_enemy = null
 
 
-func _silence_waves() -> void:
-	_combat.wave_active = false
-	_combat.spawn_queue.clear()
-	_combat.spawn_cursor = 0
-	_combat.intermission = 0.0
-	_combat.pending_next = -1
+func _silence_director() -> void:
+	if _combat.stage_director != null:
+		_combat.stage_director.set_director_paused(true)
 	_clear_enemies()
 
 
 func _fresh(character_id: String = "wanderer") -> void:
 	_combat.start_run(character_id)
 	_combat.events.allow_random_crits = false
-	_silence_waves()
+	_silence_director()
 	if _combat.projectiles != null:
 		_combat.projectiles.clear()
 	_events.clear()
@@ -133,7 +130,7 @@ func _run() -> void:
 	_test_boss_phases()
 	_test_melee_and_nova_damage_info()
 	await _test_live_ai_smoke()
-	_test_wave_clear_and_victory_flow()
+	_test_segment_flow_and_victory()
 
 	_combat.get_tree().paused = false
 	_combat.projectiles.clear()
@@ -179,7 +176,7 @@ func _test_enemy_definitions() -> void:
 	var sl: EnemyDefinition = Data.enemy("sporeling")
 	_check(sl.ai == "melee" and sl.hp < 25.0 and sl.xp == 3, "sporeling_melee_minion_definition")
 	var gr: EnemyDefinition = Data.enemy("gravemaw")
-	_check(gr.boss and gr.ai == "boss" and gr.boss_phases.size() == 3 and gr.boss_title == "THE GATE EYE", "gravemaw_boss_definition_3_phases")
+	_check(gr.boss and gr.ai == "boss" and gr.boss_phases.size() == 3 and gr.boss_title == "巨門之眼", "gravemaw_boss_definition_3_phases")
 	_check(_near(float(gr.boss_phases[0].threshold), 1.0) and _near(float(gr.boss_phases[1].threshold), 0.66) and _near(float(gr.boss_phases[2].threshold), 0.33), "boss_phase_thresholds")
 	_check(str(gr.boss_phases[0].shot_pattern.pattern) == "fan" and int(gr.boss_phases[0].shot_pattern.count) == 3, "boss_phase1_fan3")
 	_check(str(gr.boss_phases[1].shot_pattern.pattern) == "fan" and int(gr.boss_phases[1].shot_pattern.count) == 5 and str(gr.boss_phases[1].enter_summon.kind) == "skitter", "boss_phase2_fan5_and_summon")
@@ -261,44 +258,70 @@ func _test_formations() -> void:
 	var single: Array = Formation.expand_group({"formation": "single", "kind": "gravemaw", "count": 1, "time": 2.3, "center_x": 0.0}, half)
 	_check(single.size() == 1 and _near(float(single[0].x), 0.0) and _near(float(single[0].t), 2.3) and str(single[0].type) == "gravemaw", "formation_single_boss")
 
-	# StageDirector queues for all 6 stages
-	_check(Data.stage_count() == 6 and _combat.stage_director.stage_count() == 6 and _combat.wave_count == 6, "six_stages_configured")
-	var prev_half: float = 0.0
-	var all_stage_ok: bool = true
-	for si in 6:
-		var st: Dictionary = Data.stage_def(si)
-		var shalf: float = float(st.arena_half_width)
-		var slim: float = shalf - 0.82
-		var q: Array = _combat.stage_director.build_spawn_queue(si)
-		if q.is_empty():
-			all_stage_ok = false
-			continue
-		if shalf < prev_half:
-			all_stage_ok = false
-		prev_half = shalf
-		for qi in q.size() - 1:
-			if float(q[qi].t) > float(q[qi + 1].t) + 0.0001:
-				all_stage_ok = false
-		var kinds: Dictionary = {}
-		var formations: Dictionary = {}
-		for e in q:
-			var k: String = str(e.type)
-			if not Data.has_enemy(k):
-				all_stage_ok = false
-			if absf(float(e.x)) > slim + 0.001:
-				all_stage_ok = false
-			kinds[k] = int(kinds.get(k, 0)) + 1
-			formations[str(e.formation)] = true
-		if si == 1 and (int(kinds.get("thorncast", 0)) != 3 or q.size() != 13):
-			all_stage_ok = false
-		if si == 2 and int(kinds.get("gloamjelly", 0)) != 3:
-			all_stage_ok = false
-		if si == 3 and (int(kinds.get("sporevent", 0)) != 2 or not formations.has("scatter")):
-			all_stage_ok = false
-		if si == 5 and (int(kinds.get("gravemaw", 0)) != 1 or not bool(st.get("boss", false))):
-			all_stage_ok = false
-	_check(all_stage_ok, "all_stage_queues_valid_ordered_clamped_and_use_new_archetypes")
-	_check(float(Data.stage_def(3).arena_half_width) == 5.0 and _near(float(Data.stage_def(5).camera_zoom), 1.13) and float(Data.stage_def(5).arena_half_width) == 5.7, "stage_defs_have_expansion_and_camera_values")
+	# Continuous three-segment catalog (all tunables live in CombatData.RUN_TUNING / SEGMENT_DEFS)
+	_check(Data.stage_count() == 3 and _combat.stage_director.segment_count() == 3, "three_segments_configured")
+	var tuning: Dictionary = Data.RUN_TUNING
+	var durations: Array = tuning.get("segment_durations", [])
+	_check(durations.size() == 3 and _near(float(durations[0]), 180.0) and _near(float(durations[1]), 180.0) and _near(float(durations[2]), 180.0), "segment_durations_180x3", str(durations))
+	var arena_mults: Array = tuning.get("arena_width_multipliers", [])
+	_check(arena_mults.size() == 3 and _near(float(arena_mults[0]), 1.0) and _near(float(arena_mults[1]), 1.2) and _near(float(arena_mults[2]), 1.4), "arena_width_multipliers_1_12_14", str(arena_mults))
+	var caps: Array = tuning.get("max_alive_enemies", [])
+	_check(caps == [24, 36, 48], "max_alive_enemies_24_36_48", str(caps))
+	var hps: Array = tuning.get("enemy_hp_multipliers", [])
+	_check(hps.size() == 3 and _near(float(hps[0]), 1.0) and _near(float(hps[1]), 1.6) and _near(float(hps[2]), 2.4), "enemy_hp_multipliers_1_16_24", str(hps))
+	var dmgs: Array = tuning.get("enemy_damage_multipliers", [])
+	_check(dmgs.size() == 3 and _near(float(dmgs[0]), 1.0) and _near(float(dmgs[1]), 1.25) and _near(float(dmgs[2]), 1.5), "enemy_damage_multipliers_1_125_15", str(dmgs))
+	var speeds: Array = tuning.get("enemy_speed_multipliers", [])
+	_check(speeds.size() == 3 and _near(float(speeds[0]), 1.0) and _near(float(speeds[1]), 1.08) and _near(float(speeds[2]), 1.16), "enemy_speed_multipliers_1_108_116", str(speeds))
+	var elites: Array = tuning.get("elite_chances", [])
+	_check(elites.size() == 3 and _near(float(elites[0]), 0.02) and _near(float(elites[1]), 0.05) and _near(float(elites[2]), 0.08), "elite_chances_002_005_008", str(elites))
+	var base_half: float = float(Data.BASE_LANE_HALF_WIDTH)
+	var exp_mults: Array = [1.0, 1.2, 1.4]
+	var exp_zooms: Array = [1.0, 1.22, 1.30]
+	var pools_ok: bool = true
+	var all_pools_union_ok: bool = true
+	var seen_in_early: Dictionary = {}
+	for si in 3:
+		var sdef: StageDefinition = Data.run_segment(si)
+		if not _near(sdef.arena_width_multiplier, float(exp_mults[si])) or not _near(base_half * sdef.arena_width_multiplier, 6.6 * float(exp_mults[si])) or not _near(sdef.camera_zoom, float(exp_zooms[si])):
+			pools_ok = false
+		if si < 2:
+			for entry in sdef.enemy_pool:
+				seen_in_early[str(entry.get("kind", ""))] = true
+		else:
+			for k in seen_in_early.keys():
+				var found: bool = false
+				for entry in sdef.enemy_pool:
+					if str(entry.get("kind", "")) == str(k):
+						found = true
+				if not found:
+					all_pools_union_ok = false
+		for entry in sdef.enemy_pool:
+			if not Data.has_enemy(str(entry.get("kind", ""))):
+				pools_ok = false
+	_check(pools_ok, "segment_defs_scale_arena_zoom_and_use_existing_enemies")
+	_check(all_pools_union_ok, "segment3_pool_includes_all_earlier_enemies")
+	# Segment identities: slow start -> fast/ranged/splitter -> all mixed.
+	var p0: Array = Data.run_segment(0).enemy_pool
+	var p0_ok: bool = p0.size() == 3
+	for entry in p0:
+		if str(entry.get("kind", "")) == "skitter" or str(entry.get("kind", "")) == "gloamjelly":
+			p0_ok = false
+	_check(p0_ok and str(Data.run_segment(0).title) != "" and str(Data.run_segment(1).title) != "" and str(Data.run_segment(2).title) != "", "segment1_pool_is_slow_melee_and_light_ranged")
+	var p1_kinds: Array = []
+	for entry in Data.run_segment(1).enemy_pool:
+		p1_kinds.append(str(entry.get("kind", "")))
+	_check(p1_kinds.has("skitter") and p1_kinds.has("thorncast") and p1_kinds.has("gloamjelly") and p1_kinds.has("sporevent"), "segment2_adds_fast_ranged_splitter_spawner", str(p1_kinds))
+	# Boss references: two reused-model mini-bosses (frozen body sizes) + original GRAVEMAW.
+	var mb1: Dictionary = Data.miniboss_def(str(Data.run_segment(0).boss.get("kind", "")))
+	var mb2: Dictionary = Data.miniboss_def(str(Data.run_segment(1).boss.get("kind", "")))
+	var brute_def: EnemyDefinition = Data.enemy("brute")
+	var thorn_def: EnemyDefinition = Data.enemy("thorncast")
+	var mbs_ok: bool = not mb1.is_empty() and not mb2.is_empty() and bool(mb1.get("boss", false)) and bool(mb2.get("boss", false))
+	mbs_ok = mbs_ok and _near(float(mb1.get("radius", 0.0)), brute_def.radius) and _near(float(mb1.get("height", 0.0)), brute_def.height) and _near(float(mb1.get("scale", 0.0)), brute_def.scale)
+	mbs_ok = mbs_ok and _near(float(mb2.get("radius", 0.0)), thorn_def.radius) and _near(float(mb2.get("height", 0.0)), thorn_def.height) and _near(float(mb2.get("scale", 0.0)), thorn_def.scale)
+	_check(mbs_ok, "miniboss_defs_reuse_models_with_frozen_body_sizes")
+	_check(Data.has_enemy(str(Data.run_segment(2).boss.get("kind", ""))) and bool(Data.enemy("gravemaw").boss) and Data.run_segment(2).boss.get("kind", "") == "gravemaw", "segment3_boss_is_original_gravemaw")
 
 
 # ===========================================================================
@@ -306,44 +329,39 @@ func _test_formations() -> void:
 # ===========================================================================
 func _test_stage_framing() -> void:
 	_fresh()
+	var base_half: float = float(Data.BASE_LANE_HALF_WIDTH)
 	_check(_combat.stage_director != null and _combat.projectiles != null, "stage_director_and_projectile_manager_created")
-	_check(_near(_combat.lane_half_width, 4.5) and _near(_combat.arena.scale.x, 1.0) and _near(_combat._cam_zoom_target, 1.0), "stage0_default_lane_scale_and_zoom")
+	_check(_near(_combat.lane_half_width, base_half) and _near(_combat.arena.scale.x, 1.0) and _near(_combat._cam_zoom_target, 1.0), "segment1_default_lane_scale_and_zoom")
+	var sd = _combat.stage_director
+	# Segment 2 framing: 1.2x arena + gentle camera pull-back.
 	_events.clear()
-	_combat._start_wave(1)
-	_check(_combat.wave_index == 1 and _combat.wave_title == "THORNCAST RIDGE" and _combat.wave_subtitle == "ARROWS IN THE REEDS", "stage1_thorncast_ridge_started", str(_combat.wave_title))
-	_check(_near(_combat.lane_half_width, 4.5) and _near(_combat.arena.scale.x, 1.0), "stage1_arena_not_expanded")
-	_check(_combat.spawn_queue.size() == 13 and int(_combat.spawn_cursor) == 0 and _combat.wave_active, "stage1_queue_count_13")
-	var avg := {}
-	for e in _combat.spawn_queue:
-		avg[str(e.formation)] = true
-	_check(avg.has("arc") and avg.has("line") and avg.has("columns"), "stage1_uses_arc_line_columns_formations")
-	var ws: Array = _named("on_wave_started")
-	_check(ws.size() == 1 and int(ws[0].payload.index) == 1 and int(ws[0].payload.queue_count) == 13 and _near(float(ws[0].payload.lane_half_width), 4.5), "on_wave_started_event_payload")
+	sd.debug_force_segment(1, true)
+	var seg2: StageDefinition = Data.run_segment(1)
+	_check(sd.segment_index == 1 and sd.state == "segment" and str(seg2.title) == "裂生之花", "segment2_profile_active", str(seg2.title))
+	_check(_near(_combat.lane_half_width, base_half * 1.2, 0.001) and _near(_combat.arena.scale.x, 1.2, 0.001) and _near(_combat._cam_zoom_target, float(seg2.camera_zoom)), "segment2_arena_widens_to_1_2_and_zoom_1_22", "half=%.2f zoom=%.2f" % [_combat.lane_half_width, _combat._cam_zoom_target])
+	var ss: Array = _named("on_segment_started")
+	_check(ss.size() == 1 and int(ss[0].payload.index) == 1 and int(ss[0].payload.segment) == 2 and int(ss[0].payload.count) == 3 and _near(float(ss[0].payload.lane_half_width), base_half * 1.2) and _near(float(ss[0].payload.arena_width_multiplier), 1.2) and ss[0].payload.enemy_pool.size() >= 6, "on_segment_started_event_payload", str(ss[0].payload.keys()) if ss.size() > 0 else "none")
 
+	# Segment 3 framing: 1.4x arena + camera zoom 1.30 (keeps the floor edge on-screen under pressure push).
 	_events.clear()
-	_combat._start_wave(3)
-	_check(_combat.wave_title == "SPOREVENT GARDEN" and _near(_combat.lane_half_width, 5.0) and _near(_combat.arena.scale.x, 5.0 / 4.5, 0.001), "stage3_arena_expands_to_5_0", "scale=%.4f" % _combat.arena.scale.x)
-	_check(_near(_combat._cam_zoom_target, 1.06) and _combat.spawn_queue.size() == 16, "stage3_camera_zoom_target_1_06_queue_16")
-	var base_y: float = float(_combat._base_cam_pos.y)
-	var base_z: float = float(_combat._base_cam_pos.z)
+	sd.debug_force_segment(2, true)
+	_check(sd.segment_index == 2 and _near(_combat.lane_half_width, base_half * 1.4, 0.001) and _near(_combat.arena.scale.x, 1.4, 0.001), "segment3_arena_widens_to_1_4", "half=%.2f scale=%.3f" % [_combat.lane_half_width, _combat.arena.scale.x])
+	_check(_near(_combat._cam_zoom_target, 1.30, 0.001) and _near(float(_combat.camera.position.y), 17.0 * 1.30, 0.05) and _near(float(_combat.camera.position.z), 11.0 * 1.30, 0.05), "segment3_camera_pulls_back_with_zoom_1_30", "cam=(%.2f,%.2f)" % [_combat.camera.position.y, _combat.camera.position.z])
+	_check(_near(float(_combat.camera.fov), 52.0 * (1.0 + 0.30 * 0.45), 0.05), "segment3_camera_fov_widens_with_zoom", "fov=%.2f" % _combat.camera.fov)
+	# Smooth camera move (non-snap) from base to segment 3.
+	sd.debug_force_segment(0, true)
+	var base_y: float = float(_combat.camera.position.y)
+	var base_z: float = float(_combat.camera.position.z)
+	sd.debug_force_segment(2, false)
+	_check(_near(float(_combat.camera.position.y), base_y, 0.01) and _near(_combat._cam_zoom_target, 1.30, 0.001), "camera_eases_toward_wide_segment3_framing")
 	for i in 90:
 		_combat._update_camera(0.05)
-	_check(float(_combat.camera.position.y) > base_y * 1.04 and float(_combat.camera.position.z) > base_z * 1.03, "camera_moves_back_for_wide_stage", "cam=(%.2f,%.2f)" % [_combat.camera.position.y, _combat.camera.position.z])
-	_check(float(_combat.camera.fov) > 53.0 and _near(float(_combat.camera.fov), 52.0 * (1.0 + 0.06 * 0.45), 0.05), "camera_fov_widens_with_zoom", "fov=%.2f" % _combat.camera.fov)
-
-	_events.clear()
-	_combat._start_wave(5)
-	_check(_combat.wave_title == "GRAVEMAW" and _near(_combat.lane_half_width, 5.7) and _near(_combat.arena.scale.x, 5.7 / 4.5, 0.001), "boss_stage_expands_arena_to_5_7", "scale=%.4f" % _combat.arena.scale.x)
-	_check(_near(_combat._cam_zoom_target, 1.13) and _combat.stage_director.is_boss_stage(5), "boss_stage_camera_zoom_1_13")
-	var has_boss_entry: bool = false
-	for e in _combat.spawn_queue:
-		if str(e.type) == "gravemaw" and str(e.formation) == "single":
-			has_boss_entry = true
-	_check(has_boss_entry and _combat.spawn_queue.size() == 9, "boss_stage_queue_contains_single_boss_and_adds", "queue=%d" % _combat.spawn_queue.size())
-	# reset for later tests
-	_combat._start_wave(0)
-	_check(_near(_combat.lane_half_width, 4.5) and _near(_combat.arena.scale.x, 1.0) and _near(_combat._cam_zoom_target, 1.0), "stage0_restores_base_framing")
-	_silence_waves()
+	_check(float(_combat.camera.position.y) > base_y * 1.2 and float(_combat.camera.position.z) > base_z * 1.2, "camera_moves_back_for_wide_stage", "cam=(%.2f,%.2f)" % [_combat.camera.position.y, _combat.camera.position.z])
+	_check(float(_combat.camera.fov) > 56.5 and _near(float(_combat.camera.fov), 52.0 * (1.0 + 0.30 * 0.45), 0.1), "camera_fov_reaches_zoomed_target", "fov=%.2f" % _combat.camera.fov)
+	# Reset restores base framing (used by start_run too).
+	sd.debug_force_segment(0, true)
+	_check(_near(_combat.lane_half_width, base_half) and _near(_combat.arena.scale.x, 1.0) and _near(_combat._cam_zoom_target, 1.0) and _near(float(_combat.camera.position.y), 17.0, 0.01), "segment1_restores_base_framing")
+	_silence_director()
 
 
 # ===========================================================================
@@ -523,7 +541,7 @@ func _test_boss_phases() -> void:
 	_combat.projectiles.clear()
 	var boss = _spawn_manual("gravemaw", 0.0, -1.0)
 	_check(boss.is_boss and int(boss.boss_phase) == 1 and int(boss.boss_phase_count) == 3 and _combat.boss_enemy == boss, "boss_spawned_phase1_of_3")
-	_check(str(boss.display_name) == "GRAVEMAW" and str(boss.definition.boss_title) == "THE GATE EYE", "boss_name_title_data_driven")
+	_check(str(boss.display_name) == "GRAVEMAW" and str(boss.definition.boss_title) == "巨門之眼", "boss_name_title_data_driven")
 	var col_p1: Color = boss.get_phase_color()
 	_check(col_p1 == Color("#ff5ce0"), "boss_phase1_bar_color")
 
@@ -543,7 +561,7 @@ func _test_boss_phases() -> void:
 	_disable_ai()
 	_check(int(boss.boss_phase) == 2, "boss_enters_phase2_below_66pct", "phase=%d hp=%.0f" % [int(boss.boss_phase), float(boss.hp)])
 	var pc2: Array = _named("on_boss_phase_changed")
-	_check(pc2.size() == 1 and int(pc2[0].payload.phase) == 2 and int(pc2[0].payload.max_phase) == 3 and str(pc2[0].payload.name) == "PHASE II", "boss_phase2_changed_event", str(pc2[0].payload) if pc2.size() > 0 else "none")
+	_check(pc2.size() == 1 and int(pc2[0].payload.phase) == 2 and int(pc2[0].payload.max_phase) == 3 and str(pc2[0].payload.name) == "第二階段", "boss_phase2_changed_event", str(pc2[0].payload) if pc2.size() > 0 else "none")
 	var skitters: Array = _collect_kind("skitter")
 	_check(skitters.size() == 2, "boss_phase2_enter_summon_2_skitters", "count=%d" % skitters.size())
 	var p2def: Dictionary = boss.definition.boss_phases[1]
@@ -568,7 +586,7 @@ func _test_boss_phases() -> void:
 	_disable_ai()
 	_check(int(boss.boss_phase) == 3, "boss_enters_phase3_below_33pct", "phase=%d" % int(boss.boss_phase))
 	var pc3: Array = _named("on_boss_phase_changed")
-	_check(pc3.size() == 1 and int(pc3[0].payload.phase) == 3 and str(pc3[0].payload.name) == "PHASE III", "boss_phase3_changed_event")
+	_check(pc3.size() == 1 and int(pc3[0].payload.phase) == 3 and str(pc3[0].payload.name) == "第三階段", "boss_phase3_changed_event")
 	var sporelings: Array = _collect_kind("sporeling")
 	_check(sporelings.size() == 3, "boss_phase3_enter_summon_3_sporelings", "count=%d" % sporelings.size())
 	var p3def: Dictionary = boss.definition.boss_phases[2]
@@ -684,30 +702,49 @@ func _test_live_ai_smoke() -> void:
 
 
 # ===========================================================================
-# 10. Wave-clear flow + victory path use StageDirector stage count
+# 10. Continuous three-segment flow: progress -> mini-boss -> reactor -> expand -> final boss -> victory
 # ===========================================================================
-func _test_wave_clear_and_victory_flow() -> void:
+func _test_segment_flow_and_victory() -> void:
 	_fresh()
+	var sd = _combat.stage_director
+	sd.set_director_paused(false)
+	_combat.set_process(false)  # deterministic manual StageDirector ticks
 	_player.hp = 50.0
 	_events.clear()
-	_combat._start_wave(0)
-	_combat.spawn_queue.clear()
-	_combat.spawn_cursor = 0
-	_combat.wave_active = true
-	_combat._on_wave_cleared()
-	_check(not _combat.wave_active and _combat.pending_next == 1 and _near(_combat.intermission, 2.35, 0.001), "stage_clear_queues_next_stage", "next=%d intermission=%.2f" % [_combat.pending_next, _combat.intermission])
-	_check(_near(float(_player.hp), 58.0, 0.01), "stage_clear_heals_8", "hp=%.2f" % float(_player.hp))
-	_check(_named("on_wave_cleared").size() == 1 and int(_named("on_wave_cleared")[0].payload.index) == 0, "on_wave_cleared_event_emitted")
-	_check(_combat.score >= 100, "stage_clear_adds_bonus_score")
-	# Boss stage clear queues victory
-	_combat._start_wave(5)
-	_combat.spawn_queue.clear()
-	_combat.spawn_cursor = 0
-	_combat.wave_active = true
-	_combat.pending_next = -1
-	_combat._on_wave_cleared()
-	_check(_combat.pending_next == -2 and _near(_combat.intermission, 1.75, 0.001), "boss_stage_clear_queues_victory", "next=%d" % _combat.pending_next)
-	_combat.intermission = 0.0
-	_combat.pending_next = -2
-	_combat._trigger_victory()
-	_check(str(_combat.state) == "victory" and int(_combat.best_wave) == 6, "victory_sets_state_and_best_wave_6", "state=%s best=%d" % [str(_combat.state), int(_combat.best_wave)])
+	# 1) A run enters segment 1 immediately and spawns continuously (no wave queue / clear wait).
+	sd.update(0.95)
+	_check(sd.state == "segment" and sd.segment_index == 0 and _combat.enemies.size() > 0, "run_starts_segment1_with_continuous_spawns", "state=%s enemies=%d" % [sd.state, _combat.enemies.size()])
+	_check(_named("on_wave_started").is_empty() and _named("on_wave_cleared").is_empty() and _combat.get("wave_active") == null, "old_wave_queue_fields_and_signals_removed")
+	# 2) Segment time reaching 1 enters boss warning even while normal enemies stay alive.
+	var alive_before: int = _combat.enemies.size()
+	sd.update(sd.definition.segment_duration)
+	_check(sd.state == "boss_warning" and _near(sd.progress, 1.0) and _combat.enemies.size() >= alive_before, "segment_end_triggers_boss_without_clearing_field", "state=%s progress=%.2f enemies=%d" % [sd.state, sd.progress, _combat.enemies.size()])
+	_check(_named("on_arena_expand_started").size() == 1 and _combat.lane_half_width >= 6.6, "preboss_expansion_starts_with_boss_warning", "half=%.2f" % _combat.lane_half_width)
+	sd.update(1.0)
+	_check(sd.state == "boss_warning" and sd.arena_multiplier > 1.0 and sd.arena_multiplier < 1.2 and _combat.lane_half_width > 6.6 and _combat.lane_half_width < 7.92, "arena_expands_midway_through_boss_warning", "mult=%.3f half=%.3f" % [sd.arena_multiplier, _combat.lane_half_width])
+	sd.update(sd.definition.boss_warning_duration - 1.0 + 0.01)
+	_check(sd.state == "miniboss" and _combat.boss_enemy != null and str(_combat.boss_enemy.kind) == "bog_tyrant" and bool(_combat.boss_enemy.is_boss), "segment1_end_spawns_miniboss1")
+	_check(_near(sd.arena_multiplier, 1.2, 0.001) and _near(_combat.lane_half_width, 6.6 * 1.2, 0.001) and _near(float(_combat.arena.scale.x), 1.2, 0.001) and _named("on_arena_expanded").size() == 1, "arena_reaches_1_2_before_miniboss_spawns", "mult=%.3f scale=%.3f" % [sd.arena_multiplier, _combat.arena.scale.x])
+	_check(_named("on_boss_warning").size() == 1 and _named("on_miniboss_spawned").size() == 1 and int(_named("on_miniboss_spawned")[0].payload.enemy.boss_phase_count) >= 2, "boss_warning_and_miniboss_events_with_health_bar_phase_data")
+	_check(str(_combat.hud._stage_status_label(sd)) == "小首領" and _combat.hud._stage_status_label(sd) != "狩獵中", "hud_reports_miniboss_state")
+	# 3) Mini-boss defeat -> guaranteed reactor drop + short respire (arena already widened pre-boss) -> segment 2.
+	_events.clear()
+	_check(bool(sd.debug_jump_to_checkpoint()) and sd.state == "expanding" and sd.reactor_drop_pending and _combat._reactor_drop_node != null, "miniboss_death_drops_reactor_and_starts_respite")
+	_check(_named("on_miniboss_defeated").size() == 1 and bool(_named("on_miniboss_defeated")[0].payload.reactor_dropped) and _named("on_arena_expand_started").is_empty(), "miniboss_defeated_event_marks_reactor_drop_without_new_expansion")
+	sd.update(1.0)
+	_check(sd.state == "expanding" and _near(sd.arena_multiplier, 1.2, 0.001) and _near(_combat.lane_half_width, 6.6 * 1.2, 0.001), "respite_keeps_preboss_widened_arena", "mult=%.3f half=%.3f" % [sd.arena_multiplier, _combat.lane_half_width])
+	sd.update(sd.definition.respite_duration - 1.0 + 0.06)
+	_check(sd.state == "segment" and sd.segment_index == 1 and _near(_combat.lane_half_width, 6.6 * 1.2, 0.001), "respite_ends_into_segment2", sd.room_description())
+	_check(bool(_combat.fusion_manager.reactor_open) and paused and not sd.reactor_drop_ready_to_collect and _named("on_reactor_collected").size() == 1, "reactor_drop_opens_existing_fusion_modal", "open=%s paused=%s" % [str(_combat.fusion_manager.reactor_open), str(paused)])
+	_combat.fusion_manager.close_reactor()
+	paused = false
+	_combat.fusion_manager.reactor_open = false
+	# 4) Final segment -> final boss -> victory settlement only on final boss death.
+	sd.debug_force_segment(2, true)
+	_check(_near(_combat.lane_half_width, 6.6 * 1.4, 0.001) and _near(_combat.arena.scale.x, 1.4, 0.001), "debug_force_segment3_sets_1_4_width")
+	_check(bool(sd.debug_summon_boss()) and sd.state == "final_boss" and _combat.boss_enemy != null and str(_combat.boss_enemy.kind) == "gravemaw" and bool(_combat.boss_enemy.push_boss), "segment3_boss_is_pushing_final_boss")
+	_check(_near(float(_combat.boss_enemy.max_hp), 490.0 * 2.4, 0.01), "final_boss_uses_segment3_hp_multiplier")
+	_check(bool(sd.debug_jump_to_checkpoint()) and str(_combat.state) == "victory" and sd.state == "victory", "final_boss_death_triggers_victory")
+	var stl: Dictionary = _combat.last_settlement
+	_check(str(stl.get("result", "")) == "victory" and int(stl.get("segment_reached", -1)) == 3 and int(stl.get("segment_count", -1)) == 3 and int(_combat.best_stage) == 3, "victory_uses_existing_settlement_with_three_segments", str(stl.get("segment_reached", -1)))
+	_combat.set_process(true)

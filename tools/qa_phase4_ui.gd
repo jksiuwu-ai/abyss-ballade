@@ -97,10 +97,8 @@ func _run() -> void:
 	_combat.start_run("wanderer")
 	await process_frame
 	_combat.events.allow_random_crits = false
-	_combat.wave_active = false
-	_combat.spawn_queue.clear()
-	_combat.intermission = 0.0
-	_combat.pending_next = -1
+	if _combat.stage_director != null:
+		_combat.stage_director.set_director_paused(true)
 	for e in _combat.enemies.duplicate():
 		e.queue_free()
 	_combat.enemies.clear()
@@ -121,9 +119,8 @@ func _run() -> void:
 	_combat.kills = 52
 	_combat.elapsed = 132.0
 	_combat.materials = {"ember_shard": 4, "frost_shard": 3, "void_ash": 1}
-	_combat._start_wave(0)
-	_combat.wave_active = false
-	_combat.spawn_queue.clear()
+	if _combat.stage_director != null:
+		_combat.stage_director.set_director_paused(true)
 	_combat.hud._banner = {}
 	await create_timer(0.25).timeout
 

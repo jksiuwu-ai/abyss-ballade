@@ -18,13 +18,16 @@ void fragment() {
 	vig = clamp(vig, 0.0, 0.86);
 
 	vec3 dark = vec3(0.016, 0.014, 0.052);
-	float red_amt = clamp(hit_flash * 0.9 + low_hp * (0.24 + 0.14 * pulse), 0.0, 1.0);
-	float red_edge = smoothstep(0.24, 0.72, d) * red_amt;
+	float border = smoothstep(0.80, 0.99, max(abs(UV.x * 2.0 - 1.0), abs(UV.y * 2.0 - 1.0)));
+	float edge_band = smoothstep(0.72, 0.98, border);
+	float red_amt = clamp(hit_flash * 0.9 + low_hp * (0.42 + 0.34 * pulse), 0.0, 1.0);
+	float red_edge = max(smoothstep(0.20, 0.70, d), edge_band * (0.88 + 0.12 * pulse)) * red_amt;
 	vec3 red = mix(vec3(0.95, 0.10, 0.24), vec3(1.0, 0.45, 0.22), pulse * 0.35);
 	vec3 col = mix(dark, red, clamp(red_edge * 1.3, 0.0, 1.0));
 	float alpha = max(vig, red_edge);
 
-	// faint horizontal pixel scanlines, only near the edges
-	alpha += step(0.5, checker) * smoothstep(0.42, 0.78, d) * 0.035;
+	// faint horizontal pixel scanlines, stronger while low-HP warning pulses
+	alpha += step(0.5, checker) * smoothstep(0.42, 0.78, d) * (0.035 + low_hp * 0.060 * pulse);
+	alpha += low_hp * smoothstep(0.90, 1.0, border) * (0.16 + 0.12 * pulse);
 	COLOR = vec4(col, clamp(alpha, 0.0, 0.92));
 }

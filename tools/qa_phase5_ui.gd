@@ -43,12 +43,9 @@ func _clear_enemies() -> void:
 	_combat.boss_enemy = null
 
 
-func _silence_waves() -> void:
-	_combat.wave_active = false
-	_combat.spawn_queue.clear()
-	_combat.spawn_cursor = 0
-	_combat.intermission = 0.0
-	_combat.pending_next = -1
+func _silence_director() -> void:
+	if _combat.stage_director != null:
+		_combat.stage_director.set_director_paused(true)
 	_clear_enemies()
 
 
@@ -132,7 +129,7 @@ func _run() -> void:
 	# 4) Live drops in gameplay (gold coins, shards, heal mote, XP gems) + pickup feedback
 	_combat.start_run("wanderer")
 	_combat.events.allow_random_crits = false
-	_silence_waves()
+	_silence_director()
 	_player.set_process(false)
 	_player.position = Vector3(0.0, 0.0, 4.3)
 	_player.hp = 58.0
@@ -155,10 +152,13 @@ func _run() -> void:
 	_combat.kills = 27
 	_combat.elapsed = 71.0
 	_combat.best_score = 14250
-	_combat.best_wave = 6
-	_combat.wave_index = 2
+	_combat.best_stage = 3
+	if _combat.stage_director != null:
+		_combat.stage_director.segment_index = 1
+		_combat.stage_director.definition = Data.run_segment(1)
+		_combat.stage_director.progress = 0.42
 	_combat.hud._banner = {}
-	# Static foes ahead for depth (no wave logic running)
+	# Static foes ahead for depth (the 3-segment director is paused)
 	var e1 = _spawn_static("brute", -1.55, -3.2)
 	var e2 = _spawn_static("thorncast", 1.5, -4.0)
 	var e3 = _spawn_static("gloamjelly", 0.15, -5.4)
@@ -194,7 +194,7 @@ func _run() -> void:
 	# 5) Formal victory settlement
 	_pool.enabled = false
 	_dm.clear()
-	_silence_waves()
+	_silence_director()
 	_combat.materials = {"ember_shard": 4, "frost_shard": 2, "void_ash": 1}
 	_um.gold = 17
 	_um.level = 7
@@ -203,7 +203,10 @@ func _run() -> void:
 	_combat.elapsed = 167.4
 	_combat.catches = 38
 	_combat.misses = 11
-	_combat.wave_index = 5
+	if _combat.stage_director != null:
+		_combat.stage_director.segment_index = 2
+		_combat.stage_director.definition = Data.run_segment(2)
+	_combat.best_stage = 3
 	_fm.fusions_done = 1
 	_fm.fissions_done = 1
 	_fm.evolutions_done = 1
@@ -225,7 +228,7 @@ func _run() -> void:
 	# 7) Game-over settlement on a second warden
 	_combat.start_run("rapidist")
 	_combat.events.allow_random_crits = false
-	_silence_waves()
+	_silence_director()
 	_player.set_process(false)
 	_combat.materials = {"ember_shard": 1, "frost_shard": 0, "void_ash": 2}
 	_um.gold = 11
@@ -235,7 +238,9 @@ func _run() -> void:
 	_combat.elapsed = 64.2
 	_combat.catches = 9
 	_combat.misses = 6
-	_combat.wave_index = 3
+	if _combat.stage_director != null:
+		_combat.stage_director.segment_index = 1
+		_combat.stage_director.definition = Data.run_segment(1)
 	_fm.fusions_done = 0
 	_fm.fissions_done = 0
 	_fm.evolutions_done = 0
@@ -250,17 +255,17 @@ func _run() -> void:
 	# 8) F4 invincible + F5 debug mini-boss in a live run
 	_combat.start_run("wanderer")
 	_combat.events.allow_random_crits = false
-	_silence_waves()
+	_silence_director()
 	_player.position = Vector3(0.0, 0.0, 4.0)
 	_player.set_process(false)
 	_pool.enabled = false
 	_combat.refresh_stats(false)
 	_combat.hud._banner = {}
 	_combat.handle_debug_action("debug_invincible")
-	_combat.handle_debug_action("debug_miniboss")
+	_combat.handle_debug_action("debug_boss")
 	await create_timer(0.42).timeout
 	_combat.hud._banner = {}
-	await _snap("08_debug_miniboss_invincible")
+	await _snap("08_debug_boss_invincible")
 
 	print("QA_PHASE5_UI_DONE")
 	quit(0)

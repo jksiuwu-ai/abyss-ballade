@@ -1,0 +1,22 @@
+{
+  "schema": "abyss_ballade.turnaround_3d_ref.v1",
+  "date": "2026-12-24",
+  "source_upload": "user-uploaded Character_back_view_illustration_93bdb215.png (conversation msg_2a8a1c470001Lc9wcGGpXgc09y)",
+  "saved_png": "docs/reference/demon_girl_turnaround_3d_ref.png (2000x2000, decoding of upload)",
+  "saved_jpg": "docs/reference/demon_girl_turnaround_3d_ref.jpg (original upload bytes)",
+  "cells_dir": "assets/characters/demon_girl/turnaround_3d_ref/cells",
+  "cell_layout": {
+    "top": [
+      "aim_-72",
+      "aim_0",
+      "aim_+72"
+    ],
+    "bottom": [
+      "aim_-40",
+      "front",
+      "aim_+40"
+    ]
+  },
+  "usage": "3D modelling visual reference only (not shipped in builds). The 2D v2 runtime keeps using the earlier sheet docs/reference/demon_girl_turnaround_sheet.png.",
+  "note": "Second six-panel sheet, same character/outfit as REF-A; front view is the cleanest reference for face/bodice/legs; back view for hair/wings/lacing/bow."
+}

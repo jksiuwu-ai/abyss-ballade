@@ -1,7 +1,6 @@
 extends SceneTree
-## Lightweight Phase 1 autoplay smoke (replaces the old full-wave bot).
-## Drives the Warden around the lower zone with real Input actions, lets autofire run,
-## logs the ball pool for a short window and quits. Not a full-clear test.
+## Lightweight autoplay smoke: drives the Warden around while autofire runs for a short
+## window and quits. Not a full-run clear test.
 ## Usage: godot --path . --script res://tools/playtest.gd -- --duration=12 --speed=2
 
 var _out_dir: String = "C:/Users/user/AppData/Local/Temp/opencode/abyss_ballade_playtest"
@@ -75,8 +74,8 @@ func _run() -> void:
 		if combat.elapsed >= next_log:
 			next_log += 2.0
 			var sm: Dictionary = pool.get_hud_small()
-			print("STATE t=%.1f wave=%d hp=%.0f pos=(%.1f,%.1f) fired=%d active=%d catches=%d misses=%d kills=%d smalls_ready=%d/%d specials=[%s]" % [
-				float(combat.elapsed), int(combat.wave_index) + 1, float(player.hp), float(player.position.x), float(player.position.z),
+			print("STATE t=%.1f segment=%d state=%s hp=%.0f pos=(%.1f,%.1f) fired=%d active=%d catches=%d misses=%d kills=%d smalls_ready=%d/%d specials=[%s]" % [
+				float(combat.elapsed), int(combat.stage_director.segment_index) + 1, str(combat.stage_director.state), float(player.hp), float(player.position.x), float(player.position.z),
 				int(pool.total_fired), int(pool.total_active_count()), int(pool.catches), int(pool.misses), int(combat.kills),
 				int(sm.ready), int(sm.total), _slot_summary(pool)
 			])

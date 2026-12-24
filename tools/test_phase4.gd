@@ -68,19 +68,16 @@ func _clear_enemies() -> void:
 	_combat.boss_enemy = null
 
 
-func _silence_waves() -> void:
-	_combat.wave_active = false
-	_combat.spawn_queue.clear()
-	_combat.spawn_cursor = 0
-	_combat.intermission = 0.0
-	_combat.pending_next = -1
+func _silence_director() -> void:
+	if _combat.stage_director != null:
+		_combat.stage_director.set_director_paused(true)
 	_clear_enemies()
 
 
 func _fresh(character_id: String = "wanderer") -> void:
 	_combat.start_run(character_id)
 	_combat.events.allow_random_crits = false
-	_silence_waves()
+	_silence_director()
 	if _combat.projectiles != null:
 		_combat.projectiles.clear()
 	_events.clear()
@@ -225,7 +222,7 @@ func _test_fusion_data() -> void:
 		if not def.tags.has("fusion"):
 			data_ok = false
 		for note in def.level_notes:
-			if not str(note).contains("DMG") or not (str(note).contains("x") or str(note).contains("%")):
+			if not str(note).contains("傷害") or not (str(note).contains("x") or str(note).contains("%")):
 				data_ok = false
 	_check(data_ok, "fusion_recipes_valid_unique_results_base_inputs_and_notes")
 
@@ -331,7 +328,7 @@ func _test_all_recipes() -> void:
 		_set_slot(1, b, 3, "in_flight")
 		_combat.refresh_stats(false)
 		var st3: Dictionary = _fm.recipe_status(ri)
-		_check(not bool(st3.eligible) and str(st3.reason).contains("IN FLIGHT") and not _fm.fuse(ri), "recipe_%s_blocks_in_flight_component" % rname, str(st3.reason))
+		_check(not bool(st3.eligible) and str(st3.reason).contains("飛行中") and not _fm.fuse(ri), "recipe_%s_blocks_in_flight_component" % rname, str(st3.reason))
 		# Ready -> eligible -> fuse
 		_set_slot(1, b, 3, "ready")
 		_combat.refresh_stats(false)
@@ -360,7 +357,7 @@ func _test_all_recipes() -> void:
 			comps_ok = false
 		_check(comp_ok and comps_ok, "recipe_%s_fuses_into_lv1_fusion_with_components" % rname, str(rec.id))
 		var st5: Dictionary = _fm.recipe_status(ri)
-		_check(bool(st5.result_owned) and not bool(st5.eligible) and str(st5.reason) == "RESULT ALREADY OWNED" and not _fm.fuse(ri), "recipe_%s_result_owned_blocks_repeat" % rname)
+		_check(bool(st5.result_owned) and not bool(st5.eligible) and str(st5.reason) == "已擁有此融合球" and not _fm.fuse(ri), "recipe_%s_result_owned_blocks_repeat" % rname)
 		# Fission back to the two Lv3 base components
 		_events.clear()
 		var can_fis: bool = _fm.can_fission(0)
@@ -387,7 +384,7 @@ func _test_recipe_and_fission_guards() -> void:
 	_set_slot(2, "ember", 3)
 	_combat.refresh_stats(false)
 	var st_owned: Dictionary = _fm.recipe_status(0)
-	_check(bool(st_owned.result_owned) and not bool(st_owned.eligible) and str(st_owned.reason) == "RESULT ALREADY OWNED" and not _fm.fuse(0), "owned_result_blocks_second_cinderfang")
+	_check(bool(st_owned.result_owned) and not bool(st_owned.eligible) and str(st_owned.reason) == "已擁有此融合球" and not _fm.fuse(0), "owned_result_blocks_second_cinderfang")
 
 	# Fission needs two free slots total; 1 fusion + 3 other orbs = no free slot
 	_fresh()
@@ -397,7 +394,7 @@ func _test_recipe_and_fission_guards() -> void:
 	_set_slot(2, "venom", 1)
 	_set_slot(3, "spark", 1)
 	_combat.refresh_stats(false)
-	_check(not _fm.can_fission(0) and _fm.fission_reason(0) == "NO FREE SLOT" and not _fm.fission(0), "fission_blocked_without_free_slot", _fm.fission_reason(0))
+	_check(not _fm.can_fission(0) and _fm.fission_reason(0) == "沒有空球槽" and not _fm.fission(0), "fission_blocked_without_free_slot", _fm.fission_reason(0))
 
 	# Fission blocked when a component is already owned elsewhere
 	_fresh()
@@ -405,15 +402,15 @@ func _test_recipe_and_fission_guards() -> void:
 	_set_slot(0, "cinderfang", 1)
 	_set_slot(1, "serrated", 3)
 	_combat.refresh_stats(false)
-	_check(not _fm.can_fission(0) and _fm.fission_reason(0) == "COMPONENT ALREADY OWNED" and not _fm.fission(0), "fission_blocked_by_duplicate_component", _fm.fission_reason(0))
+	_check(not _fm.can_fission(0) and _fm.fission_reason(0) == "已擁有其中一顆材料球" and not _fm.fission(0), "fission_blocked_by_duplicate_component", _fm.fission_reason(0))
 
 	# Non-fusion orb / wrong slot guards
 	_fresh()
 	_clear_slots()
 	_set_slot(0, "serrated", 3)
 	_combat.refresh_stats(false)
-	_check(_fm.fission_reason(0) == "NOT A FUSION ORB" and not _fm.fission(0) and not _fm.can_fission(9), "fission_rejects_non_fusion_and_bad_slots")
-	_check(_fm.evolve_reason(0) == "NOT A FUSION ORB" and not _fm.evolve(0), "evolve_rejects_non_fusion")
+	_check(_fm.fission_reason(0) == "並非融合球" and not _fm.fission(0) and not _fm.can_fission(9), "fission_rejects_non_fusion_and_bad_slots")
+	_check(_fm.evolve_reason(0) == "並非融合球" and not _fm.evolve(0), "evolve_rejects_non_fusion")
 	_check(not _fm.fuse(-1) and not _fm.fuse(6) and _fm.recipe_status(6).is_empty(), "fuse_rejects_invalid_recipe_index")
 
 	# Evolution level + in-flight gates
@@ -421,10 +418,10 @@ func _test_recipe_and_fission_guards() -> void:
 	_clear_slots()
 	_set_slot(0, "cinderfang", 1)
 	_combat.refresh_stats(false)
-	_check(_fm.evolve_reason(0) == "NEEDS Lv3 FUSION" and not _fm.can_evolve(0) and not _fm.evolve(0), "evolve_requires_lv3_fusion", _fm.evolve_reason(0))
+	_check(_fm.evolve_reason(0) == "需要 Lv3 融合球" and not _fm.can_evolve(0) and not _fm.evolve(0), "evolve_requires_lv3_fusion", _fm.evolve_reason(0))
 	_set_slot(0, "cinderfang", 3, "in_flight")
 	_combat.refresh_stats(false)
-	_check(_fm.evolve_reason(0) == "IN FLIGHT" and not _fm.can_evolve(0) and not _fm.evolve(0), "evolve_blocks_in_flight_orb", _fm.evolve_reason(0))
+	_check(_fm.evolve_reason(0) == "飛行中" and not _fm.can_evolve(0) and not _fm.evolve(0), "evolve_blocks_in_flight_orb", _fm.evolve_reason(0))
 	# First-slot helpers skip invalid slots
 	_set_slot(0, "cinderfang", 3, "ready")
 	_set_slot(1, "hoarfang", 3, "ready")
@@ -462,14 +459,14 @@ func _test_evolution_and_effect_power() -> void:
 	var cf_inst: BallInstance = _pool.special_slots[0].instance
 	_check(_fm.can_evolve(0) and _fm.evolve_reason(0) == "", "cinderfang_lv3_can_evolve")
 	_check(_fm.evolve_slot_preferred(-1), "cinderfang_evolves_to_apex")
-	_check(cf_inst.evolved and _fm.evolutions_done == 1 and cf_inst.display_name() == "CINDERFANG APEX", "apex_state_name_and_counter", cf_inst.display_name())
-	_check(_fm.evolve_reason(0) == "ALREADY APEX" and not _fm.can_evolve(0) and not _fm.evolve(0), "evolved_orb_cannot_evolve_again")
+	_check(cf_inst.evolved and _fm.evolutions_done == 1 and cf_inst.display_name() == "炎牙球・巔峰", "apex_state_name_and_counter", cf_inst.display_name())
+	_check(_fm.evolve_reason(0) == "已達巔峰" and not _fm.can_evolve(0) and not _fm.evolve(0), "evolved_orb_cannot_evolve_again")
 	var expected_dmg_mult: float = 1.35 * 1.70 * 1.30
 	_check(_near(cf_inst.get_damage_multiplier(), expected_dmg_mult, 0.001), "apex_damage_multiplier_x1_30", "%.4f" % cf_inst.get_damage_multiplier())
 	_check(_near(cf_inst.get_speed_multiplier(), 1.04 * 1.08, 0.001) and _near(cf_inst.get_reload_multiplier(), 0.85, 0.001), "apex_speed_x1_08_reload_x0_85", "speed=%.4f reload=%.2f" % [cf_inst.get_speed_multiplier(), cf_inst.get_reload_multiplier()])
 	_check(cf_inst.is_max_level(), "apex_counts_as_max_level")
 	var ev_ev: Array = _named("on_ball_evolved")
-	_check(ev_ev.size() == 1 and str(ev_ev[0].payload.ball_id) == "cinderfang" and str(ev_ev[0].payload.name) == "CINDERFANG APEX", "on_ball_evolved_event")
+	_check(ev_ev.size() == 1 and str(ev_ev[0].payload.ball_id) == "cinderfang" and str(ev_ev[0].payload.name) == "炎牙球・巔峰", "on_ball_evolved_event")
 	var evolved_comps: int = 0
 	for c in _combat.events._components:
 		if c != null and int(c.owner_uid) == cf_inst.uid and bool(c.evolved):
@@ -605,7 +602,7 @@ func _test_draft_and_ballpool_integration() -> void:
 			up_evolved_card = true
 	_check(not up_evolved_card, "evolved_orb_has_no_upgrade_cards")
 	var hud_slots: Array = _pool.get_hud_slots()
-	_check(str(hud_slots[0].name) == "CINDERFANG" and bool(hud_slots[0].evolved) and bool(hud_slots[0].fusion) and str(hud_slots[0].display_name) == "CINDERFANG APEX", "hud_slot_reports_evolved_fusion_and_apex_name")
+	_check(str(hud_slots[0].name) == "炎牙球" and bool(hud_slots[0].evolved) and bool(hud_slots[0].fusion) and str(hud_slots[0].display_name) == "炎牙球・巔峰", "hud_slot_reports_evolved_fusion_and_apex_name")
 	# Evolved special miss reload uses 0.85 multiplier (1.4 * 0.85 = 1.19)
 	_pool.enabled = false
 	_set_slot(1, "frost", 1)
@@ -645,7 +642,7 @@ func _test_reactor_hud_input() -> void:
 	await _frames(2)
 	var fused_inst: BallInstance = _pool.special_slots[0].get("instance", null)
 	_check(fused_inst != null and fused_inst.ball_id() == "cinderfang" and int(_fm.fusions_done) == 1, "real_key_1_fuses_recipe_1")
-	_check(_fm.reactor_open and paused and str(_combat.hud._reactor_message).contains("CINDERFANG"), "reactor_stays_open_with_action_message", str(_combat.hud._reactor_message))
+	_check(_fm.reactor_open and paused and str(_combat.hud._reactor_message).contains("炎牙球"), "reactor_stays_open_with_action_message", str(_combat.hud._reactor_message))
 	# Real X fissions it back
 	_send_key(KEY_X, true)
 	await _frames(4)

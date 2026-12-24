@@ -1,0 +1,2042 @@
+{
+  "schema": "abyss_ballade.comfyui.demon_girl_directions.v1",
+  "meta": {
+    "name": "demon_girl_directions",
+    "description": "Phase B direction candidates for the 2D cutout Vesper demon girl replacement.",
+    "created": "2026-12-24",
+    "comfyui_api": "http://127.0.0.1:8188",
+    "comfyui_version_tested": "0.50.0",
+    "api_graph_placeholders": {
+      "{prompt}": "positive prompt for the selected direction",
+      "{seed}": "KSampler seed (integer)",
+      "{filename_prefix}": "ComfyUI SaveImage output prefix",
+      "{image1}": "reference image filename in ComfyUI input directory"
+    },
+    "preset_compliance": {
+      "main_model": "qwen_image_edit_2511_fp8_e4m3fn.safetensors (FP8, 2511)",
+      "lora": "qwen-image-edit-2511-multiple-angles-lora.safetensors @ 0.85",
+      "lightning_lora_used": false,
+      "four_step_distill_used": false,
+      "q4_gguf_used": false,
+      "other_t2i_models_used_for_generation": false
+    },
+    "notes": [
+      "All directions are generated directly from the original white-background reference, not from other generated images.",
+      "aim_0 is the original back view; it is copied, not regenerated.",
+      "Front is generated first so later side directions may optionally use it as a second reference image.",
+      "FluxKontextImageScale is intentionally not used because it would resize 1024x1536 to 832x1248; ImageScale keeps the required 1024x1536 resolution.",
+      "TextEncodeQwenImageEditPlus internally resizes reference images for VAE/VL conditioning; the output/target latent resolution is 1024x1536."
+    ],
+    "prompt_revisions": [
+      {
+        "date": "2026-12-24",
+        "directions": [
+          "aim_+35",
+          "aim_+65"
+        ],
+        "reason": "First aim_+65 candidate hid the staff completely; prompts for both right-facing views now explicitly require the right arm to extend the staff outward so it remains visible in the right hand."
+      },
+      {
+        "date": "2026-12-24",
+        "directions": [
+          "aim_-35",
+          "aim_+35"
+        ],
+        "reason": "First-batch scoring showed staff-hand/direction ambiguity in the left/right diagonal views; refined prompts pin the staff to the right hand on the right side of the image, and supplemental candidates c5+ were generated for all four side views."
+      }
+    ]
+  },
+  "models": {
+    "diffusion_model": {
+      "file": "qwen_image_edit_2511_fp8_e4m3fn.safetensors",
+      "folder": "diffusion_models",
+      "sha256": "0e5d929c7e7a970170e1655b058d7c28961c4b86c847367a9499e94605e391a5",
+      "license": "Apache-2.0"
+    },
+    "text_encoder": {
+      "file": "qwen_2.5_vl_7b_fp8_scaled.safetensors",
+      "folder": "text_encoders",
+      "sha256": "cb5636d852a0ea6a9075ab1bef496c0db7aef13c02350571e388aea959c5c0b4",
+      "license": "Apache-2.0"
+    },
+    "vae": {
+      "file": "qwen_image_vae.safetensors",
+      "folder": "vae",
+      "sha256": "a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f",
+      "license": "Apache-2.0"
+    },
+    "lora": {
+      "file": "qwen-image-edit-2511-multiple-angles-lora.safetensors",
+      "folder": "loras",
+      "sha256": "42426ded4e25fd22879d9e198b857556445ef4ca56e8da3246d0345155bb6765",
+      "strength_model": 0.85,
+      "license": "Apache-2.0"
+    }
+  },
+  "settings": {
+    "lora_strength": 0.85,
+    "resolution": [
+      1024,
+      1536
+    ],
+    "steps": 32,
+    "cfg": 4.0,
+    "sampler_name": "euler",
+    "scheduler": "simple",
+    "denoise": 1.0,
+    "model_sampling_auraflow_shift": 3.1,
+    "cfgnorm_strength": 1.0,
+    "reference_latents_method": "index_timestep_zero",
+    "negative_prompt": "",
+    "output_format": "PNG",
+    "double_reference_for_side_views": false
+  },
+  "input_images": {
+    "reference_back": {
+      "project_path": "assets/characters/demon_girl/reference/demon_girl_back_edit_input.png",
+      "comfy_input_name": "demon_girl_back_edit_input.png"
+    },
+    "reference_front_optional": {
+      "project_selected_path": "assets/characters/demon_girl/directions/front.png",
+      "comfy_input_name": "demon_girl_front_ref.png"
+    }
+  },
+  "preservation_prompt": "Keep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.",
+  "directions": {
+    "aim_0": {
+      "label": "back view facing forward; uses original reference without regeneration",
+      "prefix": null,
+      "extra": null,
+      "prompt": null,
+      "seeds": [],
+      "generate": false,
+      "original_source": "docs/reference/demon_girl_back_white.png",
+      "selected_file": "assets/characters/demon_girl/directions/aim_0.png"
+    },
+    "aim_-65": {
+      "label": "faces upper-left; camera sees back + character right side; right-hand staff clear",
+      "prefix": "<sks> back-left quarter view elevated shot full body",
+      "extra": "In-game aim direction: her body and gaze turn toward the upper-left of the image. The camera stays high at a top-down gameplay angle, viewing her from behind, so her back, her right side and her right hand holding the black staff are clearly visible. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "prompt": "<sks> back-left quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: her body and gaze turn toward the upper-left of the image. The camera stays high at a top-down gameplay angle, viewing her from behind, so her back, her right side and her right hand holding the black staff are clearly visible. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "seeds": [
+        510165,
+        652801,
+        784319,
+        293847,
+        316227,
+        346410
+      ],
+      "generate": true,
+      "initial_prompt": "<sks> back-left quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: her body and gaze turn toward the upper-left of the image. The camera stays high at a top-down gameplay angle, viewing her from behind, so her back, her right side and her right hand holding the black staff are clearly visible. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "selected_prompt_variant": "initial"
+    },
+    "aim_-35": {
+      "label": "faces upper-left-front; three-quarter diagonal from back view",
+      "prefix": "<sks> back-left quarter view elevated shot full body",
+      "extra": "In-game aim direction: she turns to face the upper-left-front of the image, angled diagonally left from the back view. The elevated gameplay camera still sees her back and right side, and her face is partly visible in a three-quarter profile looking toward the upper-left of the image. Exactly like the reference image, the black staff is held by her right hand and stays on the right side of the picture, clearly visible beside her body; never move the staff to her left hand or to the left side of the image. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "prompt": "<sks> back-left quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: she turns to face the upper-left-front of the image, angled diagonally left from the back view. The elevated gameplay camera still sees her back and right side, and her face is partly visible in a three-quarter profile looking toward the upper-left of the image. Exactly like the reference image, the black staff is held by her right hand and stays on the right side of the picture, clearly visible beside her body; never move the staff to her left hand or to the left side of the image. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "seeds": [
+        381527,
+        470219,
+        598643,
+        812977,
+        271828,
+        314159,
+        161803
+      ],
+      "generate": true,
+      "initial_prompt": "<sks> back-left quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: she turns to face the upper-left-front of the image, angled diagonally left from the back view. The elevated gameplay camera still sees her back and right side, but her face is now partly visible in three-quarter view and a little of the front of her dress shows; her right hand still clearly holds the black staff. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "revised_prompt": "<sks> back-left quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: she turns to face the upper-left-front of the image, angled diagonally left from the back view. The elevated gameplay camera still sees her back and right side, and her face is partly visible in a three-quarter profile looking toward the upper-left of the image. Exactly like the reference image, the black staff is held by her right hand and stays on the right side of the picture, clearly visible beside her body; never move the staff to her left hand or to the left side of the image. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "final_prompt_variant": "revised",
+      "selected_prompt_variant": "revised"
+    },
+    "aim_+35": {
+      "label": "faces upper-right-front; three-quarter diagonal from back view",
+      "prefix": "<sks> back-right quarter view elevated shot full body",
+      "extra": "In-game aim direction: she turns to face the upper-right-front of the image, angled diagonally right from the back view. The elevated gameplay camera sees her back and left side, and her face is partly visible in a three-quarter profile looking toward the upper-right of the image. Exactly like the reference image, the black staff is held by her right hand on the right side of the picture, extended clearly beside her body; never move the staff to her left hand or to the left side of the image. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "prompt": "<sks> back-right quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: she turns to face the upper-right-front of the image, angled diagonally right from the back view. The elevated gameplay camera sees her back and left side, and her face is partly visible in a three-quarter profile looking toward the upper-right of the image. Exactly like the reference image, the black staff is held by her right hand on the right side of the picture, extended clearly beside her body; never move the staff to her left hand or to the left side of the image. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "seeds": [
+        604913,
+        729155,
+        846277,
+        918403,
+        141421,
+        173205,
+        223606,
+        244948
+      ],
+      "generate": true,
+      "initial_prompt": "<sks> back-right quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: she turns to face the upper-right-front of the image, angled diagonally right from the back view. The elevated gameplay camera sees her back and left side, and her face is partly visible in three-quarter view; the black staff must stay firmly in her right hand on the far side and must not switch hands. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "revised_prompt": "<sks> back-right quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: she turns to face the upper-right-front of the image, angled diagonally right from the back view. The elevated gameplay camera sees her back and left side, and her face is partly visible in a three-quarter profile looking toward the upper-right of the image. Exactly like the reference image, the black staff is held by her right hand on the right side of the picture, extended clearly beside her body; never move the staff to her left hand or to the left side of the image. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "final_prompt_variant": "revised",
+      "selected_prompt_variant": "initial"
+    },
+    "aim_+65": {
+      "label": "faces upper-right; camera sees back + character left side; staff must stay in right hand",
+      "prefix": "<sks> back-right quarter view elevated shot full body",
+      "extra": "In-game aim direction: her body and gaze turn toward the upper-right of the image. The camera stays high at a top-down gameplay angle, viewing her from behind, so her back and her left side are visible. Her right arm extends outward to hold the black staff beside her so the full staff, claw-shaped head and glowing magenta orb remain clearly visible in the image; the staff stays firmly in her right hand and must not switch to her left hand. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "prompt": "<sks> back-right quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: her body and gaze turn toward the upper-right of the image. The camera stays high at a top-down gameplay angle, viewing her from behind, so her back and her left side are visible. Her right arm extends outward to hold the black staff beside her so the full staff, claw-shaped head and glowing magenta orb remain clearly visible in the image; the staff stays firmly in her right hand and must not switch to her left hand. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "seeds": [
+        137249,
+        264881,
+        395617,
+        527941,
+        264575,
+        282842
+      ],
+      "generate": true,
+      "initial_prompt": null,
+      "selected_prompt_variant": "revised",
+      "revised_prompt": "<sks> back-right quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: her body and gaze turn toward the upper-right of the image. The camera stays high at a top-down gameplay angle, viewing her from behind, so her back and her left side are visible. Her right arm extends outward to hold the black staff beside her so the full staff, claw-shaped head and glowing magenta orb remain clearly visible in the image; the staff stays firmly in her right hand and must not switch to her left hand. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height."
+    },
+    "front": {
+      "label": "front full-body reference for face/outfit consistency",
+      "prefix": "<sks> front view elevated shot full body",
+      "extra": "Front view: she faces the camera in a front full-body elevated gameplay shot, showing black hime-cut bangs with long side locks, large purple eyes, a small mouth and light blush, a black choker, an off-shoulder dark grey-purple dress with corset lacing, bell sleeves, a layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb held in her right hand (on the viewer's left).",
+      "prompt": "<sks> front view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nFront view: she faces the camera in a front full-body elevated gameplay shot, showing black hime-cut bangs with long side locks, large purple eyes, a small mouth and light blush, a black choker, an off-shoulder dark grey-purple dress with corset lacing, bell sleeves, a layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb held in her right hand (on the viewer's left).",
+      "seeds": [
+        424242,
+        731904,
+        118257,
+        905613
+      ],
+      "generate": true,
+      "selected_prompt_variant": "initial"
+    }
+  },
+  "runs": [
+    {
+      "run_id": "aim_-65_c1_s510165",
+      "direction": "aim_-65",
+      "candidate_index": 1,
+      "seed": 510165,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_-65/cand1_seed510165.png",
+      "filename_prefix": "demon_girl/candidates/aim_-65/cand1_seed510165",
+      "status": "done",
+      "prompt_id": "11fe0dd6-b1d7-44d5-ba66-05920f44d9d8",
+      "submitted_at": "2026-12-24T12:08:05+00:00",
+      "elapsed_s": 90.4,
+      "completed_at": "2026-12-24T12:09:36+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1118489,
+      "comfy_output": {
+        "filename": "cand1_seed510165_00001_.png",
+        "subfolder": "demon_girl\\candidates\\aim_-65",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "7437b723-bba2-43ac-a0b4-f1e0e1c2012a"
+      },
+      "double_reference": false,
+      "note": "existing file kept",
+      "prompt_variant": "initial",
+      "prompt_used": "<sks> back-left quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: her body and gaze turn toward the upper-left of the image. The camera stays high at a top-down gameplay angle, viewing her from behind, so her back, her right side and her right hand holding the black staff are clearly visible. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "disposition": "selected"
+    },
+    {
+      "run_id": "aim_-65_c2_s652801",
+      "direction": "aim_-65",
+      "candidate_index": 2,
+      "seed": 652801,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_-65/cand2_seed652801.png",
+      "filename_prefix": "demon_girl/candidates/aim_-65/cand2_seed652801",
+      "status": "done",
+      "prompt_id": "7bed63f1-3ba3-4938-b1be-d038b03204dd",
+      "submitted_at": "2026-12-24T12:13:08+00:00",
+      "elapsed_s": 92.4,
+      "completed_at": "2026-12-24T12:14:40+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1315364,
+      "comfy_output": {
+        "filename": "cand2_seed652801_00001_.png",
+        "subfolder": "demon_girl\\candidates\\aim_-65",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "3d881f75-682e-4377-869b-53105c20cdbc"
+      },
+      "double_reference": false,
+      "note": "existing file kept",
+      "prompt_variant": "initial",
+      "prompt_used": "<sks> back-left quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: her body and gaze turn toward the upper-left of the image. The camera stays high at a top-down gameplay angle, viewing her from behind, so her back, her right side and her right hand holding the black staff are clearly visible. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "disposition": "backup"
+    },
+    {
+      "run_id": "aim_-65_c3_s784319",
+      "direction": "aim_-65",
+      "candidate_index": 3,
+      "seed": 784319,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_-65/cand3_seed784319.png",
+      "filename_prefix": "demon_girl/candidates/aim_-65/cand3_seed784319",
+      "status": "done",
+      "prompt_id": "e055a61d-9d7e-4bd6-8904-4a75cb297ed8",
+      "submitted_at": "2026-12-24T12:14:40+00:00",
+      "elapsed_s": 84.4,
+      "completed_at": "2026-12-24T12:16:05+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1286531,
+      "comfy_output": {
+        "filename": "cand3_seed784319_00001_.png",
+        "subfolder": "demon_girl\\candidates\\aim_-65",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "c3561203-d00d-46fa-83a8-abc9fc7c9f5a"
+      },
+      "double_reference": false,
+      "note": "existing file kept",
+      "prompt_variant": "initial",
+      "prompt_used": "<sks> back-left quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: her body and gaze turn toward the upper-left of the image. The camera stays high at a top-down gameplay angle, viewing her from behind, so her back, her right side and her right hand holding the black staff are clearly visible. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "disposition": "rejected"
+    },
+    {
+      "run_id": "aim_-65_c4_s293847",
+      "direction": "aim_-65",
+      "candidate_index": 4,
+      "seed": 293847,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_-65/cand4_seed293847.png",
+      "filename_prefix": "demon_girl/candidates/aim_-65/cand4_seed293847",
+      "status": "done",
+      "prompt_id": "32c1aa3e-50c5-4a1d-bcce-aa9f1b7e5310",
+      "submitted_at": "2026-12-24T12:16:05+00:00",
+      "elapsed_s": 84.4,
+      "completed_at": "2026-12-24T12:17:29+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1166768,
+      "comfy_output": {
+        "filename": "cand4_seed293847_00001_.png",
+        "subfolder": "demon_girl\\candidates\\aim_-65",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "1b59bd8d-7ec6-4b15-992b-164ef1b9791f"
+      },
+      "double_reference": false,
+      "note": "existing file kept",
+      "prompt_variant": "initial",
+      "prompt_used": "<sks> back-left quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: her body and gaze turn toward the upper-left of the image. The camera stays high at a top-down gameplay angle, viewing her from behind, so her back, her right side and her right hand holding the black staff are clearly visible. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "disposition": "rejected"
+    },
+    {
+      "run_id": "aim_-35_c1_s381527",
+      "direction": "aim_-35",
+      "candidate_index": 1,
+      "seed": 381527,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_-35/cand1_seed381527.png",
+      "filename_prefix": "demon_girl/candidates/aim_-35/cand1_seed381527",
+      "status": "done",
+      "prompt_id": "cc87a709-37a7-4f38-bdfb-319f991d0ff5",
+      "submitted_at": "2026-12-24T12:17:29+00:00",
+      "elapsed_s": 84.3,
+      "completed_at": "2026-12-24T12:18:54+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1168473,
+      "comfy_output": {
+        "filename": "cand1_seed381527_00001_.png",
+        "subfolder": "demon_girl\\candidates\\aim_-35",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "9b576c43-58a3-4e55-a39f-af05032861f4"
+      },
+      "double_reference": false,
+      "note": "existing file kept",
+      "prompt_variant": "initial",
+      "prompt_used": "<sks> back-left quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: she turns to face the upper-left-front of the image, angled diagonally left from the back view. The elevated gameplay camera still sees her back and right side, but her face is now partly visible in three-quarter view and a little of the front of her dress shows; her right hand still clearly holds the black staff. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "disposition": "rejected"
+    },
+    {
+      "run_id": "aim_-35_c2_s470219",
+      "direction": "aim_-35",
+      "candidate_index": 2,
+      "seed": 470219,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_-35/cand2_seed470219.png",
+      "filename_prefix": "demon_girl/candidates/aim_-35/cand2_seed470219",
+      "status": "done",
+      "prompt_id": "3d3d121e-8079-4b3f-b961-7096f397f91b",
+      "submitted_at": "2026-12-24T12:18:54+00:00",
+      "elapsed_s": 84.4,
+      "completed_at": "2026-12-24T12:20:18+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1312242,
+      "comfy_output": {
+        "filename": "cand2_seed470219_00001_.png",
+        "subfolder": "demon_girl\\candidates\\aim_-35",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "0ceffcb2-18ea-4c6c-b1b0-0e1d3b8fae49"
+      },
+      "double_reference": false,
+      "note": "existing file kept",
+      "prompt_variant": "initial",
+      "prompt_used": "<sks> back-left quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: she turns to face the upper-left-front of the image, angled diagonally left from the back view. The elevated gameplay camera still sees her back and right side, but her face is now partly visible in three-quarter view and a little of the front of her dress shows; her right hand still clearly holds the black staff. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "disposition": "backup"
+    },
+    {
+      "run_id": "aim_-35_c3_s598643",
+      "direction": "aim_-35",
+      "candidate_index": 3,
+      "seed": 598643,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_-35/cand3_seed598643.png",
+      "filename_prefix": "demon_girl/candidates/aim_-35/cand3_seed598643",
+      "status": "done",
+      "prompt_id": "f76c5672-cb5a-4af3-b0f4-83ee3619cd7d",
+      "submitted_at": "2026-12-24T12:20:18+00:00",
+      "elapsed_s": 84.4,
+      "completed_at": "2026-12-24T12:21:42+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1254686,
+      "comfy_output": {
+        "filename": "cand3_seed598643_00001_.png",
+        "subfolder": "demon_girl\\candidates\\aim_-35",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "ddc8bca7-6c34-4d1f-b49d-213f414c04bb"
+      },
+      "double_reference": false,
+      "note": "existing file kept",
+      "prompt_variant": "initial",
+      "prompt_used": "<sks> back-left quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: she turns to face the upper-left-front of the image, angled diagonally left from the back view. The elevated gameplay camera still sees her back and right side, but her face is now partly visible in three-quarter view and a little of the front of her dress shows; her right hand still clearly holds the black staff. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "disposition": "rejected"
+    },
+    {
+      "run_id": "aim_-35_c4_s812977",
+      "direction": "aim_-35",
+      "candidate_index": 4,
+      "seed": 812977,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_-35/cand4_seed812977.png",
+      "filename_prefix": "demon_girl/candidates/aim_-35/cand4_seed812977",
+      "status": "done",
+      "prompt_id": "d6ff3428-6292-41c9-905d-29c86961c256",
+      "submitted_at": "2026-12-24T12:21:42+00:00",
+      "elapsed_s": 82.7,
+      "completed_at": "2026-12-24T12:23:05+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1116936,
+      "comfy_output": {
+        "filename": "cand4_seed812977_00001_.png",
+        "subfolder": "demon_girl\\candidates\\aim_-35",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "ee489104-7d16-41d0-b4e8-971f3638ff88"
+      },
+      "double_reference": false,
+      "note": "existing file kept",
+      "prompt_variant": "initial",
+      "prompt_used": "<sks> back-left quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: she turns to face the upper-left-front of the image, angled diagonally left from the back view. The elevated gameplay camera still sees her back and right side, but her face is now partly visible in three-quarter view and a little of the front of her dress shows; her right hand still clearly holds the black staff. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "disposition": "rejected"
+    },
+    {
+      "run_id": "aim_+35_c1_s604913",
+      "direction": "aim_+35",
+      "candidate_index": 1,
+      "seed": 604913,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_+35/cand1_seed604913.png",
+      "filename_prefix": "demon_girl/candidates/aim_+35/cand1_seed604913",
+      "status": "done",
+      "prompt_id": "c213cec9-78af-4ad6-be12-aacac2bc914c",
+      "submitted_at": "2026-12-24T12:23:05+00:00",
+      "elapsed_s": 90.4,
+      "completed_at": "2026-12-24T12:24:35+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1138933,
+      "comfy_output": {
+        "filename": "cand1_seed604913_00001_.png",
+        "subfolder": "demon_girl\\candidates\\aim_+35",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "39af7f4a-2efb-461c-8427-7d154d6cb5dd"
+      },
+      "double_reference": false,
+      "note": "existing file kept",
+      "prompt_variant": "initial",
+      "prompt_used": "<sks> back-right quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: she turns to face the upper-right-front of the image, angled diagonally right from the back view. The elevated gameplay camera sees her back and left side, and her face is partly visible in three-quarter view; the black staff must stay firmly in her right hand on the far side and must not switch hands. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "disposition": "rejected"
+    },
+    {
+      "run_id": "aim_+35_c2_s729155",
+      "direction": "aim_+35",
+      "candidate_index": 2,
+      "seed": 729155,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_+35/cand2_seed729155.png",
+      "filename_prefix": "demon_girl/candidates/aim_+35/cand2_seed729155",
+      "status": "done",
+      "prompt_id": "a8ce7c92-382e-4cb4-b89c-387f757588fd",
+      "submitted_at": "2026-12-24T12:24:35+00:00",
+      "elapsed_s": 100.4,
+      "completed_at": "2026-12-24T12:26:16+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1193953,
+      "comfy_output": {
+        "filename": "cand2_seed729155_00001_.png",
+        "subfolder": "demon_girl\\candidates\\aim_+35",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "6c626c9a-ad4b-48d8-9656-811d5355ef4e"
+      },
+      "double_reference": false,
+      "note": "existing file kept",
+      "prompt_variant": "initial",
+      "prompt_used": "<sks> back-right quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: she turns to face the upper-right-front of the image, angled diagonally right from the back view. The elevated gameplay camera sees her back and left side, and her face is partly visible in three-quarter view; the black staff must stay firmly in her right hand on the far side and must not switch hands. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "disposition": "selected"
+    },
+    {
+      "run_id": "aim_+35_c3_s846277",
+      "direction": "aim_+35",
+      "candidate_index": 3,
+      "seed": 846277,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_+35/cand3_seed846277.png",
+      "filename_prefix": "demon_girl/candidates/aim_+35/cand3_seed846277",
+      "status": "done",
+      "prompt_id": "970d99ab-8f5f-4b4b-b042-0e4f5206ceb4",
+      "submitted_at": "2026-12-24T12:26:16+00:00",
+      "elapsed_s": 88.4,
+      "completed_at": "2026-12-24T12:27:44+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1345646,
+      "comfy_output": {
+        "filename": "cand3_seed846277_00001_.png",
+        "subfolder": "demon_girl\\candidates\\aim_+35",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "9078e1c1-6141-42e1-8577-2c7b98b6f819"
+      },
+      "double_reference": false,
+      "note": "existing file kept",
+      "prompt_variant": "initial",
+      "prompt_used": "<sks> back-right quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: she turns to face the upper-right-front of the image, angled diagonally right from the back view. The elevated gameplay camera sees her back and left side, and her face is partly visible in three-quarter view; the black staff must stay firmly in her right hand on the far side and must not switch hands. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "disposition": "rejected"
+    },
+    {
+      "run_id": "aim_+35_c4_s918403",
+      "direction": "aim_+35",
+      "candidate_index": 4,
+      "seed": 918403,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_+35/cand4_seed918403.png",
+      "filename_prefix": "demon_girl/candidates/aim_+35/cand4_seed918403",
+      "status": "done",
+      "prompt_id": "03fb18bc-122d-4d13-9e18-ca4cb348ce55",
+      "submitted_at": "2026-12-24T12:27:44+00:00",
+      "elapsed_s": 88.3,
+      "completed_at": "2026-12-24T12:29:13+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1128045,
+      "comfy_output": {
+        "filename": "cand4_seed918403_00001_.png",
+        "subfolder": "demon_girl\\candidates\\aim_+35",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "f9aa6a53-a8bd-4411-b6e9-2b61288f6d84"
+      },
+      "double_reference": false,
+      "note": "existing file kept",
+      "prompt_variant": "initial",
+      "prompt_used": "<sks> back-right quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: she turns to face the upper-right-front of the image, angled diagonally right from the back view. The elevated gameplay camera sees her back and left side, and her face is partly visible in three-quarter view; the black staff must stay firmly in her right hand on the far side and must not switch hands. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "disposition": "rejected"
+    },
+    {
+      "run_id": "aim_+65_c1_s137249",
+      "direction": "aim_+65",
+      "candidate_index": 1,
+      "seed": 137249,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_+65/cand1_seed137249.png",
+      "filename_prefix": "demon_girl/candidates/aim_+65/cand1_seed137249",
+      "status": "done",
+      "note": "regenerated with revised prompt requiring visible right-hand staff",
+      "prompt_id": "ab7dfe3e-3309-48c2-a1d7-c1afa721f4c3",
+      "submitted_at": "2026-12-24T12:11:33+00:00",
+      "elapsed_s": 86.3,
+      "completed_at": "2026-12-24T12:12:59+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1246038,
+      "comfy_output": {
+        "filename": "cand1_seed137249_00002_.png",
+        "subfolder": "demon_girl\\candidates\\aim_+65",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "b65e8b34-a4bf-418f-b56b-903bff5de682"
+      },
+      "double_reference": false,
+      "prompt_variant": "revised",
+      "prompt_used": "<sks> back-right quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: her body and gaze turn toward the upper-right of the image. The camera stays high at a top-down gameplay angle, viewing her from behind, so her back and her left side are visible. Her right arm extends outward to hold the black staff beside her so the full staff, claw-shaped head and glowing magenta orb remain clearly visible in the image; the staff stays firmly in her right hand and must not switch to her left hand. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "disposition": "selected"
+    },
+    {
+      "run_id": "aim_+65_c2_s264881",
+      "direction": "aim_+65",
+      "candidate_index": 2,
+      "seed": 264881,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_+65/cand2_seed264881.png",
+      "filename_prefix": "demon_girl/candidates/aim_+65/cand2_seed264881",
+      "status": "done",
+      "prompt_id": "bf7401e0-018a-4b7f-8343-2454222803e8",
+      "submitted_at": "2026-12-24T12:29:13+00:00",
+      "elapsed_s": 86.3,
+      "completed_at": "2026-12-24T12:30:39+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1154304,
+      "comfy_output": {
+        "filename": "cand2_seed264881_00001_.png",
+        "subfolder": "demon_girl\\candidates\\aim_+65",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "f5aecf7b-e493-4354-bac0-e24db52d1053"
+      },
+      "double_reference": false,
+      "note": "existing file kept",
+      "prompt_variant": "revised",
+      "prompt_used": "<sks> back-right quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: her body and gaze turn toward the upper-right of the image. The camera stays high at a top-down gameplay angle, viewing her from behind, so her back and her left side are visible. Her right arm extends outward to hold the black staff beside her so the full staff, claw-shaped head and glowing magenta orb remain clearly visible in the image; the staff stays firmly in her right hand and must not switch to her left hand. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "disposition": "backup"
+    },
+    {
+      "run_id": "aim_+65_c3_s395617",
+      "direction": "aim_+65",
+      "candidate_index": 3,
+      "seed": 395617,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_+65/cand3_seed395617.png",
+      "filename_prefix": "demon_girl/candidates/aim_+65/cand3_seed395617",
+      "status": "done",
+      "prompt_id": "d4147892-877a-4738-b869-4184a74f83a6",
+      "submitted_at": "2026-12-24T12:30:39+00:00",
+      "elapsed_s": 90.3,
+      "completed_at": "2026-12-24T12:32:09+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1165607,
+      "comfy_output": {
+        "filename": "cand3_seed395617_00001_.png",
+        "subfolder": "demon_girl\\candidates\\aim_+65",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "6e04a737-4c34-4070-934f-8600a824b1ba"
+      },
+      "double_reference": false,
+      "note": "existing file kept",
+      "prompt_variant": "revised",
+      "prompt_used": "<sks> back-right quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: her body and gaze turn toward the upper-right of the image. The camera stays high at a top-down gameplay angle, viewing her from behind, so her back and her left side are visible. Her right arm extends outward to hold the black staff beside her so the full staff, claw-shaped head and glowing magenta orb remain clearly visible in the image; the staff stays firmly in her right hand and must not switch to her left hand. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "disposition": "rejected"
+    },
+    {
+      "run_id": "aim_+65_c4_s527941",
+      "direction": "aim_+65",
+      "candidate_index": 4,
+      "seed": 527941,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_+65/cand4_seed527941.png",
+      "filename_prefix": "demon_girl/candidates/aim_+65/cand4_seed527941",
+      "status": "done",
+      "prompt_id": "eb721c76-0e08-4e63-bec2-d346df65ae48",
+      "submitted_at": "2026-12-24T12:32:09+00:00",
+      "elapsed_s": 92.4,
+      "completed_at": "2026-12-24T12:33:42+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1090574,
+      "comfy_output": {
+        "filename": "cand4_seed527941_00001_.png",
+        "subfolder": "demon_girl\\candidates\\aim_+65",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "8f6529f0-9430-4e23-a361-1517c70fb911"
+      },
+      "double_reference": false,
+      "note": "existing file kept",
+      "prompt_variant": "revised",
+      "prompt_used": "<sks> back-right quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: her body and gaze turn toward the upper-right of the image. The camera stays high at a top-down gameplay angle, viewing her from behind, so her back and her left side are visible. Her right arm extends outward to hold the black staff beside her so the full staff, claw-shaped head and glowing magenta orb remain clearly visible in the image; the staff stays firmly in her right hand and must not switch to her left hand. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "disposition": "rejected"
+    },
+    {
+      "run_id": "front_c1_s424242",
+      "direction": "front",
+      "candidate_index": 1,
+      "seed": 424242,
+      "output": "assets/characters/demon_girl/directions/candidates/front/cand1_seed424242.png",
+      "filename_prefix": "demon_girl/candidates/front/cand1_seed424242",
+      "status": "done",
+      "output_bytes": 1173533,
+      "note": "existing file kept",
+      "prompt_variant": "initial",
+      "prompt_used": "<sks> front view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nFront view: she faces the camera in a front full-body elevated gameplay shot, showing black hime-cut bangs with long side locks, large purple eyes, a small mouth and light blush, a black choker, an off-shoulder dark grey-purple dress with corset lacing, bell sleeves, a layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb held in her right hand (on the viewer's left).",
+      "disposition": "backup"
+    },
+    {
+      "run_id": "front_c2_s731904",
+      "direction": "front",
+      "candidate_index": 2,
+      "seed": 731904,
+      "output": "assets/characters/demon_girl/directions/candidates/front/cand2_seed731904.png",
+      "filename_prefix": "demon_girl/candidates/front/cand2_seed731904",
+      "status": "done",
+      "prompt_id": "24f5c171-7bc0-40c5-a863-1b90d9f67e14",
+      "submitted_at": "2026-12-24T12:33:42+00:00",
+      "elapsed_s": 86.3,
+      "completed_at": "2026-12-24T12:35:08+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1304647,
+      "comfy_output": {
+        "filename": "cand2_seed731904_00001_.png",
+        "subfolder": "demon_girl\\candidates\\front",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "8179c492-aa45-4f41-9481-3f4170b887b4"
+      },
+      "double_reference": false,
+      "note": "existing file kept",
+      "prompt_variant": "initial",
+      "prompt_used": "<sks> front view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nFront view: she faces the camera in a front full-body elevated gameplay shot, showing black hime-cut bangs with long side locks, large purple eyes, a small mouth and light blush, a black choker, an off-shoulder dark grey-purple dress with corset lacing, bell sleeves, a layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb held in her right hand (on the viewer's left).",
+      "disposition": "selected"
+    },
+    {
+      "run_id": "front_c3_s118257",
+      "direction": "front",
+      "candidate_index": 3,
+      "seed": 118257,
+      "output": "assets/characters/demon_girl/directions/candidates/front/cand3_seed118257.png",
+      "filename_prefix": "demon_girl/candidates/front/cand3_seed118257",
+      "status": "done",
+      "prompt_id": "0da2e26c-6f3d-4007-83d0-d97cfe78cc65",
+      "submitted_at": "2026-12-24T12:35:08+00:00",
+      "elapsed_s": 86.3,
+      "completed_at": "2026-12-24T12:36:34+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1330262,
+      "comfy_output": {
+        "filename": "cand3_seed118257_00001_.png",
+        "subfolder": "demon_girl\\candidates\\front",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "e6558e9c-415a-4c59-8fc1-6792413d5c72"
+      },
+      "double_reference": false,
+      "note": "existing file kept",
+      "prompt_variant": "initial",
+      "prompt_used": "<sks> front view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nFront view: she faces the camera in a front full-body elevated gameplay shot, showing black hime-cut bangs with long side locks, large purple eyes, a small mouth and light blush, a black choker, an off-shoulder dark grey-purple dress with corset lacing, bell sleeves, a layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb held in her right hand (on the viewer's left).",
+      "disposition": "backup"
+    },
+    {
+      "run_id": "front_c4_s905613",
+      "direction": "front",
+      "candidate_index": 4,
+      "seed": 905613,
+      "output": "assets/characters/demon_girl/directions/candidates/front/cand4_seed905613.png",
+      "filename_prefix": "demon_girl/candidates/front/cand4_seed905613",
+      "status": "done",
+      "prompt_id": "79e75823-f0ac-4693-9cad-550449480e05",
+      "submitted_at": "2026-12-24T12:36:34+00:00",
+      "elapsed_s": 86.4,
+      "completed_at": "2026-12-24T12:38:01+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1404150,
+      "comfy_output": {
+        "filename": "cand4_seed905613_00001_.png",
+        "subfolder": "demon_girl\\candidates\\front",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "7bd0ffd3-2278-44b2-84f5-823964de7dd5"
+      },
+      "double_reference": false,
+      "note": "existing file kept",
+      "prompt_variant": "initial",
+      "prompt_used": "<sks> front view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nFront view: she faces the camera in a front full-body elevated gameplay shot, showing black hime-cut bangs with long side locks, large purple eyes, a small mouth and light blush, a black choker, an off-shoulder dark grey-purple dress with corset lacing, bell sleeves, a layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb held in her right hand (on the viewer's left).",
+      "disposition": "backup"
+    },
+    {
+      "run_id": "aim_-65_c5_s316227",
+      "direction": "aim_-65",
+      "candidate_index": 5,
+      "seed": 316227,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_-65/cand5_seed316227.png",
+      "filename_prefix": "demon_girl/candidates/aim_-65/cand5_seed316227",
+      "status": "done",
+      "note": "supplemental candidate after first-batch scoring",
+      "prompt_id": "3248781d-efeb-48a2-93f7-63e1a4c6ce0d",
+      "submitted_at": "2026-12-24T12:39:48+00:00",
+      "elapsed_s": 102.8,
+      "completed_at": "2026-12-24T12:41:30+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1160198,
+      "comfy_output": {
+        "filename": "cand5_seed316227_00001_.png",
+        "subfolder": "demon_girl\\candidates\\aim_-65",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "2cd5395b-6794-4fcc-b2c6-5a78c10493d7"
+      },
+      "double_reference": false,
+      "prompt_variant": "initial",
+      "prompt_used": "<sks> back-left quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: her body and gaze turn toward the upper-left of the image. The camera stays high at a top-down gameplay angle, viewing her from behind, so her back, her right side and her right hand holding the black staff are clearly visible. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "disposition": "rejected"
+    },
+    {
+      "run_id": "aim_-65_c6_s346410",
+      "direction": "aim_-65",
+      "candidate_index": 6,
+      "seed": 346410,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_-65/cand6_seed346410.png",
+      "filename_prefix": "demon_girl/candidates/aim_-65/cand6_seed346410",
+      "status": "done",
+      "note": "supplemental candidate after first-batch scoring",
+      "prompt_id": "34ccc85e-3310-4eac-a171-5495f6e6aa2e",
+      "submitted_at": "2026-12-24T12:41:30+00:00",
+      "elapsed_s": 110.5,
+      "completed_at": "2026-12-24T12:43:21+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1246846,
+      "comfy_output": {
+        "filename": "cand6_seed346410_00001_.png",
+        "subfolder": "demon_girl\\candidates\\aim_-65",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "fdea5a6e-2f0a-4878-8b15-5d52d75611a1"
+      },
+      "double_reference": false,
+      "prompt_variant": "initial",
+      "prompt_used": "<sks> back-left quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: her body and gaze turn toward the upper-left of the image. The camera stays high at a top-down gameplay angle, viewing her from behind, so her back, her right side and her right hand holding the black staff are clearly visible. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "disposition": "rejected"
+    },
+    {
+      "run_id": "aim_-35_c5_s271828",
+      "direction": "aim_-35",
+      "candidate_index": 5,
+      "seed": 271828,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_-35/cand5_seed271828.png",
+      "filename_prefix": "demon_girl/candidates/aim_-35/cand5_seed271828",
+      "status": "done",
+      "note": "supplemental candidate after first-batch scoring",
+      "prompt_id": "b7570128-3872-4cb5-b738-6668365c77f3",
+      "submitted_at": "2026-12-24T12:43:21+00:00",
+      "elapsed_s": 114.5,
+      "completed_at": "2026-12-24T12:45:15+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1280924,
+      "comfy_output": {
+        "filename": "cand5_seed271828_00001_.png",
+        "subfolder": "demon_girl\\candidates\\aim_-35",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "6337199c-9701-4e75-a7dd-fd9b5f4fd230"
+      },
+      "double_reference": false,
+      "prompt_variant": "revised",
+      "prompt_used": "<sks> back-left quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: she turns to face the upper-left-front of the image, angled diagonally left from the back view. The elevated gameplay camera still sees her back and right side, and her face is partly visible in a three-quarter profile looking toward the upper-left of the image. Exactly like the reference image, the black staff is held by her right hand and stays on the right side of the picture, clearly visible beside her body; never move the staff to her left hand or to the left side of the image. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "disposition": "selected"
+    },
+    {
+      "run_id": "aim_-35_c6_s314159",
+      "direction": "aim_-35",
+      "candidate_index": 6,
+      "seed": 314159,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_-35/cand6_seed314159.png",
+      "filename_prefix": "demon_girl/candidates/aim_-35/cand6_seed314159",
+      "status": "done",
+      "note": "supplemental candidate after first-batch scoring",
+      "prompt_id": "3b6a6da3-c01e-4d7b-b6d3-0fd3d9f87b77",
+      "submitted_at": "2026-12-24T12:45:15+00:00",
+      "elapsed_s": 112.5,
+      "completed_at": "2026-12-24T12:47:08+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1271660,
+      "comfy_output": {
+        "filename": "cand6_seed314159_00001_.png",
+        "subfolder": "demon_girl\\candidates\\aim_-35",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "40438be6-d237-4cb8-bf5b-bba478804753"
+      },
+      "double_reference": false,
+      "prompt_variant": "revised",
+      "prompt_used": "<sks> back-left quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: she turns to face the upper-left-front of the image, angled diagonally left from the back view. The elevated gameplay camera still sees her back and right side, and her face is partly visible in a three-quarter profile looking toward the upper-left of the image. Exactly like the reference image, the black staff is held by her right hand and stays on the right side of the picture, clearly visible beside her body; never move the staff to her left hand or to the left side of the image. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "disposition": "backup"
+    },
+    {
+      "run_id": "aim_-35_c7_s161803",
+      "direction": "aim_-35",
+      "candidate_index": 7,
+      "seed": 161803,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_-35/cand7_seed161803.png",
+      "filename_prefix": "demon_girl/candidates/aim_-35/cand7_seed161803",
+      "status": "done",
+      "note": "supplemental candidate after first-batch scoring",
+      "prompt_id": "1259a4c9-01a8-4e8c-8558-8bb45fd243a0",
+      "submitted_at": "2026-12-24T12:47:08+00:00",
+      "elapsed_s": 96.5,
+      "completed_at": "2026-12-24T12:48:44+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1255281,
+      "comfy_output": {
+        "filename": "cand7_seed161803_00001_.png",
+        "subfolder": "demon_girl\\candidates\\aim_-35",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "d88d5467-8136-4b0c-8736-4938a829550b"
+      },
+      "double_reference": false,
+      "prompt_variant": "revised",
+      "prompt_used": "<sks> back-left quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: she turns to face the upper-left-front of the image, angled diagonally left from the back view. The elevated gameplay camera still sees her back and right side, and her face is partly visible in a three-quarter profile looking toward the upper-left of the image. Exactly like the reference image, the black staff is held by her right hand and stays on the right side of the picture, clearly visible beside her body; never move the staff to her left hand or to the left side of the image. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "disposition": "rejected"
+    },
+    {
+      "run_id": "aim_+35_c5_s141421",
+      "direction": "aim_+35",
+      "candidate_index": 5,
+      "seed": 141421,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_+35/cand5_seed141421.png",
+      "filename_prefix": "demon_girl/candidates/aim_+35/cand5_seed141421",
+      "status": "done",
+      "note": "supplemental candidate after first-batch scoring",
+      "prompt_id": "8ebb4cab-ada8-4c32-93e2-d3aaea4dc045",
+      "submitted_at": "2026-12-24T12:48:44+00:00",
+      "elapsed_s": 96.3,
+      "completed_at": "2026-12-24T12:50:21+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1221426,
+      "comfy_output": {
+        "filename": "cand5_seed141421_00001_.png",
+        "subfolder": "demon_girl\\candidates\\aim_+35",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "fd2ab847-60e5-4599-b3f6-71dcfbf0c5a9"
+      },
+      "double_reference": false,
+      "prompt_variant": "revised",
+      "prompt_used": "<sks> back-right quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: she turns to face the upper-right-front of the image, angled diagonally right from the back view. The elevated gameplay camera sees her back and left side, and her face is partly visible in a three-quarter profile looking toward the upper-right of the image. Exactly like the reference image, the black staff is held by her right hand on the right side of the picture, extended clearly beside her body; never move the staff to her left hand or to the left side of the image. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "disposition": "backup"
+    },
+    {
+      "run_id": "aim_+35_c6_s173205",
+      "direction": "aim_+35",
+      "candidate_index": 6,
+      "seed": 173205,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_+35/cand6_seed173205.png",
+      "filename_prefix": "demon_girl/candidates/aim_+35/cand6_seed173205",
+      "status": "done",
+      "note": "supplemental candidate after first-batch scoring",
+      "prompt_id": "d0948b01-c261-4e6f-b643-b4fb867e46e2",
+      "submitted_at": "2026-12-24T12:50:21+00:00",
+      "elapsed_s": 94.5,
+      "completed_at": "2026-12-24T12:51:55+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1215979,
+      "comfy_output": {
+        "filename": "cand6_seed173205_00001_.png",
+        "subfolder": "demon_girl\\candidates\\aim_+35",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "cae1683e-1709-43aa-bf76-10325c605de6"
+      },
+      "double_reference": false,
+      "prompt_variant": "revised",
+      "prompt_used": "<sks> back-right quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: she turns to face the upper-right-front of the image, angled diagonally right from the back view. The elevated gameplay camera sees her back and left side, and her face is partly visible in a three-quarter profile looking toward the upper-right of the image. Exactly like the reference image, the black staff is held by her right hand on the right side of the picture, extended clearly beside her body; never move the staff to her left hand or to the left side of the image. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "disposition": "backup"
+    },
+    {
+      "run_id": "aim_+35_c7_s223606",
+      "direction": "aim_+35",
+      "candidate_index": 7,
+      "seed": 223606,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_+35/cand7_seed223606.png",
+      "filename_prefix": "demon_girl/candidates/aim_+35/cand7_seed223606",
+      "status": "done",
+      "note": "supplemental candidate after first-batch scoring",
+      "prompt_id": "b46d6cd0-1bd6-4503-9fc0-b66d30b0d228",
+      "submitted_at": "2026-12-24T12:51:55+00:00",
+      "elapsed_s": 92.4,
+      "completed_at": "2026-12-24T12:53:27+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1180218,
+      "comfy_output": {
+        "filename": "cand7_seed223606_00001_.png",
+        "subfolder": "demon_girl\\candidates\\aim_+35",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "c778f3ac-e96f-4962-9575-a172f2809bef"
+      },
+      "double_reference": false,
+      "prompt_variant": "revised",
+      "prompt_used": "<sks> back-right quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: she turns to face the upper-right-front of the image, angled diagonally right from the back view. The elevated gameplay camera sees her back and left side, and her face is partly visible in a three-quarter profile looking toward the upper-right of the image. Exactly like the reference image, the black staff is held by her right hand on the right side of the picture, extended clearly beside her body; never move the staff to her left hand or to the left side of the image. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "disposition": "backup"
+    },
+    {
+      "run_id": "aim_+35_c8_s244948",
+      "direction": "aim_+35",
+      "candidate_index": 8,
+      "seed": 244948,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_+35/cand8_seed244948.png",
+      "filename_prefix": "demon_girl/candidates/aim_+35/cand8_seed244948",
+      "status": "done",
+      "note": "supplemental candidate after first-batch scoring",
+      "prompt_id": "5ef1f08f-1647-4672-b352-7963f63850c8",
+      "submitted_at": "2026-12-24T12:53:27+00:00",
+      "elapsed_s": 84.3,
+      "completed_at": "2026-12-24T12:54:52+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1266316,
+      "comfy_output": {
+        "filename": "cand8_seed244948_00001_.png",
+        "subfolder": "demon_girl\\candidates\\aim_+35",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "a09a2ce5-6d2a-4a6a-8798-61e6f9e77778"
+      },
+      "double_reference": false,
+      "prompt_variant": "revised",
+      "prompt_used": "<sks> back-right quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: she turns to face the upper-right-front of the image, angled diagonally right from the back view. The elevated gameplay camera sees her back and left side, and her face is partly visible in a three-quarter profile looking toward the upper-right of the image. Exactly like the reference image, the black staff is held by her right hand on the right side of the picture, extended clearly beside her body; never move the staff to her left hand or to the left side of the image. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "disposition": "backup"
+    },
+    {
+      "run_id": "aim_+65_c5_s264575",
+      "direction": "aim_+65",
+      "candidate_index": 5,
+      "seed": 264575,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_+65/cand5_seed264575.png",
+      "filename_prefix": "demon_girl/candidates/aim_+65/cand5_seed264575",
+      "status": "done",
+      "note": "supplemental candidate after first-batch scoring",
+      "prompt_id": "abdf4ac9-92d0-426c-aafd-309e7df84a9c",
+      "submitted_at": "2026-12-24T12:54:52+00:00",
+      "elapsed_s": 84.3,
+      "completed_at": "2026-12-24T12:56:16+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1212797,
+      "comfy_output": {
+        "filename": "cand5_seed264575_00001_.png",
+        "subfolder": "demon_girl\\candidates\\aim_+65",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "28ded9f7-1e75-48e0-9e7b-612060ab02e8"
+      },
+      "double_reference": false,
+      "prompt_variant": "revised",
+      "prompt_used": "<sks> back-right quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: her body and gaze turn toward the upper-right of the image. The camera stays high at a top-down gameplay angle, viewing her from behind, so her back and her left side are visible. Her right arm extends outward to hold the black staff beside her so the full staff, claw-shaped head and glowing magenta orb remain clearly visible in the image; the staff stays firmly in her right hand and must not switch to her left hand. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "disposition": "backup"
+    },
+    {
+      "run_id": "aim_+65_c6_s282842",
+      "direction": "aim_+65",
+      "candidate_index": 6,
+      "seed": 282842,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_+65/cand6_seed282842.png",
+      "filename_prefix": "demon_girl/candidates/aim_+65/cand6_seed282842",
+      "status": "done",
+      "note": "supplemental candidate after first-batch scoring",
+      "prompt_id": "e1c0a557-f52b-4dcd-a1fe-42094fe378de",
+      "submitted_at": "2026-12-24T12:56:16+00:00",
+      "elapsed_s": 82.6,
+      "completed_at": "2026-12-24T12:57:39+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1107727,
+      "comfy_output": {
+        "filename": "cand6_seed282842_00001_.png",
+        "subfolder": "demon_girl\\candidates\\aim_+65",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "234ab22e-68da-4e60-89e0-769c2775880e"
+      },
+      "double_reference": false,
+      "prompt_variant": "revised",
+      "prompt_used": "<sks> back-right quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: her body and gaze turn toward the upper-right of the image. The camera stays high at a top-down gameplay angle, viewing her from behind, so her back and her left side are visible. Her right arm extends outward to hold the black staff beside her so the full staff, claw-shaped head and glowing magenta orb remain clearly visible in the image; the staff stays firmly in her right hand and must not switch to her left hand. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height.",
+      "disposition": "backup"
+    }
+  ],
+  "api_workflow_template": {
+    "1": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "qwen_image_edit_2511_fp8_e4m3fn.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "2": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "model": [
+          "1",
+          0
+        ],
+        "lora_name": "qwen-image-edit-2511-multiple-angles-lora.safetensors",
+        "strength_model": 0.85
+      }
+    },
+    "3": {
+      "class_type": "ModelSamplingAuraFlow",
+      "inputs": {
+        "model": [
+          "2",
+          0
+        ],
+        "shift": 3.1
+      }
+    },
+    "4": {
+      "class_type": "CFGNorm",
+      "inputs": {
+        "model": [
+          "3",
+          0
+        ],
+        "strength": 1.0
+      }
+    },
+    "5": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen_2.5_vl_7b_fp8_scaled.safetensors",
+        "type": "qwen_image",
+        "device": "default"
+      }
+    },
+    "6": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "qwen_image_vae.safetensors"
+      }
+    },
+    "7": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "{image1}"
+      }
+    },
+    "8": {
+      "class_type": "ImageScale",
+      "inputs": {
+        "image": [
+          "7",
+          0
+        ],
+        "upscale_method": "lanczos",
+        "width": 1024,
+        "height": 1536,
+        "crop": "disabled"
+      }
+    },
+    "9": {
+      "class_type": "TextEncodeQwenImageEditPlus",
+      "inputs": {
+        "clip": [
+          "5",
+          0
+        ],
+        "vae": [
+          "6",
+          0
+        ],
+        "image1": [
+          "8",
+          0
+        ],
+        "prompt": "{prompt}"
+      }
+    },
+    "10": {
+      "class_type": "TextEncodeQwenImageEditPlus",
+      "inputs": {
+        "clip": [
+          "5",
+          0
+        ],
+        "vae": [
+          "6",
+          0
+        ],
+        "image1": [
+          "8",
+          0
+        ],
+        "prompt": ""
+      }
+    },
+    "11": {
+      "class_type": "FluxKontextMultiReferenceLatentMethod",
+      "inputs": {
+        "conditioning": [
+          "9",
+          0
+        ],
+        "reference_latents_method": "index_timestep_zero"
+      }
+    },
+    "12": {
+      "class_type": "FluxKontextMultiReferenceLatentMethod",
+      "inputs": {
+        "conditioning": [
+          "10",
+          0
+        ],
+        "reference_latents_method": "index_timestep_zero"
+      }
+    },
+    "13": {
+      "class_type": "VAEEncode",
+      "inputs": {
+        "pixels": [
+          "8",
+          0
+        ],
+        "vae": [
+          "6",
+          0
+        ]
+      }
+    },
+    "14": {
+      "class_type": "KSampler",
+      "inputs": {
+        "model": [
+          "4",
+          0
+        ],
+        "seed": "{seed}",
+        "steps": 32,
+        "cfg": 4.0,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "positive": [
+          "11",
+          0
+        ],
+        "negative": [
+          "12",
+          0
+        ],
+        "latent_image": [
+          "13",
+          0
+        ],
+        "denoise": 1.0
+      }
+    },
+    "15": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "14",
+          0
+        ],
+        "vae": [
+          "6",
+          0
+        ]
+      }
+    },
+    "16": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "images": [
+          "15",
+          0
+        ],
+        "filename_prefix": "{filename_prefix}"
+      }
+    }
+  },
+  "rejected_runs": [
+    {
+      "run_id": "aim_+65_c1_s137249",
+      "direction": "aim_+65",
+      "candidate_index": 1,
+      "seed": 137249,
+      "output": "assets/characters/demon_girl/directions/candidates/aim_+65/cand1_seed137249.png",
+      "filename_prefix": "demon_girl/candidates/aim_+65/cand1_seed137249",
+      "status": "rejected",
+      "prompt_id": "4f363b7a-d69b-4e1a-aa1a-32794285c525",
+      "submitted_at": "2026-12-24T12:09:36+00:00",
+      "elapsed_s": 86.3,
+      "completed_at": "2026-12-24T12:11:02+00:00",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGB",
+      "output_bytes": 1189352,
+      "comfy_output": {
+        "filename": "cand1_seed137249_00001_.png",
+        "subfolder": "demon_girl\\candidates\\aim_+65",
+        "type": "output",
+        "metadata": {
+          "kind": "image",
+          "width": 1024,
+          "height": 1536
+        },
+        "id": "930f4ebc-32ac-49f8-827e-d0191b9072d1"
+      },
+      "double_reference": false,
+      "reject_reason": "black staff completely hidden behind body (not visible)",
+      "archived_to": "assets/characters/demon_girl/directions/candidates/_rejected/aim_+65/cand1_seed137249_missing_staff.png",
+      "prompt_used": "<sks> back-right quarter view elevated shot full body\n\nKeep the exact same chibi demon girl character from the reference image. Preserve her face design, hairstyle, long black hair with grey highlight band and purple sheen, purple curved horns, small bat wings, dark grey-purple dress, corset lacing, black bows, bell sleeves, layered ruffled skirt, black thigh-high stockings, cross charms, strap boots, and the black staff with glowing magenta orb in her right hand. Change only the camera viewing angle. Keep the same proportions, outfit, colors, anime cel shading, clean outline and full-body composition. Plain light background, no text, no extra character, no extra limbs, no extra horns, no extra wings, do not move the staff to the other hand.\n\nIn-game aim direction: her body and gaze turn toward the upper-right of the image. The camera stays high at a top-down gameplay angle, viewing her from behind, so her back and her left side are visible; the black staff remains firmly in her right hand even if partly behind her body, and it must not move to her left hand. Keep the same chibi proportions and a full-body composition aligned to the same feet and head-top positions as the reference, with the top-down gameplay camera height."
+    }
+  ],
+  "selected": {
+    "aim_-65": {
+      "selected_candidate": "cand1_seed510165",
+      "raw_source": "assets/characters/demon_girl/directions/candidates/aim_-65/cand1_seed510165.png",
+      "raw": "assets/characters/demon_girl/directions/raw/aim_-65.png",
+      "selected_file": "assets/characters/demon_girl/directions/aim_-65.png",
+      "seed": 510165,
+      "phase_b_score": 95,
+      "phase": "raw (Phase C transparent 2x will replace selected_file; raw preserved in raw/)",
+      "prompt_variant": "initial"
+    },
+    "aim_-35": {
+      "selected_candidate": "cand5_seed271828",
+      "raw_source": "assets/characters/demon_girl/directions/candidates/aim_-35/cand5_seed271828.png",
+      "raw": "assets/characters/demon_girl/directions/raw/aim_-35.png",
+      "selected_file": "assets/characters/demon_girl/directions/aim_-35.png",
+      "seed": 271828,
+      "phase_b_score": 94,
+      "phase": "raw (Phase C transparent 2x will replace selected_file; raw preserved in raw/)",
+      "prompt_variant": "revised"
+    },
+    "aim_0": {
+      "selected_candidate": "original",
+      "raw_source": "docs/reference/demon_girl_back_white.png",
+      "raw": "assets/characters/demon_girl/directions/raw/aim_0.png",
+      "selected_file": "assets/characters/demon_girl/directions/aim_0.png",
+      "seed": null,
+      "phase_b_score": 100,
+      "phase": "raw (Phase C transparent 2x will replace selected_file; raw preserved in raw/)"
+    },
+    "aim_+35": {
+      "selected_candidate": "cand2_seed729155",
+      "raw_source": "assets/characters/demon_girl/directions/candidates/aim_+35/cand2_seed729155.png",
+      "raw": "assets/characters/demon_girl/directions/raw/aim_+35.png",
+      "selected_file": "assets/characters/demon_girl/directions/aim_+35.png",
+      "seed": 729155,
+      "phase_b_score": 94,
+      "phase": "raw (Phase C transparent 2x will replace selected_file; raw preserved in raw/)",
+      "prompt_variant": "initial"
+    },
+    "aim_+65": {
+      "selected_candidate": "cand1_seed137249",
+      "raw_source": "assets/characters/demon_girl/directions/candidates/aim_+65/cand1_seed137249.png",
+      "raw": "assets/characters/demon_girl/directions/raw/aim_+65.png",
+      "selected_file": "assets/characters/demon_girl/directions/aim_+65.png",
+      "seed": 137249,
+      "phase_b_score": 94,
+      "phase": "raw (Phase C transparent 2x will replace selected_file; raw preserved in raw/)",
+      "prompt_variant": "revised"
+    },
+    "front": {
+      "selected_candidate": "cand2_seed731904",
+      "raw_source": "assets/characters/demon_girl/directions/candidates/front/cand2_seed731904.png",
+      "raw": "assets/characters/demon_girl/directions/raw/front.png",
+      "selected_file": "assets/characters/demon_girl/directions/front.png",
+      "seed": 731904,
+      "phase_b_score": 95,
+      "phase": "raw (Phase C transparent 2x will replace selected_file; raw preserved in raw/)",
+      "prompt_variant": "initial"
+    }
+  },
+  "scoring": {
+    "front": [
+      {
+        "candidate": "cand1_seed424242",
+        "seed": 424242,
+        "status": "backup",
+        "total": 89,
+        "parts": {
+          "identity_outfit_40": 35,
+          "hair_horns_wings_skirt_staff_30": 25,
+          "proportion_direction_15": 15,
+          "hands_staff_grip_10": 9,
+          "bg_edges_5": 5
+        },
+        "note": "???????????????????????????"
+      },
+      {
+        "candidate": "cand2_seed731904",
+        "seed": 731904,
+        "status": "selected",
+        "total": 95,
+        "parts": {
+          "identity_outfit_40": 38,
+          "hair_horns_wings_skirt_staff_30": 28,
+          "proportion_direction_15": 15,
+          "hands_staff_grip_10": 9,
+          "bg_edges_5": 5
+        },
+        "note": "?????????/?/???/????/???/?????/???/???/?????????????"
+      },
+      {
+        "candidate": "cand3_seed118257",
+        "seed": 118257,
+        "status": "backup",
+        "total": 87,
+        "parts": {
+          "identity_outfit_40": 34,
+          "hair_horns_wings_skirt_staff_30": 26,
+          "proportion_direction_15": 15,
+          "hands_staff_grip_10": 8,
+          "bg_edges_5": 4
+        },
+        "note": "?????????????????????????"
+      },
+      {
+        "candidate": "cand4_seed905613",
+        "seed": 905613,
+        "status": "backup",
+        "total": 84,
+        "parts": {
+          "identity_outfit_40": 32,
+          "hair_horns_wings_skirt_staff_30": 25,
+          "proportion_direction_15": 14,
+          "hands_staff_grip_10": 8,
+          "bg_edges_5": 5
+        },
+        "note": "??????????????????????????"
+      }
+    ],
+    "aim_-65": [
+      {
+        "candidate": "cand1_seed510165",
+        "seed": 510165,
+        "status": "selected",
+        "total": 95,
+        "parts": {
+          "identity_outfit_40": 38,
+          "hair_horns_wings_skirt_staff_30": 28,
+          "proportion_direction_15": 15,
+          "hands_staff_grip_10": 9,
+          "bg_edges_5": 5
+        },
+        "note": "??+????????????/????/?????????????????????????????"
+      },
+      {
+        "candidate": "cand2_seed652801",
+        "seed": 652801,
+        "status": "backup",
+        "total": 86,
+        "parts": {
+          "identity_outfit_40": 36,
+          "hair_horns_wings_skirt_staff_30": 26,
+          "proportion_direction_15": 12,
+          "hands_staff_grip_10": 8,
+          "bg_edges_5": 4
+        },
+        "note": "????????????????????????????????"
+      },
+      {
+        "candidate": "cand3_seed784319",
+        "seed": 784319,
+        "status": "rejected",
+        "note": "??????????????????????hard reject"
+      },
+      {
+        "candidate": "cand4_seed293847",
+        "seed": 293847,
+        "status": "rejected",
+        "note": "???????????????????? back+right side????????hard reject"
+      },
+      {
+        "candidate": "cand5_seed316227",
+        "seed": 316227,
+        "status": "rejected",
+        "note": "??????????????????????????/????"
+      },
+      {
+        "candidate": "cand6_seed346410",
+        "seed": 346410,
+        "status": "rejected",
+        "note": "?????????????hard reject"
+      }
+    ],
+    "aim_-35": [
+      {
+        "candidate": "cand1_seed381527",
+        "seed": 381527,
+        "status": "rejected",
+        "note": "???????????handedness ??hard reject"
+      },
+      {
+        "candidate": "cand2_seed470219",
+        "seed": 470219,
+        "status": "backup",
+        "total": 81,
+        "parts": {
+          "identity_outfit_40": 36,
+          "hair_horns_wings_skirt_staff_30": 25,
+          "proportion_direction_15": 10,
+          "hands_staff_grip_10": 8,
+          "bg_edges_5": 2
+        },
+        "note": "???????????????????????????? UI ????????????????? Phase B ??????"
+      },
+      {
+        "candidate": "cand3_seed598643",
+        "seed": 598643,
+        "status": "rejected",
+        "note": "???????????hard reject"
+      },
+      {
+        "candidate": "cand4_seed812977",
+        "seed": 812977,
+        "status": "rejected",
+        "note": "??????????????? aim_+35 ??????? -35 ??"
+      },
+      {
+        "candidate": "cand5_seed271828",
+        "seed": 271828,
+        "status": "selected",
+        "total": 94,
+        "parts": {
+          "identity_outfit_40": 38,
+          "hair_horns_wings_skirt_staff_30": 27,
+          "proportion_direction_15": 15,
+          "hands_staff_grip_10": 9,
+          "bg_edges_5": 5
+        },
+        "note": "?????/?????????????????????+???????2?????/??????????????????????????"
+      },
+      {
+        "candidate": "cand6_seed314159",
+        "seed": 314159,
+        "status": "backup",
+        "total": 92,
+        "parts": {
+          "identity_outfit_40": 37,
+          "hair_horns_wings_skirt_staff_30": 27,
+          "proportion_direction_15": 14,
+          "hands_staff_grip_10": 9,
+          "bg_edges_5": 5
+        },
+        "note": "???????????????????????????????????"
+      },
+      {
+        "candidate": "cand7_seed161803",
+        "seed": 161803,
+        "status": "rejected",
+        "note": "?????????????????hard reject"
+      }
+    ],
+    "aim_0": [
+      {
+        "candidate": "original: docs/reference/demon_girl_back_white.png",
+        "seed": null,
+        "status": "selected",
+        "total": 100,
+        "note": "???????????????????????? 2x ??????????"
+      }
+    ],
+    "aim_+35": [
+      {
+        "candidate": "cand1_seed604913",
+        "seed": 604913,
+        "status": "rejected",
+        "note": "??????????????????????? -35 ??? likely ??"
+      },
+      {
+        "candidate": "cand2_seed729155",
+        "seed": 729155,
+        "status": "selected",
+        "total": 94,
+        "parts": {
+          "identity_outfit_40": 38,
+          "hair_horns_wings_skirt_staff_30": 27,
+          "proportion_direction_15": 15,
+          "hands_staff_grip_10": 9,
+          "bg_edges_5": 5
+        },
+        "note": "???? profile ?????????????????+?????2?????????????????????????????????????"
+      },
+      {
+        "candidate": "cand3_seed846277",
+        "seed": 846277,
+        "status": "rejected",
+        "note": "???????????????/???????hard reject"
+      },
+      {
+        "candidate": "cand4_seed918403",
+        "seed": 918403,
+        "status": "rejected",
+        "note": "????????????handedness ??hard reject"
+      },
+      {
+        "candidate": "cand5_seed141421",
+        "seed": 141421,
+        "status": "backup",
+        "total": 87,
+        "parts": {
+          "identity_outfit_40": 36,
+          "hair_horns_wings_skirt_staff_30": 26,
+          "proportion_direction_15": 12,
+          "hands_staff_grip_10": 8,
+          "bg_edges_5": 5
+        },
+        "note": "????????????????????????"
+      },
+      {
+        "candidate": "cand6_seed173205",
+        "seed": 173205,
+        "status": "backup",
+        "total": 91,
+        "parts": {
+          "identity_outfit_40": 36,
+          "hair_horns_wings_skirt_staff_30": 26,
+          "proportion_direction_15": 15,
+          "hands_staff_grip_10": 9,
+          "bg_edges_5": 5
+        },
+        "note": "?????????????????????????????????????"
+      },
+      {
+        "candidate": "cand7_seed223606",
+        "seed": 223606,
+        "status": "backup",
+        "total": 88,
+        "parts": {
+          "identity_outfit_40": 36,
+          "hair_horns_wings_skirt_staff_30": 26,
+          "proportion_direction_15": 14,
+          "hands_staff_grip_10": 9,
+          "bg_edges_5": 3
+        },
+        "note": "??/??????????????????????????"
+      },
+      {
+        "candidate": "cand8_seed244948",
+        "seed": 244948,
+        "status": "backup",
+        "total": 87,
+        "parts": {
+          "identity_outfit_40": 36,
+          "hair_horns_wings_skirt_staff_30": 25,
+          "proportion_direction_15": 14,
+          "hands_staff_grip_10": 8,
+          "bg_edges_5": 4
+        },
+        "note": "????????????????/?????"
+      }
+    ],
+    "aim_+65": [
+      {
+        "candidate": "cand1_seed137249",
+        "seed": 137249,
+        "status": "selected",
+        "total": 94,
+        "parts": {
+          "identity_outfit_40": 38,
+          "hair_horns_wings_skirt_staff_30": 27,
+          "proportion_direction_15": 15,
+          "hands_staff_grip_10": 9,
+          "bg_edges_5": 5
+        },
+        "note": "???????? prompt ?????????????+????????????+?????2?????????????????????"
+      },
+      {
+        "candidate": "cand2_seed264881",
+        "seed": 264881,
+        "status": "backup",
+        "total": 91,
+        "parts": {
+          "identity_outfit_40": 38,
+          "hair_horns_wings_skirt_staff_30": 28,
+          "proportion_direction_15": 11,
+          "hands_staff_grip_10": 9,
+          "bg_edges_5": 5
+        },
+        "note": "?????????????????????????????????????"
+      },
+      {
+        "candidate": "cand3_seed395617",
+        "seed": 395617,
+        "status": "rejected",
+        "note": "???????????????handedness ?"
+      },
+      {
+        "candidate": "cand4_seed527941",
+        "seed": 527941,
+        "status": "rejected",
+        "note": "?????????????????handedness ??"
+      },
+      {
+        "candidate": "cand5_seed264575",
+        "seed": 264575,
+        "status": "backup",
+        "total": 86,
+        "parts": {
+          "identity_outfit_40": 35,
+          "hair_horns_wings_skirt_staff_30": 23,
+          "proportion_direction_15": 15,
+          "hands_staff_grip_10": 8,
+          "bg_edges_5": 5
+        },
+        "note": "?????????????????????????????"
+      },
+      {
+        "candidate": "cand6_seed282842",
+        "seed": 282842,
+        "status": "backup",
+        "total": 88,
+        "parts": {
+          "identity_outfit_40": 36,
+          "hair_horns_wings_skirt_staff_30": 25,
+          "proportion_direction_15": 15,
+          "hands_staff_grip_10": 9,
+          "bg_edges_5": 3
+        },
+        "note": "??????????????????????????"
+      }
+    ]
+  },
+  "post": {
+    "upscale_model": "RealESRGAN_x4plus_anime_6B.pth",
+    "matte_model": "BiRefNet-general",
+    "style_repair": "not used: Qwen outputs retain the anime cel-shaded look and clean outlines",
+    "notes": [
+      "Upscaled 4x with RealESRGAN_x4plus_anime_6B then Lanczos-downsampled to 2x (2048x3072).",
+      "BiRefNetRMBG RGBA output with refine_foreground+alpha; stray UI artifacts removed by connected-component filtering."
+    ]
+  },
+  "post_runs": {
+    "upscale": {
+      "aim_-65": {
+        "model": "RealESRGAN_x4plus_anime_6B.pth",
+        "source": "assets/characters/demon_girl/directions/candidates/aim_-65/cand1_seed510165.png",
+        "raw": "assets/characters/demon_girl/directions/raw/aim_-65.png",
+        "raw_2x": "assets/characters/demon_girl/directions/raw_2x/aim_-65.png",
+        "width": 2048,
+        "height": 3072,
+        "mode": "RGB",
+        "completed_at": "2026-12-24T13:01:08+00:00"
+      },
+      "aim_-35": {
+        "model": "RealESRGAN_x4plus_anime_6B.pth",
+        "source": "assets/characters/demon_girl/directions/candidates/aim_-35/cand5_seed271828.png",
+        "raw": "assets/characters/demon_girl/directions/raw/aim_-35.png",
+        "raw_2x": "assets/characters/demon_girl/directions/raw_2x/aim_-35.png",
+        "width": 2048,
+        "height": 3072,
+        "mode": "RGB",
+        "completed_at": "2026-12-24T13:01:12+00:00"
+      },
+      "aim_0": {
+        "model": "RealESRGAN_x4plus_anime_6B.pth",
+        "source": "docs/reference/demon_girl_back_white.png",
+        "raw": "assets/characters/demon_girl/directions/raw/aim_0.png",
+        "raw_2x": "assets/characters/demon_girl/directions/raw_2x/aim_0.png",
+        "width": 2048,
+        "height": 3072,
+        "mode": "RGB",
+        "completed_at": "2026-12-24T13:01:16+00:00"
+      },
+      "aim_+35": {
+        "model": "RealESRGAN_x4plus_anime_6B.pth",
+        "source": "assets/characters/demon_girl/directions/candidates/aim_+35/cand2_seed729155.png",
+        "raw": "assets/characters/demon_girl/directions/raw/aim_+35.png",
+        "raw_2x": "assets/characters/demon_girl/directions/raw_2x/aim_+35.png",
+        "width": 2048,
+        "height": 3072,
+        "mode": "RGB",
+        "completed_at": "2026-12-24T13:01:20+00:00"
+      },
+      "aim_+65": {
+        "model": "RealESRGAN_x4plus_anime_6B.pth",
+        "source": "assets/characters/demon_girl/directions/candidates/aim_+65/cand1_seed137249.png",
+        "raw": "assets/characters/demon_girl/directions/raw/aim_+65.png",
+        "raw_2x": "assets/characters/demon_girl/directions/raw_2x/aim_+65.png",
+        "width": 2048,
+        "height": 3072,
+        "mode": "RGB",
+        "completed_at": "2026-12-24T13:01:24+00:00"
+      },
+      "front": {
+        "model": "RealESRGAN_x4plus_anime_6B.pth",
+        "source": "assets/characters/demon_girl/directions/candidates/front/cand2_seed731904.png",
+        "raw": "assets/characters/demon_girl/directions/raw/front.png",
+        "raw_2x": "assets/characters/demon_girl/directions/raw_2x/front.png",
+        "width": 2048,
+        "height": 3072,
+        "mode": "RGB",
+        "completed_at": "2026-12-24T13:01:28+00:00"
+      }
+    },
+    "matte": {
+      "front": {
+        "model": "BiRefNet-general",
+        "alpha_source": "BiRefNetRMBG RGBA output",
+        "status": "done",
+        "final": "assets/characters/demon_girl/directions/front.png",
+        "preview": "assets/characters/demon_girl/directions/matte_previews/front.png",
+        "width": 2048,
+        "height": 3072,
+        "alpha_coverage": 0.269,
+        "alpha_components": {
+          "components": 1,
+          "removed": 0
+        },
+        "edge_decontaminated_pixels": 39948,
+        "completed_at": "2026-12-24T13:01:56+00:00"
+      },
+      "aim_-65": {
+        "model": "BiRefNet-general",
+        "alpha_source": "BiRefNetRMBG RGBA output",
+        "status": "done",
+        "final": "assets/characters/demon_girl/directions/aim_-65.png",
+        "preview": "assets/characters/demon_girl/directions/matte_previews/aim_-65.png",
+        "width": 2048,
+        "height": 3072,
+        "alpha_coverage": 0.2572,
+        "alpha_components": {
+          "components": 2,
+          "removed": 1,
+          "largest_area": 1640419
+        },
+        "edge_decontaminated_pixels": 39134,
+        "completed_at": "2026-12-24T13:02:10+00:00"
+      },
+      "aim_-35": {
+        "model": "BiRefNet-general",
+        "alpha_source": "BiRefNetRMBG RGBA output",
+        "status": "done",
+        "final": "assets/characters/demon_girl/directions/aim_-35.png",
+        "preview": "assets/characters/demon_girl/directions/matte_previews/aim_-35.png",
+        "width": 2048,
+        "height": 3072,
+        "alpha_coverage": 0.2512,
+        "alpha_components": {
+          "components": 1,
+          "removed": 0
+        },
+        "edge_decontaminated_pixels": 32276,
+        "completed_at": "2026-12-24T13:02:13+00:00"
+      },
+      "aim_0": {
+        "model": "BiRefNet-general",
+        "alpha_source": "BiRefNetRMBG RGBA output",
+        "status": "done",
+        "final": "assets/characters/demon_girl/directions/aim_0.png",
+        "preview": "assets/characters/demon_girl/directions/matte_previews/aim_0.png",
+        "width": 2048,
+        "height": 3072,
+        "alpha_coverage": 0.2745,
+        "alpha_components": {
+          "components": 1,
+          "removed": 0
+        },
+        "edge_decontaminated_pixels": 53862,
+        "completed_at": "2026-12-24T13:02:16+00:00"
+      },
+      "aim_+35": {
+        "model": "BiRefNet-general",
+        "alpha_source": "BiRefNetRMBG RGBA output",
+        "status": "done",
+        "final": "assets/characters/demon_girl/directions/aim_+35.png",
+        "preview": "assets/characters/demon_girl/directions/matte_previews/aim_+35.png",
+        "width": 2048,
+        "height": 3072,
+        "alpha_coverage": 0.2599,
+        "alpha_components": {
+          "components": 1,
+          "removed": 0
+        },
+        "edge_decontaminated_pixels": 35881,
+        "completed_at": "2026-12-24T13:02:20+00:00"
+      },
+      "aim_+65": {
+        "model": "BiRefNet-general",
+        "alpha_source": "BiRefNetRMBG RGBA output",
+        "status": "done",
+        "final": "assets/characters/demon_girl/directions/aim_+65.png",
+        "preview": "assets/characters/demon_girl/directions/matte_previews/aim_+65.png",
+        "width": 2048,
+        "height": 3072,
+        "alpha_coverage": 0.2124,
+        "alpha_components": {
+          "components": 2,
+          "removed": 1,
+          "largest_area": 1357823
+        },
+        "edge_decontaminated_pixels": 34620,
+        "completed_at": "2026-12-24T13:02:23+00:00"
+      }
+    },
+    "style_check": {
+      "repair_used": false,
+      "reason": "Qwen 2511 outputs retain anime cel shading, clean lineart and colour blocking; no Illustrious/Hassaku low-denoise repair needed.",
+      "anime_upscaler": {
+        "file": "RealESRGAN_x4plus_anime_6B.pth",
+        "sha256": "f872d837d3c90ed2e05227bed711af5671a6fd1c9f7d7e91c911a61f155e99da",
+        "procedure": "4x RealESRGAN anime -> Lanczos downsample to 2048x3072 (2x)",
+        "license": "BSD-3-Clause (Real-ESRGAN repository)"
+      }
+    }
+  },
+  "phase_d": {
+    "method": "manual polygon masks + BiRefNet alpha",
+    "reason": "SAM2Segment is registered but its GroundingDINO Python dependency is not installed (execution error: GroundingDINO is required for SAM2Segment but is not installed).",
+    "front_part_set": "assets/characters/demon_girl/parts/front_set/",
+    "manifest": "assets/characters/demon_girl/parts/parts_manifest.json",
+    "parts_count": 27,
+    "rig_view_textures": "assets/characters/demon_girl/parts/views/"
+  }
+}

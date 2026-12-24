@@ -1,0 +1,38 @@
+{
+  "captured": [
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_cutout_qa_v2/01_gameplay_aim_left_extreme.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_cutout_qa_v2/02_gameplay_aim_left_front.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_cutout_qa_v2/03_gameplay_aim_forward_idle.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_cutout_qa_v2/04_gameplay_aim_right_front.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_cutout_qa_v2/05_gameplay_aim_right_extreme.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_cutout_qa_v2/06_gameplay_idle.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_cutout_qa_v2/07_gameplay_run_stepA.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_cutout_qa_v2/08_gameplay_run_stepB.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_cutout_qa_v2/09_gameplay_cast.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_cutout_qa_v2/10_gameplay_hit.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_cutout_qa_v2/11_closeup_idle_forward.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_cutout_qa_v2/12_closeup_aim_left_extreme.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_cutout_qa_v2/13_closeup_aim_left_front.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_cutout_qa_v2/14_closeup_aim_right_front.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_cutout_qa_v2/15_closeup_aim_right_extreme.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_cutout_qa_v2/16_closeup_run_stepA.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_cutout_qa_v2/17_closeup_run_stepB.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_cutout_qa_v2/18_closeup_cast.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_cutout_qa_v2/19_closeup_hit.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_cutout_qa_v2/20_ab_closeup_2d_current.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_cutout_qa_v2/21_ab_closeup_3d_backup.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_cutout_qa_v2/22_ab_closeup_2d_restored.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_cutout_qa_v2/23_ab_gameplay_2d_current.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_cutout_qa_v2/24_ab_gameplay_3d_backup.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_cutout_qa_v2/25_ab_gameplay_2d_restored.png"
+  ],
+  "output_dir": "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_cutout_qa_v2",
+  "perf": {
+    "avg_ms_2d": 3.46,
+    "avg_ms_3d": 3.34,
+    "fps_2d": 289.0,
+    "fps_3d": 299.5,
+    "frames": 150
+  },
+  "rig_version": "v2"
+}

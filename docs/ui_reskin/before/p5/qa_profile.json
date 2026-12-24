@@ -1,0 +1,109 @@
+{
+	"best_score": 15944,
+	"best_wave": 3,
+	"currencies": {
+		"aether": 7,
+		"ember_shard": 12,
+		"frost_shard": 7,
+		"void_ash": 6
+	},
+	"history": [
+		{
+			"character": "wanderer",
+			"evolutions": 1,
+			"fusions": 2,
+			"gains": {
+				"aether": 5,
+				"ember_shard": 9,
+				"frost_shard": 6,
+				"void_ash": 4
+			},
+			"gold_collected": 88,
+			"kills": 96,
+			"level": 11,
+			"result": "victory",
+			"score": 14250,
+			"segment_reached": 6,
+			"time": 312.4,
+			"wave_reached": 6
+		},
+		{
+			"character": "rapidist",
+			"evolutions": 0,
+			"fusions": 1,
+			"gains": {
+				"aether": 2,
+				"ember_shard": 4,
+				"frost_shard": 3,
+				"void_ash": 1
+			},
+			"gold_collected": 37,
+			"kills": 41,
+			"level": 6,
+			"result": "game_over",
+			"score": 6210,
+			"segment_reached": 4,
+			"time": 148.7,
+			"wave_reached": 4
+		},
+		{
+			"character": "wanderer",
+			"evolutions": 1,
+			"fusions": 1,
+			"gains": {
+				"aether": 3,
+				"ember_shard": 4,
+				"frost_shard": 2,
+				"void_ash": 1
+			},
+			"gold_collected": 46,
+			"kills": 57,
+			"level": 7,
+			"result": "victory",
+			"score": 15944,
+			"segment_reached": 3,
+			"time": 167.4,
+			"wave_reached": 3
+		},
+		{
+			"character": "rapidist",
+			"evolutions": 0,
+			"fusions": 0,
+			"gains": {
+				"aether": 2,
+				"ember_shard": 1,
+				"frost_shard": 0,
+				"void_ash": 2
+			},
+			"gold_collected": 14,
+			"kills": 19,
+			"level": 3,
+			"result": "game_over",
+			"score": 2180,
+			"segment_reached": 2,
+			"time": 64.2,
+			"wave_reached": 2
+		}
+	],
+	"last_character": "rapidist",
+	"lifetime": {
+		"evolutions": 2,
+		"fissions": 2,
+		"fusions": 4,
+		"gold_collected": 185,
+		"kills": 213,
+		"play_time": 692.7,
+		"runs": 4,
+		"victories": 2,
+		"xp_collected": 406
+	},
+	"meta_levels": {
+		"ember_edge": 2,
+		"fortune_charm": 0,
+		"gilded_pact": 1,
+		"magnet_sigil": 1,
+		"scholar_lamp": 0,
+		"warded_soul": 2
+	},
+	"version": 1
+}

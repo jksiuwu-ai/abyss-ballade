@@ -1,0 +1,325 @@
+{
+  "hd": {
+    "objects": {
+      "Head": {
+        "verts": 2167,
+        "tris": 3512,
+        "materials": [
+          "M_Eye",
+          "M_Skin"
+        ]
+      },
+      "Hair": {
+        "verts": 15842,
+        "tris": 30856,
+        "materials": [
+          "M_Hair"
+        ]
+      },
+      "Horns": {
+        "verts": 764,
+        "tris": 1512,
+        "materials": [
+          "M_Horn"
+        ]
+      },
+      "Body": {
+        "verts": 2588,
+        "tris": 4832,
+        "materials": [
+          "M_Skin"
+        ]
+      },
+      "Dress": {
+        "verts": 13254,
+        "tris": 24536,
+        "materials": [
+          "M_Dress",
+          "M_Gem",
+          "M_Metal",
+          "M_Ribbon"
+        ]
+      },
+      "Sleeves": {
+        "verts": 2518,
+        "tris": 4800,
+        "materials": [
+          "M_Dress"
+        ]
+      },
+      "Legs": {
+        "verts": 1616,
+        "tris": 3112,
+        "materials": [
+          "M_Skin"
+        ]
+      },
+      "Boots": {
+        "verts": 3924,
+        "tris": 7516,
+        "materials": [
+          "M_Leather",
+          "M_Metal"
+        ]
+      },
+      "Wings": {
+        "verts": 2436,
+        "tris": 4512,
+        "materials": [
+          "M_Wing"
+        ]
+      },
+      "Staff": {
+        "verts": 3153,
+        "tris": 6018,
+        "materials": [
+          "M_Gem",
+          "M_Leather",
+          "M_Orb"
+        ]
+      }
+    },
+    "verts": 48262,
+    "tris": 91206,
+    "bones": 43,
+    "bone_names": [
+      "root",
+      "hips",
+      "spine",
+      "chest",
+      "neck",
+      "head",
+      "hair_back_C",
+      "hair_back_R",
+      "hair_back_L",
+      "hair_side_R",
+      "hair_side_L",
+      "hair_bang_R",
+      "hair_bang_L",
+      "upper_arm_R",
+      "forearm_R",
+      "hand_R",
+      "staff",
+      "orb",
+      "upper_arm_L",
+      "forearm_L",
+      "hand_L",
+      "wing_R",
+      "wing_R_tip",
+      "wing_L",
+      "wing_L_tip",
+      "ribbon_front",
+      "thigh_R",
+      "shin_R",
+      "foot_R",
+      "toe_R",
+      "thigh_L",
+      "shin_L",
+      "foot_L",
+      "toe_L",
+      "skirt_s_R",
+      "skirt_f_R",
+      "skirt_f_L",
+      "skirt_s_L",
+      "skirt_b_L",
+      "skirt_b_R",
+      "drape_R",
+      "drape_L",
+      "ribbon_back"
+    ],
+    "animations": {
+      "idle": 72,
+      "run": 20,
+      "cast": 27,
+      "hit": 15
+    },
+    "materials": [
+      "M_Dress",
+      "M_Eye",
+      "M_Gem",
+      "M_Hair",
+      "M_Horn",
+      "M_Leather",
+      "M_Metal",
+      "M_Orb",
+      "M_Ribbon",
+      "M_Skin",
+      "M_Wing"
+    ],
+    "quality": "hd",
+    "quality_settings": {
+      "seg": 1.0,
+      "detail": true,
+      "chain_links": 7,
+      "hair_sides": 12,
+      "pole_seg": 1.0
+    },
+    "seconds_build": 1.76,
+    "glb": "assets/characters/demon_girl/vesper3d/vesper3d_hd.glb",
+    "glb_bytes": 3272404,
+    "blend": "build/blender_vesper3d/vesper3d_hd.blend"
+  },
+  "web": {
+    "objects": {
+      "Head": {
+        "verts": 1734,
+        "tris": 2738,
+        "materials": [
+          "M_Eye",
+          "M_Skin"
+        ]
+      },
+      "Hair": {
+        "verts": 4546,
+        "tris": 8331,
+        "materials": [
+          "M_Hair"
+        ]
+      },
+      "Horns": {
+        "verts": 278,
+        "tris": 540,
+        "materials": [
+          "M_Horn"
+        ]
+      },
+      "Body": {
+        "verts": 1168,
+        "tris": 2056,
+        "materials": [
+          "M_Skin"
+        ]
+      },
+      "Dress": {
+        "verts": 3312,
+        "tris": 5439,
+        "materials": [
+          "M_Dress",
+          "M_Gem",
+          "M_Metal",
+          "M_Ribbon"
+        ]
+      },
+      "Sleeves": {
+        "verts": 613,
+        "tris": 1079,
+        "materials": [
+          "M_Dress"
+        ]
+      },
+      "Legs": {
+        "verts": 646,
+        "tris": 1200,
+        "materials": [
+          "M_Skin"
+        ]
+      },
+      "Boots": {
+        "verts": 1118,
+        "tris": 2010,
+        "materials": [
+          "M_Leather",
+          "M_Metal"
+        ]
+      },
+      "Wings": {
+        "verts": 1226,
+        "tris": 2112,
+        "materials": [
+          "M_Wing"
+        ]
+      },
+      "Staff": {
+        "verts": 948,
+        "tris": 1658,
+        "materials": [
+          "M_Gem",
+          "M_Leather",
+          "M_Orb"
+        ]
+      }
+    },
+    "verts": 15589,
+    "tris": 27163,
+    "decimated": true,
+    "bones": 43,
+    "bone_names": [
+      "root",
+      "hips",
+      "spine",
+      "chest",
+      "neck",
+      "head",
+      "hair_back_C",
+      "hair_back_R",
+      "hair_back_L",
+      "hair_side_R",
+      "hair_side_L",
+      "hair_bang_R",
+      "hair_bang_L",
+      "upper_arm_R",
+      "forearm_R",
+      "hand_R",
+      "staff",
+      "orb",
+      "upper_arm_L",
+      "forearm_L",
+      "hand_L",
+      "wing_R",
+      "wing_R_tip",
+      "wing_L",
+      "wing_L_tip",
+      "ribbon_front",
+      "thigh_R",
+      "shin_R",
+      "foot_R",
+      "toe_R",
+      "thigh_L",
+      "shin_L",
+      "foot_L",
+      "toe_L",
+      "skirt_s_R",
+      "skirt_f_R",
+      "skirt_f_L",
+      "skirt_s_L",
+      "skirt_b_L",
+      "skirt_b_R",
+      "drape_R",
+      "drape_L",
+      "ribbon_back"
+    ],
+    "animations": {
+      "idle": 72,
+      "run": 20,
+      "cast": 27,
+      "hit": 15
+    },
+    "materials": [
+      "M_Dress",
+      "M_Eye",
+      "M_Gem",
+      "M_Hair",
+      "M_Horn",
+      "M_Leather",
+      "M_Metal",
+      "M_Orb",
+      "M_Ribbon",
+      "M_Skin",
+      "M_Wing"
+    ],
+    "quality": "web",
+    "quality_settings": {
+      "seg": 0.62,
+      "detail": false,
+      "chain_links": 3,
+      "hair_sides": 8,
+      "pole_seg": 0.72
+    },
+    "seconds_build": 1.03,
+    "glb": "assets/characters/demon_girl/vesper3d/vesper3d_web.glb",
+    "glb_bytes": 1187936,
+    "blend": "build/blender_vesper3d/vesper3d_web.blend"
+  },
+  "schema": "abyss_ballade.vesper3d.build_stats.v1",
+  "generator": "tools/blender/vesper3d/build.py"
+}

@@ -28,8 +28,8 @@ func ball_id() -> String:
 
 func display_name() -> String:
 	if definition == null:
-		return "UNKNOWN"
-	return definition.display_name + (" APEX" if evolved else "")
+		return "未知"
+	return definition.display_name + ("・巔峰" if evolved else "")
 
 
 func get_damage_multiplier() -> float:

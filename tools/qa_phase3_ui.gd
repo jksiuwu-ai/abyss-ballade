@@ -30,11 +30,8 @@ func _setup_base() -> void:
 	_combat = _scene
 	_player = _combat.player
 	_combat.events.allow_random_crits = false
-	_combat.wave_active = false
-	_combat.spawn_queue.clear()
-	_combat.spawn_cursor = 0
-	_combat.intermission = 0.0
-	_combat.pending_next = -1
+	if _combat.stage_director != null:
+		_combat.stage_director.set_director_paused(true)
 	for e in _combat.enemies.duplicate():
 		e.queue_free()
 	_combat.enemies.clear()
@@ -97,9 +94,8 @@ func _run() -> void:
 	await process_frame
 	_setup_base()
 	_populate_hud()
-	_combat._start_wave(1)
-	_combat.wave_active = false
-	_combat.spawn_queue.clear()
+	_combat.stage_director.debug_force_segment(1, true)
+	_combat.stage_director.set_director_paused(true)
 	_hide_banner()
 	_spawn_static("thorncast", -2.35, -1.2)
 	_spawn_static("thorncast", 0.0, -2.2)
@@ -119,11 +115,10 @@ func _run() -> void:
 	await process_frame
 	_setup_base()
 	_populate_hud()
-	_combat._start_wave(3)
-	_combat.wave_active = false
-	_combat.spawn_queue.clear()
+	_combat.stage_director.debug_force_segment(2, true)
+	_combat.stage_director.set_director_paused(true)
 	_hide_banner()
-	await create_timer(1.3).timeout  # let arena/camera easing settle
+	await create_timer(0.3).timeout  # let arena/camera settle
 	_spawn_static("sporevent", -1.75, -1.35)
 	_spawn_static("sporevent", 1.75, -1.35)
 	_spawn_static("gloamjelly", -2.9, 0.85)
@@ -143,11 +138,10 @@ func _run() -> void:
 	await process_frame
 	_setup_base()
 	_populate_hud()
-	_combat._start_wave(2)
-	_combat.wave_active = false
-	_combat.spawn_queue.clear()
+	_combat.stage_director.debug_force_segment(1, true)
+	_combat.stage_director.set_director_paused(true)
 	_hide_banner()
-	await create_timer(0.5).timeout
+	await create_timer(0.2).timeout
 	var gj = _spawn_static("gloamjelly", 0.0, 0.2)
 	gj.max_hp = 88.0
 	gj.hp = 12.0
@@ -165,11 +159,10 @@ func _run() -> void:
 	await process_frame
 	_setup_base()
 	_populate_hud()
-	_combat._start_wave(5)
-	_combat.wave_active = false
-	_combat.spawn_queue.clear()
+	_combat.stage_director.debug_force_segment(2, true)
+	_combat.stage_director.set_director_paused(true)
 	_hide_banner()
-	await create_timer(1.3).timeout
+	await create_timer(0.2).timeout
 	var boss = _spawn_static("gravemaw", 0.0, -1.9)
 	boss.max_hp = float(Data.enemy("gravemaw").hp)
 	boss.hp = boss.max_hp * 0.65
@@ -206,11 +199,10 @@ func _run() -> void:
 	await process_frame
 	_setup_base()
 	_populate_hud()
-	_combat._start_wave(4)
-	_combat.wave_active = false
-	_combat.spawn_queue.clear()
+	_combat.stage_director.debug_force_segment(2, true)
+	_combat.stage_director.set_director_paused(true)
 	_hide_banner()
-	await create_timer(1.2).timeout
+	await create_timer(0.2).timeout
 	_spawn_static("brute", -1.5, -2.2)
 	_spawn_static("brute", 1.5, -2.2)
 	_spawn_static("brute", -1.5, 0.3)

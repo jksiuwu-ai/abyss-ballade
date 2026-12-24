@@ -1,0 +1,490 @@
+{
+  "brute": {
+    "id": "brute",
+    "name": "STONEBRUTE",
+    "class": "L",
+    "footprint": [
+      2,
+      1
+    ],
+    "final_size": [
+      1536,
+      1024
+    ],
+    "seed_base": 512000,
+    "steps": 12,
+    "candidates": [
+      {
+        "candidate": 1,
+        "seed": 512301,
+        "raw": "docs/renders/monster_redesign/raw/brute/monster_brute_L_cand1_raw.png",
+        "final": "assets/monsters/candidates/brute/monster_brute_L_cand1.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A wide chunky chibi stone-armored ogre brute: squat trapezoid body made of violet-blue stone plates, two massive square stone pauldrons with glowing orange rivets, a small helmeted head with glowing amber eyes and two little tusks tucked between the shoulders, a glowing orange ember core in the chest, one huge stone slab shield on its left arm and a giant chipped stone mallet on its right arm, short thick legs. The wide dark rectangular stone slab base has a glowing orange rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 2,
+        "seed": 512302,
+        "raw": "docs/renders/monster_redesign/raw/brute/monster_brute_L_cand2_raw.png",
+        "final": "assets/monsters/candidates/brute/monster_brute_L_cand2.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A wide chunky chibi stone-armored ogre brute: squat trapezoid body made of violet-blue stone plates, two massive square stone pauldrons with glowing orange rivets, a small helmeted head with glowing amber eyes and two little tusks tucked between the shoulders, a glowing orange ember core in the chest, one huge stone slab shield on its left arm and a giant chipped stone mallet on its right arm, short thick legs. The wide dark rectangular stone slab base has a glowing orange rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 3,
+        "seed": 512303,
+        "raw": "docs/renders/monster_redesign/raw/brute/monster_brute_L_cand3_raw.png",
+        "final": "assets/monsters/candidates/brute/monster_brute_L_cand3.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A wide chunky chibi stone-armored ogre brute: squat trapezoid body made of violet-blue stone plates, two massive square stone pauldrons with glowing orange rivets, a small helmeted head with glowing amber eyes and two little tusks tucked between the shoulders, a glowing orange ember core in the chest, one huge stone slab shield on its left arm and a giant chipped stone mallet on its right arm, short thick legs. The wide dark rectangular stone slab base has a glowing orange rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 4,
+        "seed": 512304,
+        "raw": "docs/renders/monster_redesign/raw/brute/monster_brute_L_cand4_raw.png",
+        "final": "assets/monsters/candidates/brute/monster_brute_L_cand4.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A wide chunky chibi stone-armored ogre brute: squat trapezoid body made of violet-blue stone plates, two massive square stone pauldrons with glowing orange rivets, a small helmeted head with glowing amber eyes and two little tusks tucked between the shoulders, a glowing orange ember core in the chest, one huge stone slab shield on its left arm and a giant chipped stone mallet on its right arm, short thick legs. The wide dark rectangular stone slab base has a glowing orange rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      }
+    ]
+  },
+  "mireling": {
+    "id": "mireling",
+    "name": "MIRELING",
+    "class": "M",
+    "footprint": [
+      1,
+      1
+    ],
+    "final_size": [
+      1024,
+      1024
+    ],
+    "seed_base": 512000,
+    "steps": 12,
+    "candidates": [
+      {
+        "candidate": 1,
+        "seed": 512001,
+        "raw": "docs/renders/monster_redesign/raw/mireling/monster_mireling_M_cand1_raw.png",
+        "final": "assets/monsters/candidates/mireling/monster_mireling_M_cand1.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A chibi swamp bog imp with an oversized wide frog-like head and a big toothy grin with two small ivory tusks, moss warts on its head and hood, large glowing amber eyes, dark teal moss hood and short tunic, short thick arms holding a chunky bog-wood club diagonally on the left side, short thick legs. The dark rounded square stone slab base has a glowing violet rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 2,
+        "seed": 512002,
+        "raw": "docs/renders/monster_redesign/raw/mireling/monster_mireling_M_cand2_raw.png",
+        "final": "assets/monsters/candidates/mireling/monster_mireling_M_cand2.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A chibi swamp bog imp with an oversized wide frog-like head and a big toothy grin with two small ivory tusks, moss warts on its head and hood, large glowing amber eyes, dark teal moss hood and short tunic, short thick arms holding a chunky bog-wood club diagonally on the left side, short thick legs. The dark rounded square stone slab base has a glowing violet rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 3,
+        "seed": 512003,
+        "raw": "docs/renders/monster_redesign/raw/mireling/monster_mireling_M_cand3_raw.png",
+        "final": "assets/monsters/candidates/mireling/monster_mireling_M_cand3.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A chibi swamp bog imp with an oversized wide frog-like head and a big toothy grin with two small ivory tusks, moss warts on its head and hood, large glowing amber eyes, dark teal moss hood and short tunic, short thick arms holding a chunky bog-wood club diagonally on the left side, short thick legs. The dark rounded square stone slab base has a glowing violet rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 4,
+        "seed": 512004,
+        "raw": "docs/renders/monster_redesign/raw/mireling/monster_mireling_M_cand4_raw.png",
+        "final": "assets/monsters/candidates/mireling/monster_mireling_M_cand4.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A chibi swamp bog imp with an oversized wide frog-like head and a big toothy grin with two small ivory tusks, moss warts on its head and hood, large glowing amber eyes, dark teal moss hood and short tunic, short thick arms holding a chunky bog-wood club diagonally on the left side, short thick legs. The dark rounded square stone slab base has a glowing violet rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      }
+    ]
+  },
+  "skitter": {
+    "id": "skitter",
+    "name": "SKITTER",
+    "class": "S",
+    "footprint": [
+      1,
+      1
+    ],
+    "final_size": [
+      1024,
+      1024
+    ],
+    "seed_base": 512000,
+    "steps": 12,
+    "candidates": [
+      {
+        "candidate": 1,
+        "seed": 512101,
+        "raw": "docs/renders/monster_redesign/raw/skitter/monster_skitter_S_cand1_raw.png",
+        "final": "assets/monsters/candidates/skitter/monster_skitter_S_cand1.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A tiny chibi magenta imp runner with an oversized gleeful horned head, two stubby dark plum horns, big slanted glowing yellow eyes, a wide sharp-toothed grin, a small droplet body, two oversized sharp white claws on short thick arms, two small bat wings behind its back, short stubby legs. The dark rounded square stone slab base has a glowing violet rim and sits directly on clean flat white with no floor shadow. Pristine pure white background, absolutely no cast shadow, no grey haze, no fog and no glow aura behind the body. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 2,
+        "seed": 512102,
+        "raw": "docs/renders/monster_redesign/raw/skitter/monster_skitter_S_cand2_raw.png",
+        "final": "assets/monsters/candidates/skitter/monster_skitter_S_cand2.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A tiny chibi magenta imp runner with an oversized gleeful horned head, two stubby dark plum horns, big slanted glowing yellow eyes, a wide sharp-toothed grin, a small droplet body, two oversized sharp white claws on short thick arms, two small bat wings behind its back, short stubby legs. The dark rounded square stone slab base has a glowing violet rim and sits directly on clean flat white with no floor shadow. Pristine pure white background, absolutely no cast shadow, no grey haze, no fog and no glow aura behind the body. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 3,
+        "seed": 512103,
+        "raw": "docs/renders/monster_redesign/raw/skitter/monster_skitter_S_cand3_raw.png",
+        "final": "assets/monsters/candidates/skitter/monster_skitter_S_cand3.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A tiny chibi magenta imp runner with an oversized gleeful horned head, two stubby dark plum horns, big slanted glowing yellow eyes, a wide sharp-toothed grin, a small droplet body, two oversized sharp white claws on short thick arms, two small bat wings behind its back, short stubby legs. The dark rounded square stone slab base has a glowing violet rim and sits directly on clean flat white with no floor shadow. Pristine pure white background, absolutely no cast shadow, no grey haze, no fog and no glow aura behind the body. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 4,
+        "seed": 512104,
+        "raw": "docs/renders/monster_redesign/raw/skitter/monster_skitter_S_cand4_raw.png",
+        "final": "assets/monsters/candidates/skitter/monster_skitter_S_cand4.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A tiny chibi magenta imp runner with an oversized gleeful horned head, two stubby dark plum horns, big slanted glowing yellow eyes, a wide sharp-toothed grin, a small droplet body, two oversized sharp white claws on short thick arms, two small bat wings behind its back, short stubby legs. The dark rounded square stone slab base has a glowing violet rim and sits directly on clean flat white with no floor shadow. Pristine pure white background, absolutely no cast shadow, no grey haze, no fog and no glow aura behind the body. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      }
+    ]
+  },
+  "sporeling": {
+    "id": "sporeling",
+    "name": "SPORELING",
+    "class": "S",
+    "footprint": [
+      1,
+      1
+    ],
+    "final_size": [
+      1024,
+      1024
+    ],
+    "seed_base": 512000,
+    "steps": 12,
+    "candidates": [
+      {
+        "candidate": 1,
+        "seed": 512201,
+        "raw": "docs/renders/monster_redesign/raw/sporeling/monster_sporeling_S_cand1_raw.png",
+        "final": "assets/monsters/candidates/sporeling/monster_sporeling_S_cand1.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A tiny round chibi mushroom spore sprite: an oversized fat orange mushroom cap with glowing yellow spots as its head, one huge round amber eye and a small open mouth under the cap, pale peach stubby body and short root feet, tiny stub arms, glowing orange-yellow spore caps. The dark rounded square stone slab base has a glowing violet rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 2,
+        "seed": 512202,
+        "raw": "docs/renders/monster_redesign/raw/sporeling/monster_sporeling_S_cand2_raw.png",
+        "final": "assets/monsters/candidates/sporeling/monster_sporeling_S_cand2.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A tiny round chibi mushroom spore sprite: an oversized fat orange mushroom cap with glowing yellow spots as its head, one huge round amber eye and a small open mouth under the cap, pale peach stubby body and short root feet, tiny stub arms, glowing orange-yellow spore caps. The dark rounded square stone slab base has a glowing violet rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 3,
+        "seed": 512203,
+        "raw": "docs/renders/monster_redesign/raw/sporeling/monster_sporeling_S_cand3_raw.png",
+        "final": "assets/monsters/candidates/sporeling/monster_sporeling_S_cand3.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A tiny round chibi mushroom spore sprite: an oversized fat orange mushroom cap with glowing yellow spots as its head, one huge round amber eye and a small open mouth under the cap, pale peach stubby body and short root feet, tiny stub arms, glowing orange-yellow spore caps. The dark rounded square stone slab base has a glowing violet rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 4,
+        "seed": 512204,
+        "raw": "docs/renders/monster_redesign/raw/sporeling/monster_sporeling_S_cand4_raw.png",
+        "final": "assets/monsters/candidates/sporeling/monster_sporeling_S_cand4.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A tiny round chibi mushroom spore sprite: an oversized fat orange mushroom cap with glowing yellow spots as its head, one huge round amber eye and a small open mouth under the cap, pale peach stubby body and short root feet, tiny stub arms, glowing orange-yellow spore caps. The dark rounded square stone slab base has a glowing violet rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      }
+    ]
+  },
+  "thorncast": {
+    "id": "thorncast",
+    "name": "THORNCAST",
+    "class": "M",
+    "footprint": [
+      1,
+      1
+    ],
+    "final_size": [
+      1024,
+      1024
+    ],
+    "seed_base": 512000,
+    "steps": 12,
+    "candidates": [
+      {
+        "candidate": 1,
+        "seed": 512401,
+        "raw": "docs/renders/monster_redesign/raw/thorncast/monster_thorncast_M_cand1_raw.png",
+        "final": "assets/monsters/candidates/thorncast/monster_thorncast_M_cand1.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A slender chibi reed-hooded bog archer: a big pointed rustic reed hood with a tall amber leaf crest, large glowing amber eyes under the hood, short olive-green cloak and tunic, short thick arms holding a large living-wood thorn crossbow with a glowing amber bolt at its left side, a quiver of arrows on its back, short boots. The bow frame is clean open line art; the open spaces between the bow, bowstring and body stay clean background, with no white ribbons or filled patches. The dark rounded square stone slab base has a glowing cyan rim and sits on pristine flat white with no cast shadow. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 2,
+        "seed": 512402,
+        "raw": "docs/renders/monster_redesign/raw/thorncast/monster_thorncast_M_cand2_raw.png",
+        "final": "assets/monsters/candidates/thorncast/monster_thorncast_M_cand2.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A slender chibi reed-hooded bog archer: a big pointed rustic reed hood with a tall amber leaf crest, large glowing amber eyes under the hood, short olive-green cloak and tunic, short thick arms holding a large living-wood thorn crossbow with a glowing amber bolt at its left side, a quiver of arrows on its back, short boots. The bow frame is clean open line art; the open spaces between the bow, bowstring and body stay clean background, with no white ribbons or filled patches. The dark rounded square stone slab base has a glowing cyan rim and sits on pristine flat white with no cast shadow. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 3,
+        "seed": 512403,
+        "raw": "docs/renders/monster_redesign/raw/thorncast/monster_thorncast_M_cand3_raw.png",
+        "final": "assets/monsters/candidates/thorncast/monster_thorncast_M_cand3.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A slender chibi reed-hooded bog archer: a big pointed rustic reed hood with a tall amber leaf crest, large glowing amber eyes under the hood, short olive-green cloak and tunic, short thick arms holding a large living-wood thorn crossbow with a glowing amber bolt at its left side, a quiver of arrows on its back, short boots. The bow frame is clean open line art; the open spaces between the bow, bowstring and body stay clean background, with no white ribbons or filled patches. The dark rounded square stone slab base has a glowing cyan rim and sits on pristine flat white with no cast shadow. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 4,
+        "seed": 512404,
+        "raw": "docs/renders/monster_redesign/raw/thorncast/monster_thorncast_M_cand4_raw.png",
+        "final": "assets/monsters/candidates/thorncast/monster_thorncast_M_cand4.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A slender chibi reed-hooded bog archer: a big pointed rustic reed hood with a tall amber leaf crest, large glowing amber eyes under the hood, short olive-green cloak and tunic, short thick arms holding a large living-wood thorn crossbow with a glowing amber bolt at its left side, a quiver of arrows on its back, short boots. The bow frame is clean open line art; the open spaces between the bow, bowstring and body stay clean background, with no white ribbons or filled patches. The dark rounded square stone slab base has a glowing cyan rim and sits on pristine flat white with no cast shadow. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      }
+    ]
+  },
+  "gloamjelly": {
+    "id": "gloamjelly",
+    "name": "GLOAMJELLY",
+    "class": "L",
+    "footprint": [
+      2,
+      1
+    ],
+    "final_size": [
+      1536,
+      1024
+    ],
+    "seed_base": 512000,
+    "steps": 12,
+    "candidates": [
+      {
+        "candidate": 1,
+        "seed": 512501,
+        "raw": "docs/renders/monster_redesign/raw/gloamjelly/monster_gloamjelly_L_cand1_raw.png",
+        "final": "assets/monsters/candidates/gloamjelly/monster_gloamjelly_L_cand1.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A wide squishy chibi abyssal slime blob: a broad pudding-shaped cyan-teal jelly body with a lighter glossy top, two sleepy half-closed glowing yellow-green eyes and a tiny mouth, a bright lime-green glowing nucleus in the centre, a large jagged glowing crack splitting the jelly from the top through the core, several clear bubbles, tiny stubby pseudopod arms. The wide dark rectangular stone slab base has a glowing violet rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 2,
+        "seed": 512502,
+        "raw": "docs/renders/monster_redesign/raw/gloamjelly/monster_gloamjelly_L_cand2_raw.png",
+        "final": "assets/monsters/candidates/gloamjelly/monster_gloamjelly_L_cand2.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A wide squishy chibi abyssal slime blob: a broad pudding-shaped cyan-teal jelly body with a lighter glossy top, two sleepy half-closed glowing yellow-green eyes and a tiny mouth, a bright lime-green glowing nucleus in the centre, a large jagged glowing crack splitting the jelly from the top through the core, several clear bubbles, tiny stubby pseudopod arms. The wide dark rectangular stone slab base has a glowing violet rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 3,
+        "seed": 512503,
+        "raw": "docs/renders/monster_redesign/raw/gloamjelly/monster_gloamjelly_L_cand3_raw.png",
+        "final": "assets/monsters/candidates/gloamjelly/monster_gloamjelly_L_cand3.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A wide squishy chibi abyssal slime blob: a broad pudding-shaped cyan-teal jelly body with a lighter glossy top, two sleepy half-closed glowing yellow-green eyes and a tiny mouth, a bright lime-green glowing nucleus in the centre, a large jagged glowing crack splitting the jelly from the top through the core, several clear bubbles, tiny stubby pseudopod arms. The wide dark rectangular stone slab base has a glowing violet rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 4,
+        "seed": 512504,
+        "raw": "docs/renders/monster_redesign/raw/gloamjelly/monster_gloamjelly_L_cand4_raw.png",
+        "final": "assets/monsters/candidates/gloamjelly/monster_gloamjelly_L_cand4.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A wide squishy chibi abyssal slime blob: a broad pudding-shaped cyan-teal jelly body with a lighter glossy top, two sleepy half-closed glowing yellow-green eyes and a tiny mouth, a bright lime-green glowing nucleus in the centre, a large jagged glowing crack splitting the jelly from the top through the core, several clear bubbles, tiny stubby pseudopod arms. The wide dark rectangular stone slab base has a glowing violet rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      }
+    ]
+  },
+  "motejelly": {
+    "id": "motejelly",
+    "name": "MOTEJELLY",
+    "class": "S",
+    "footprint": [
+      1,
+      1
+    ],
+    "final_size": [
+      1024,
+      1024
+    ],
+    "seed_base": 512000,
+    "steps": 12,
+    "candidates": [
+      {
+        "candidate": 1,
+        "seed": 512601,
+        "raw": "docs/renders/monster_redesign/raw/motejelly/monster_motejelly_S_cand1_raw.png",
+        "final": "assets/monsters/candidates/motejelly/monster_motejelly_S_cand1.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A mini chibi cyan slime droplet, the small child form of a larger slime: one huge glowing lime-green eye, a tiny dark mouth, a small bright crack on top of its head leaking lime light, short stubby pseudopod nubs, a bright lime nucleus glow. The dark rounded square stone slab base has a glowing violet rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 2,
+        "seed": 512602,
+        "raw": "docs/renders/monster_redesign/raw/motejelly/monster_motejelly_S_cand2_raw.png",
+        "final": "assets/monsters/candidates/motejelly/monster_motejelly_S_cand2.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A mini chibi cyan slime droplet, the small child form of a larger slime: one huge glowing lime-green eye, a tiny dark mouth, a small bright crack on top of its head leaking lime light, short stubby pseudopod nubs, a bright lime nucleus glow. The dark rounded square stone slab base has a glowing violet rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 3,
+        "seed": 512603,
+        "raw": "docs/renders/monster_redesign/raw/motejelly/monster_motejelly_S_cand3_raw.png",
+        "final": "assets/monsters/candidates/motejelly/monster_motejelly_S_cand3.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A mini chibi cyan slime droplet, the small child form of a larger slime: one huge glowing lime-green eye, a tiny dark mouth, a small bright crack on top of its head leaking lime light, short stubby pseudopod nubs, a bright lime nucleus glow. The dark rounded square stone slab base has a glowing violet rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 4,
+        "seed": 512604,
+        "raw": "docs/renders/monster_redesign/raw/motejelly/monster_motejelly_S_cand4_raw.png",
+        "final": "assets/monsters/candidates/motejelly/monster_motejelly_S_cand4.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A mini chibi cyan slime droplet, the small child form of a larger slime: one huge glowing lime-green eye, a tiny dark mouth, a small bright crack on top of its head leaking lime light, short stubby pseudopod nubs, a bright lime nucleus glow. The dark rounded square stone slab base has a glowing violet rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      }
+    ]
+  },
+  "sporevent": {
+    "id": "sporevent",
+    "name": "SPOREVENT",
+    "class": "XL",
+    "footprint": [
+      3,
+      1
+    ],
+    "final_size": [
+      1536,
+      1024
+    ],
+    "seed_base": 512000,
+    "steps": 12,
+    "candidates": [
+      {
+        "candidate": 1,
+        "seed": 512701,
+        "raw": "docs/renders/monster_redesign/raw/sporevent/monster_sporevent_XL_cand1_raw.png",
+        "final": "assets/monsters/candidates/sporevent/monster_sporevent_XL_cand1.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A chibi three-headed fungal totem colony sharing one wide rectangular base: a tall central mushroom-priest head with a big pointed violet cap and one huge glowing orange eye, a shorter left mushroom head with one sleepy orange eye, a shorter right mushroom head with a toothy grin and two small eyes, thick stubby fungal stalks, a dark purple root-armor mass at the bottom, glowing orange spore vents, pink spore sacs and pale bone ribs. The wide dark rectangular stone slab base has a glowing violet rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 2,
+        "seed": 512702,
+        "raw": "docs/renders/monster_redesign/raw/sporevent/monster_sporevent_XL_cand2_raw.png",
+        "final": "assets/monsters/candidates/sporevent/monster_sporevent_XL_cand2.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A chibi three-headed fungal totem colony sharing one wide rectangular base: a tall central mushroom-priest head with a big pointed violet cap and one huge glowing orange eye, a shorter left mushroom head with one sleepy orange eye, a shorter right mushroom head with a toothy grin and two small eyes, thick stubby fungal stalks, a dark purple root-armor mass at the bottom, glowing orange spore vents, pink spore sacs and pale bone ribs. The wide dark rectangular stone slab base has a glowing violet rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 3,
+        "seed": 512703,
+        "raw": "docs/renders/monster_redesign/raw/sporevent/monster_sporevent_XL_cand3_raw.png",
+        "final": "assets/monsters/candidates/sporevent/monster_sporevent_XL_cand3.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A chibi three-headed fungal totem colony sharing one wide rectangular base: a tall central mushroom-priest head with a big pointed violet cap and one huge glowing orange eye, a shorter left mushroom head with one sleepy orange eye, a shorter right mushroom head with a toothy grin and two small eyes, thick stubby fungal stalks, a dark purple root-armor mass at the bottom, glowing orange spore vents, pink spore sacs and pale bone ribs. The wide dark rectangular stone slab base has a glowing violet rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 4,
+        "seed": 512704,
+        "raw": "docs/renders/monster_redesign/raw/sporevent/monster_sporevent_XL_cand4_raw.png",
+        "final": "assets/monsters/candidates/sporevent/monster_sporevent_XL_cand4.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A chibi three-headed fungal totem colony sharing one wide rectangular base: a tall central mushroom-priest head with a big pointed violet cap and one huge glowing orange eye, a shorter left mushroom head with one sleepy orange eye, a shorter right mushroom head with a toothy grin and two small eyes, thick stubby fungal stalks, a dark purple root-armor mass at the bottom, glowing orange spore vents, pink spore sacs and pale bone ribs. The wide dark rectangular stone slab base has a glowing violet rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      }
+    ]
+  },
+  "bog_tyrant": {
+    "id": "bog_tyrant",
+    "name": "BOG TYRANT",
+    "class": "MINIBOSS",
+    "footprint": [
+      3,
+      2
+    ],
+    "final_size": [
+      2048,
+      1536
+    ],
+    "seed_base": 512000,
+    "steps": 12,
+    "candidates": [
+      {
+        "candidate": 1,
+        "seed": 512801,
+        "raw": "docs/renders/monster_redesign/raw/bog_tyrant/monster_bog_tyrant_MINIBOSS_cand1_raw.png",
+        "final": "assets/monsters/candidates/bog_tyrant/monster_bog_tyrant_MINIBOSS_cand1.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A huge chibi toad-ogre swamp tyrant king mini-boss: massive wide frog-like head with two big glowing yellow-green eyes, gigantic open mouth full of ivory teeth and golden fangs, a long moss beard, a reed-and-stone crown, squat wide green body with a layered mossy mantle and square rock shoulder armor, a huge left arm gripping a giant waterlogged stone warhammer, a right arm holding a cracked round wooden shield, short thick legs. The wide dark 3x2 stone slab base has a glowing crimson-red rim and small mossy corner stone pillars. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 2,
+        "seed": 512802,
+        "raw": "docs/renders/monster_redesign/raw/bog_tyrant/monster_bog_tyrant_MINIBOSS_cand2_raw.png",
+        "final": "assets/monsters/candidates/bog_tyrant/monster_bog_tyrant_MINIBOSS_cand2.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A huge chibi toad-ogre swamp tyrant king mini-boss: massive wide frog-like head with two big glowing yellow-green eyes, gigantic open mouth full of ivory teeth and golden fangs, a long moss beard, a reed-and-stone crown, squat wide green body with a layered mossy mantle and square rock shoulder armor, a huge left arm gripping a giant waterlogged stone warhammer, a right arm holding a cracked round wooden shield, short thick legs. The wide dark 3x2 stone slab base has a glowing crimson-red rim and small mossy corner stone pillars. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 3,
+        "seed": 512803,
+        "raw": "docs/renders/monster_redesign/raw/bog_tyrant/monster_bog_tyrant_MINIBOSS_cand3_raw.png",
+        "final": "assets/monsters/candidates/bog_tyrant/monster_bog_tyrant_MINIBOSS_cand3.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A huge chibi toad-ogre swamp tyrant king mini-boss: massive wide frog-like head with two big glowing yellow-green eyes, gigantic open mouth full of ivory teeth and golden fangs, a long moss beard, a reed-and-stone crown, squat wide green body with a layered mossy mantle and square rock shoulder armor, a huge left arm gripping a giant waterlogged stone warhammer, a right arm holding a cracked round wooden shield, short thick legs. The wide dark 3x2 stone slab base has a glowing crimson-red rim and small mossy corner stone pillars. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 4,
+        "seed": 512804,
+        "raw": "docs/renders/monster_redesign/raw/bog_tyrant/monster_bog_tyrant_MINIBOSS_cand4_raw.png",
+        "final": "assets/monsters/candidates/bog_tyrant/monster_bog_tyrant_MINIBOSS_cand4.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A huge chibi toad-ogre swamp tyrant king mini-boss: massive wide frog-like head with two big glowing yellow-green eyes, gigantic open mouth full of ivory teeth and golden fangs, a long moss beard, a reed-and-stone crown, squat wide green body with a layered mossy mantle and square rock shoulder armor, a huge left arm gripping a giant waterlogged stone warhammer, a right arm holding a cracked round wooden shield, short thick legs. The wide dark 3x2 stone slab base has a glowing crimson-red rim and small mossy corner stone pillars. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      }
+    ]
+  },
+  "thorn_oracle": {
+    "id": "thorn_oracle",
+    "name": "THORN ORACLE",
+    "class": "MINIBOSS",
+    "footprint": [
+      4,
+      2
+    ],
+    "final_size": [
+      2048,
+      1536
+    ],
+    "seed_base": 512000,
+    "steps": 12,
+    "candidates": [
+      {
+        "candidate": 1,
+        "seed": 512901,
+        "raw": "docs/renders/monster_redesign/raw/thorn_oracle/monster_thorn_oracle_MINIBOSS_cand1_raw.png",
+        "final": "assets/monsters/candidates/thorn_oracle/monster_thorn_oracle_MINIBOSS_cand1.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A chibi antlered reed oracle high priest mini-boss: tall hooded head with a huge symmetrical thorn-antler crown, three glowing cyan eyes under the hood, a long triangular layered teal robe spreading wide across the base, short thick sleeves and hands, one hand holding a huge crescent thorn bow with pink string and a glowing cyan arrow, the other hand holding a floating glowing cyan oracle orb inside a halo, cyan rune diamonds down the robe front, two small obelisk shrines at the slab corners. The wide dark 4x2 stone slab base has a glowing crimson-red rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 2,
+        "seed": 512902,
+        "raw": "docs/renders/monster_redesign/raw/thorn_oracle/monster_thorn_oracle_MINIBOSS_cand2_raw.png",
+        "final": "assets/monsters/candidates/thorn_oracle/monster_thorn_oracle_MINIBOSS_cand2.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A chibi antlered reed oracle high priest mini-boss: tall hooded head with a huge symmetrical thorn-antler crown, three glowing cyan eyes under the hood, a long triangular layered teal robe spreading wide across the base, short thick sleeves and hands, one hand holding a huge crescent thorn bow with pink string and a glowing cyan arrow, the other hand holding a floating glowing cyan oracle orb inside a halo, cyan rune diamonds down the robe front, two small obelisk shrines at the slab corners. The wide dark 4x2 stone slab base has a glowing crimson-red rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 3,
+        "seed": 512903,
+        "raw": "docs/renders/monster_redesign/raw/thorn_oracle/monster_thorn_oracle_MINIBOSS_cand3_raw.png",
+        "final": "assets/monsters/candidates/thorn_oracle/monster_thorn_oracle_MINIBOSS_cand3.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A chibi antlered reed oracle high priest mini-boss: tall hooded head with a huge symmetrical thorn-antler crown, three glowing cyan eyes under the hood, a long triangular layered teal robe spreading wide across the base, short thick sleeves and hands, one hand holding a huge crescent thorn bow with pink string and a glowing cyan arrow, the other hand holding a floating glowing cyan oracle orb inside a halo, cyan rune diamonds down the robe front, two small obelisk shrines at the slab corners. The wide dark 4x2 stone slab base has a glowing crimson-red rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 4,
+        "seed": 512904,
+        "raw": "docs/renders/monster_redesign/raw/thorn_oracle/monster_thorn_oracle_MINIBOSS_cand4_raw.png",
+        "final": "assets/monsters/candidates/thorn_oracle/monster_thorn_oracle_MINIBOSS_cand4.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A chibi antlered reed oracle high priest mini-boss: tall hooded head with a huge symmetrical thorn-antler crown, three glowing cyan eyes under the hood, a long triangular layered teal robe spreading wide across the base, short thick sleeves and hands, one hand holding a huge crescent thorn bow with pink string and a glowing cyan arrow, the other hand holding a floating glowing cyan oracle orb inside a halo, cyan rune diamonds down the robe front, two small obelisk shrines at the slab corners. The wide dark 4x2 stone slab base has a glowing crimson-red rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      }
+    ]
+  },
+  "gravemaw": {
+    "id": "gravemaw",
+    "name": "GRAVEMAW",
+    "class": "BOSS",
+    "footprint": [
+      6,
+      3
+    ],
+    "final_size": [
+      2048,
+      1536
+    ],
+    "seed_base": 512000,
+    "steps": 12,
+    "candidates": [
+      {
+        "candidate": 1,
+        "seed": 513001,
+        "raw": "docs/renders/monster_redesign/raw/gravemaw/monster_gravemaw_BOSS_cand1_raw.png",
+        "final": "assets/monsters/candidates/gravemaw/monster_gravemaw_BOSS_cand1.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A colossal chibi abyssal horned priest-king final boss: huge pale bone mask head with multiple glowing magenta eyes and a long fanged mouth, enormous crescent horns stretching wide, a crystal crown, massive dark violet armored shoulders, a cracked abyssal gate wheel with glowing magenta eyes behind its back, a blazing magenta core in its chest with a bright pink heart, six chunky skeletal clawed arms reaching outward, a wide tattered ceremonial robe, glowing pink rune cracks on the slab. The huge dark 6x3 rectangular stone slab base has a glowing crimson-red rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 2,
+        "seed": 513002,
+        "raw": "docs/renders/monster_redesign/raw/gravemaw/monster_gravemaw_BOSS_cand2_raw.png",
+        "final": "assets/monsters/candidates/gravemaw/monster_gravemaw_BOSS_cand2.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A colossal chibi abyssal horned priest-king final boss: huge pale bone mask head with multiple glowing magenta eyes and a long fanged mouth, enormous crescent horns stretching wide, a crystal crown, massive dark violet armored shoulders, a cracked abyssal gate wheel with glowing magenta eyes behind its back, a blazing magenta core in its chest with a bright pink heart, six chunky skeletal clawed arms reaching outward, a wide tattered ceremonial robe, glowing pink rune cracks on the slab. The huge dark 6x3 rectangular stone slab base has a glowing crimson-red rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      },
+      {
+        "candidate": 3,
+        "seed": 513003,
+        "raw": "docs/renders/monster_redesign/raw/gravemaw/monster_gravemaw_BOSS_cand3_raw.png",
+        "final": "assets/monsters/candidates/gravemaw/monster_gravemaw_BOSS_cand3.png",
+        "prompt": "Turn this simple rough colour layout guide into a polished original anime game monster sprite. Keep the guide's pose, silhouette, placement, footprint and base slab; do not copy the crude guide style. A colossal chibi abyssal horned priest-king final boss: huge pale bone mask head with multiple glowing magenta eyes and a long fanged mouth, enormous crescent horns stretching wide, a crystal crown, massive dark violet armored shoulders, a cracked abyssal gate wheel with glowing magenta eyes behind its back, a blazing magenta core in its chest with a bright pink heart, six chunky skeletal clawed arms reaching outward, a wide tattered ceremonial robe, glowing pink rune cracks on the slab. The huge dark 6x3 rectangular stone slab base has a glowing crimson-red rim. Front view facing the viewer, slightly high-angle top-down game view, oversized expressive head, short thick limbs, body filling its footprint. Japanese Korean anime cel shading, flat colour blocks with two-tone hard-edged shadows, clean thick dark purple-brown outline, cool cyan rim light along the right edge, glowing eyes and core, crisp readable silhouette. Single creature only, pure white background, no text, no extra characters."
+      }
+    ]
+  }
+}

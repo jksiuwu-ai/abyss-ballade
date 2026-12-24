@@ -187,7 +187,13 @@ func best_score() -> int:
 
 
 func best_wave() -> int:
+	# Legacy JSON key name; stores the highest segment number reached (0..3).
 	return int(profile.get("best_wave", 0))
+
+
+## Stage-facing alias for best_wave() (same legacy-backed value).
+func best_stage() -> int:
+	return best_wave()
 
 
 func last_character() -> String:
@@ -324,7 +330,7 @@ func record_run(summary: Dictionary) -> Dictionary:
 	add_currencies(gains)
 
 	var score_value: int = maxi(0, int(summary.get("score", 0)))
-	var wave_value: int = maxi(0, int(summary.get("wave_reached", 0)))
+	var wave_value: int = maxi(0, int(summary.get("segment_reached", summary.get("wave_reached", 0))))
 	var old_best: int = best_score()
 	var new_best_score: bool = score_value > old_best and score_value > 0
 	if score_value > best_score():
@@ -349,6 +355,7 @@ func record_run(summary: Dictionary) -> Dictionary:
 
 	var entry := {
 		"character": ch, "result": result, "score": score_value, "wave_reached": wave_value,
+		"segment_reached": wave_value,
 		"kills": maxi(0, int(summary.get("kills", 0))), "time": float(summary.get("time", 0.0)),
 		"level": maxi(1, int(summary.get("level", 1))),
 		"gold_collected": maxi(0, int(summary.get("gold_collected", 0))),
@@ -368,7 +375,9 @@ func record_run(summary: Dictionary) -> Dictionary:
 		"new_best_score": new_best_score,
 		"best_score": best_score(),
 		"wave_reached": wave_value,
+		"segment_reached": wave_value,
 		"best_wave": best_wave(),
+		"best_stage": best_stage(),
 		"gains": gains,
 		"currencies": currencies(),
 		"runs": int(lt.get("runs", 0)),

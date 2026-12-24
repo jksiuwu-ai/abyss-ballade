@@ -78,12 +78,9 @@ func _wait_true(fn: Callable, max_game_sec: float = 6.0) -> bool:
 	return bool(fn.call())
 
 
-func _silence_waves() -> void:
-	_combat.wave_active = false
-	_combat.spawn_queue.clear()
-	_combat.spawn_cursor = 0
-	_combat.intermission = 0.0
-	_combat.pending_next = -1
+func _silence_director() -> void:
+	if _combat.stage_director != null:
+		_combat.stage_director.set_director_paused(true)
 	_clear_enemies()
 	_combat.boss_enemy = null
 
@@ -136,7 +133,7 @@ func _run() -> void:
 	_combat = _scene
 	_player = _combat.player
 	_pool = _combat.ball_pool
-	_silence_waves()
+	_silence_director()
 	_combat.events.triggered.connect(func(id, payload): _events.append({"id": id, "payload": payload}))
 
 	# ---- 1. input map / starting pools / data hygiene ----
@@ -150,7 +147,7 @@ func _run() -> void:
 	_check(int(_combat.stats.small_ball_count) == 3, "initial_small_ball_count_is_3")
 	_check(_pool.special_slots.size() == 4 and _pool.small_slots.size() == 3, "pool_slots_4_special_3_small")
 	var hud_slots: Array = _pool.get_hud_slots()
-	_check(hud_slots.size() == 4 and str(hud_slots[0].name) == "SERRATED" and bool(hud_slots[1].empty) and bool(hud_slots[3].empty), "starter_loadout_single_orb_wanderer", "slot0=%s slot1_empty=%s" % [str(hud_slots[0].name), str(hud_slots[1].empty)])
+	_check(hud_slots.size() == 4 and str(hud_slots[0].name) == "鋸齒球" and bool(hud_slots[1].empty) and bool(hud_slots[3].empty), "starter_loadout_single_orb_wanderer", "slot0=%s slot1_empty=%s" % [str(hud_slots[0].name), str(hud_slots[1].empty)])
 
 	# ---- 2. 2D movement: WASD real key events, 2D axis, bounds ----
 	_pool.set_enabled(false)

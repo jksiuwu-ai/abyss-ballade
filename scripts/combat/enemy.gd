@@ -4,6 +4,7 @@ extends Node3D
 ## Phase 3: definitions come from CombatData.ENEMY_DEFS via EnemyDefinition, with
 ## data-driven AI (melee / ranged / spawner / three-phase boss).
 
+const HitShape = preload("res://scripts/combat/hit_shape.gd")
 const PixelArt = preload("res://scripts/combat/pixel_art.gd")
 const CombatData = preload("res://scripts/combat/combat_data.gd")
 const Fx = preload("res://scripts/combat/fx.gd")
@@ -28,6 +29,14 @@ var accent_color: Color = Color("#ffe35a")
 var body_color: Color = Color("#62e36b")
 var is_boss: bool = false
 var is_dead: bool = false
+var is_elite: bool = false
+var elite_affix: String = ""
+
+# Final boss push mode (driven only for StageDirector's final encounter).
+var push_boss: bool = false
+var push_speed: float = 0.0
+var push_limit_z: float = 999.0
+var push_track_speed: float = 0.32
 
 var slow_factor: float = 1.0
 var slow_timer: float = 0.0
@@ -36,6 +45,11 @@ var windup_left: float = 0.0
 var windup_total: float = 0.3
 var kb: Vector2 = Vector2.ZERO
 var hit_flash_left: float = 0.0
+
+# Convex XZ hit footprint (fixed world orientation) shared with the visible prism body.
+var hit_shape_kind: String = "circle"
+var hit_polygon_local: PackedVector2Array = PackedVector2Array()
+var hit_size: Vector2 = Vector2.ZERO
 
 # Phase 3 AI state
 var boss_phase: int = 1
@@ -62,6 +76,10 @@ var _spawn_dur: float = 0.42
 var _lunge_left: float = 0.0
 var _hit_punch: float = 0.0
 var _pivot: Node3D
+var _body_root: Node3D
+var _outline: MeshInstance3D
+var _outline_mat: StandardMaterial3D
+var _outline_base_col: Color = Color("#ffe35a")
 var _shadow: MeshInstance3D
 var _ring: MeshInstance3D
 var _ring_mat: StandardMaterial3D
@@ -79,8 +97,12 @@ var _attack_started_sfx: bool = false
 
 func setup(type_key: String, combat_ref: Node, opts: Dictionary = {}) -> void:
 	combat = combat_ref
-	var key: String = type_key if CombatData.has_enemy(type_key) else CombatData.DEFAULT_ENEMY_ID
-	definition = CombatData.enemy(key)
+	if opts.get("custom_def", null) is Dictionary:
+		# Boss-only definition instance (never mutates the cached CombatData catalogs).
+		definition = EnemyDefinition.from_dict(opts["custom_def"])
+	else:
+		var key: String = type_key if CombatData.has_enemy(type_key) else CombatData.DEFAULT_ENEMY_ID
+		definition = CombatData.enemy(key)
 	kind = definition.id
 	data = definition.raw
 	ai = definition.ai
@@ -90,14 +112,23 @@ func setup(type_key: String, combat_ref: Node, opts: Dictionary = {}) -> void:
 	if opts.has("hp"):
 		max_hp = float(opts["hp"])
 	hp = max_hp
-	speed = definition.speed
+	speed = definition.speed * float(opts.get("speed_mult", 1.0))
 	damage = definition.damage * _damage_mult
 	radius = definition.radius
+	hit_shape_kind = HitShape.normalize_kind(definition.hit_shape)
+	hit_size = definition.hit_size
+	hit_polygon_local = HitShape.local_polygon(hit_shape_kind, hit_size, radius)
 	bar_height = definition.height
-	bar_color = definition.bar_color
-	accent_color = definition.accent_color
-	body_color = definition.color
+	bar_color = opts.get("bar_color", definition.bar_color)
+	accent_color = opts.get("accent_color", definition.accent_color)
+	body_color = opts.get("body_color", definition.color)
+	is_elite = bool(opts.get("elite", false))
+	elite_affix = str(opts.get("elite_affix", ""))
 	is_boss = definition.boss
+	push_boss = bool(opts.get("push_boss", false))
+	push_speed = float(opts.get("push_speed", 0.0))
+	push_limit_z = float(opts.get("push_limit_z", CombatData.ENEMY_ZONE_MAX_Z))
+	push_track_speed = float(opts.get("push_track_speed", 0.32))
 	windup_total = definition.windup
 	boss_phase = 1
 	boss_phase_count = maxi(1, definition.boss_phases.size())
@@ -116,6 +147,12 @@ func _ready() -> void:
 		setup(kind, combat)
 	_anim_t = randf() * 5.0
 	_build_common()
+	_body_root = Node3D.new()
+	_body_root.name = "ShapeBody"
+	# Geometry is authored in world units and then brought back to the pivot's
+	# definition.scale so the prism wall matches the exact hit footprint.
+	_body_root.scale = Vector3.ONE / maxf(0.05, float(definition.scale))
+	_pivot.add_child(_body_root)
 	match str(definition.model_id):
 		"mireling":
 			_build_mireling()
@@ -137,6 +174,7 @@ func _ready() -> void:
 			_build_sporeling()
 		_:
 			_build_mireling()
+	_build_floor_outline()
 	if ai == "boss":
 		_apply_boss_phase_visual(definition.phase_def(0))
 
@@ -194,395 +232,444 @@ func lane_half() -> float:
 
 func _clamp_and_place(pos2: Vector2) -> void:
 	var half_x: float = lane_half() - float(radius) * 0.55
+	var zb := Vector2(CombatData.ENEMY_ZONE_MIN_Z, CombatData.ENEMY_ZONE_MAX_Z)
+	if combat != null and combat.has_method("get_enemy_zone_bounds"):
+		zb = combat.get_enemy_zone_bounds()
 	pos2.x = clampf(pos2.x, -half_x, half_x)
-	pos2.y = clampf(pos2.y, float(CombatData.ENEMY_ZONE_MIN_Z), float(CombatData.ENEMY_ZONE_MAX_Z))
+	pos2.y = clampf(pos2.y, zb.x, zb.y)
 	position = Vector3(pos2.x, 0.0, pos2.y)
 
 
 # ---------------------------------------------------------------------------
-# Mireling - squat moss-green bog creature
+# Scroll-mode recycling: escaped enemies are hidden, reset and reused by kind.
+# ---------------------------------------------------------------------------
+func prepare_for_pool() -> void:
+	is_dead = false
+	visible = false
+	set_process(false)
+	statuses.clear()
+	slow_factor = 1.0
+	slow_timer = 0.0
+	kb = Vector2.ZERO
+	windup_left = 0.0
+	hit_flash_left = 0.0
+	spawned_total = 0
+	attack_timer = 0.0
+	_spawn_t = 0.0
+	_spawn_pulse = 0.0
+	_lunge_left = 0.0
+	_hit_punch = 0.0
+	_flash_on = false
+	_attack_started_sfx = false
+	if _ring != null:
+		_ring.visible = false
+	if _shadow != null:
+		_shadow.visible = true
+	if _outline != null:
+		_outline.visible = true
+	for mi in _flash_parts:
+		if is_instance_valid(mi):
+			mi.material_override = mi.get_meta("base_mat")
+
+
+func reactivate(type_key: String, combat_ref: Node, opts: Dictionary = {}) -> void:
+	is_dead = false
+	_clear_flash()
+	_flash_on = false
+	for k in ["director_spawn", "director_progress", "elite", "elite_affix", "stage_boss"]:
+		if has_meta(k):
+			remove_meta(k)
+	setup(type_key, combat_ref, opts)
+	statuses.clear()
+	last_damage_info = {}
+	slow_factor = 1.0
+	slow_timer = 0.0
+	kb = Vector2.ZERO
+	windup_left = 0.0
+	hit_flash_left = 0.0
+	spawned_total = 0
+	_spawn_t = 0.0
+	_anim_t = randf() * 5.0
+	_spawn_pulse = 0.0
+	_lunge_left = 0.0
+	_hit_punch = 0.0
+	_vis_moving = 0.0
+	_vis_speed_mult = 1.0
+	_attack_started_sfx = false
+	if _ring != null:
+		_ring.visible = false
+	if _shadow != null:
+		_shadow.visible = true
+	if _outline != null:
+		_outline.visible = true
+	if _pivot != null:
+		_pivot.position = Vector3.ZERO
+		_pivot.rotation_degrees = Vector3.ZERO
+		var bscale: float = definition.scale if definition != null else 1.0
+		_pivot.scale = Vector3.ONE * bscale
+	visible = true
+	set_process(true)
+
+
+# ---------------------------------------------------------------------------
+# Geometric bumper models
+# Each monster is a low-poly extruded prism whose silhouette IS the hit shape.
+# Identity colours, cores and glowing eyes sit on top, inside the footprint, so
+# the visible wall and bounce surface always agree.
+# ---------------------------------------------------------------------------
+func _shape_polygon(for_body: bool = true) -> PackedVector2Array:
+	if hit_shape_kind == HitShape.KIND_CIRCLE:
+		return HitShape.regular_polygon(24 if for_body else 36, radius)
+	if hit_polygon_local.size() >= 3:
+		return hit_polygon_local
+	return HitShape.regular_polygon(24 if for_body else 36, radius)
+
+
+func _shape_extents() -> Vector2:
+	if hit_shape_kind == HitShape.KIND_CIRCLE:
+		return Vector2(radius, radius)
+	return HitShape.polygon_extents(_shape_polygon(true))
+
+
+func _build_shell(height: float, top_scale: float) -> PackedVector2Array:
+	var poly: PackedVector2Array = _shape_polygon(true)
+	var side_col: Color = body_color.darkened(0.34)
+	var top_col: Color = body_color.lightened(0.16)
+	_part(_body_root, PixelArt.prism(poly, 0.08, height), _m(side_col, {"roughness": 0.72, "emission": body_color.darkened(0.30), "energy": 0.12}), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "Body")
+	var cap: PackedVector2Array = HitShape.scaled_polygon(poly, top_scale)
+	_part(_body_root, PixelArt.prism(cap, height, height + 0.055), _m(top_col, {"roughness": 0.62, "emission": body_color, "energy": 0.20}), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "TopPlate")
+	_part(_body_root, PixelArt.polygon_ring(cap, 0.022, height + 0.069), _glow(accent_color, 1.5), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "TopTrim")
+	return cap
+
+
+func _add_top_panel(height: float, factor: float, color: Color, panel_name: String = "TopPanel") -> void:
+	var poly: PackedVector2Array = _shape_polygon(true)
+	var inner: PackedVector2Array = HitShape.scaled_polygon(poly, factor)
+	_part(_body_root, PixelArt.polygon_plate(inner, height + 0.064), _m(color, {"roughness": 0.58}), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, panel_name)
+
+
+func _add_eye_pair(eye_mat: Material, socket_mat: Material, sep: float, y: float, z: float, eye_size: Vector3, yaw_deg: float = 0.0) -> void:
+	var socket_size := Vector3(eye_size.x * 1.42, eye_size.y * 0.9, eye_size.z * 1.45)
+	for side in [-1.0, 1.0]:
+		var rot := Vector3(0.0, float(side) * yaw_deg, 0.0)
+		_part(_body_root, PixelArt.box(socket_size), socket_mat, Vector3(float(side) * sep, y, z), rot, Vector3.ONE, "EyeSocket")
+		_part(_body_root, PixelArt.box(eye_size), eye_mat, Vector3(float(side) * sep, y + eye_size.y * 0.52 + 0.012, z), rot, Vector3.ONE, "Eye")
+
+
+func _build_floor_outline() -> void:
+	var poly: PackedVector2Array = _shape_polygon(false)
+	var ext: Vector2 = _shape_extents()
+	if _shadow != null:
+		_shadow.scale = Vector3(maxf(0.5, ext.x * 1.45), 1.0, maxf(0.5, ext.y * 1.45))
+	var boss_scale: float = 1.18 if is_boss else 1.0
+	var dark_col := Color(0.015, 0.02, 0.055, 0.82)
+	var dark_mat := PixelArt.material(dark_col, {"unshaded": true, "alpha": true, "priority": 1})
+	var dark_ring: MeshInstance3D = PixelArt.add_mesh(self, PixelArt.polygon_ring(poly, 0.085 * boss_scale, 0.049), dark_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "HitOutlineDark")
+	dark_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_outline_base_col = accent_color.lerp(Color("#fff2c4"), 0.18)
+	_outline_mat = PixelArt.material(_outline_base_col, {"emission": _outline_base_col, "energy": 1.65, "roughness": 0.4, "priority": 2})
+	_outline = PixelArt.add_mesh(self, PixelArt.polygon_ring(poly, 0.032 * boss_scale, 0.057), _outline_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "HitOutline")
+	_outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+# ---------------------------------------------------------------------------
+# Mireling - squat moss-green block with a wide rectangular footprint
 # ---------------------------------------------------------------------------
 func _build_mireling() -> void:
-	var green := _m(Color("#5bdc72"))
-	var green_d := _m(Color("#2c8a55"))
-	var lime := _m(Color("#c9f26a"))
-	var lime_hi := _m(Color("#e4ff8a"))
-	var eye := _glow(Color("#ffe35a"), 3.2)
-	var dark := _m(Color("#142f2a"))
-	_shadow.scale = Vector3(0.95, 1.0, 0.95)
-	_part(_pivot, PixelArt.sphere(0.62, 8, 4), green, Vector3(0, 0.68, 0), Vector3.ZERO, Vector3(1.08, 0.95, 0.95), "Body")
-	_part(_pivot, PixelArt.sphere(0.43, 6, 3), lime, Vector3(0, 0.55, 0.37), Vector3.ZERO, Vector3(0.96, 0.86, 0.55), "Belly")
-	# mossy warts
-	_part(_pivot, PixelArt.sphere(0.12, 5, 2), lime_hi, Vector3(0.36, 1.16, 0.02), Vector3.ZERO, Vector3(1, 0.8, 1))
-	_part(_pivot, PixelArt.sphere(0.10, 5, 2), lime, Vector3(-0.32, 1.2, -0.06), Vector3.ZERO, Vector3(1, 0.8, 1))
-	_part(_pivot, PixelArt.sphere(0.09, 5, 2), green_d, Vector3(0.05, 1.29, -0.12), Vector3.ZERO)
-	# eyes
-	_part(_pivot, PixelArt.sphere(0.115, 6, 3), eye, Vector3(-0.22, 0.87, 0.50), Vector3.ZERO, Vector3(1, 1, 0.7))
-	_part(_pivot, PixelArt.sphere(0.115, 6, 3), eye, Vector3(0.22, 0.87, 0.50), Vector3.ZERO, Vector3(1, 1, 0.7))
-	_part(_pivot, PixelArt.box(Vector3(0.055, 0.12, 0.05)), dark, Vector3(-0.2, 0.86, 0.605))
-	_part(_pivot, PixelArt.box(Vector3(0.055, 0.12, 0.05)), dark, Vector3(0.2, 0.86, 0.605))
-	# droopy ears / horns
-	_part(_pivot, PixelArt.cone(0.14, 0.38, 5), green_d, Vector3(-0.37, 1.16, 0.05), Vector3(0, 0, 26))
-	_part(_pivot, PixelArt.cone(0.14, 0.38, 5), green_d, Vector3(0.37, 1.16, 0.05), Vector3(0, 0, -26))
-	# mouth + teeth
-	_part(_pivot, PixelArt.box(Vector3(0.34, 0.045, 0.06)), dark, Vector3(0, 0.635, 0.632))
-	_part(_pivot, PixelArt.box(Vector3(0.055, 0.075, 0.05)), _m(Color("#f4ecd2")), Vector3(-0.11, 0.665, 0.65))
-	_part(_pivot, PixelArt.box(Vector3(0.055, 0.075, 0.05)), _m(Color("#f4ecd2")), Vector3(0.11, 0.665, 0.65))
-	# feet
-	_part(_pivot, PixelArt.sphere(0.18, 5, 2), green_d, Vector3(-0.27, 0.13, 0.2), Vector3.ZERO, Vector3(1.0, 0.55, 1.2))
-	_part(_pivot, PixelArt.sphere(0.18, 5, 2), green_d, Vector3(0.27, 0.13, 0.2), Vector3.ZERO, Vector3(1.0, 0.55, 1.2))
+	var accent: Color = accent_color
+	var dark := _m(Color("#10231e"))
+	var eye := _glow(accent, 3.2)
+	_core_mat = eye
+	_boss_eye_mat = eye
+	var h: float = 1.22
+	_build_shell(h, 0.80)
+	_add_top_panel(h, 0.58, body_color.darkened(0.05), "BellyPanel")
+	var ext: Vector2 = _shape_extents()
+	var tx: float = ext.x * 0.80
+	var tz: float = ext.y * 0.80
+	# Glowing amber eyes on the top face near the front edge.
+	_add_eye_pair(eye, dark, tx * 0.44, h + 0.088, tz * 0.55, Vector3(tx * 0.30, 0.055, 0.135), 0.0)
+	# Dark mouth slot + two ivory teeth.
+	_part(_body_root, PixelArt.box(Vector3(tx * 0.62, 0.036, 0.075)), dark, Vector3(0.0, h + 0.086, tz * 0.83), Vector3.ZERO, Vector3.ONE, "Mouth")
+	for side in [-1.0, 1.0]:
+		_part(_body_root, PixelArt.box(Vector3(0.052, 0.04, 0.055)), _m(Color("#f4ecd2")), Vector3(float(side) * tx * 0.20, h + 0.092, tz * 0.845), Vector3.ZERO, Vector3.ONE, "Tooth")
+	# Mossy warts clustered on the back half.
+	var wart_a := _glow(accent.lerp(body_color, 0.35), 0.9)
+	var wart_b := _m(body_color.lightened(0.34))
+	_part(_body_root, PixelArt.sphere(0.105, 6, 3), wart_b, Vector3(-tx * 0.50, h + 0.105, -tz * 0.50), Vector3.ZERO, Vector3(1.0, 0.62, 1.0), "Wart")
+	_part(_body_root, PixelArt.sphere(0.082, 6, 3), wart_a, Vector3(tx * 0.40, h + 0.105, -tz * 0.58), Vector3.ZERO, Vector3(1.0, 0.62, 1.0), "Wart")
+	_part(_body_root, PixelArt.sphere(0.065, 5, 2), wart_b, Vector3(tx * 0.05, h + 0.11, -tz * 0.72), Vector3.ZERO, Vector3(1.0, 0.62, 1.0), "Wart")
+	# Tucked ear horns (vertical, they never widen the hit footprint).
+	var dark_green := _m(body_color.darkened(0.42))
+	for side in [-1.0, 1.0]:
+		_part(_body_root, PixelArt.cone(0.095, 0.34, 5), dark_green, Vector3(float(side) * tx * 0.70, h + 0.22, -tz * 0.36), Vector3(0, 0, -12.0 * float(side)), Vector3.ONE, "EarHorn")
 
 
 # ---------------------------------------------------------------------------
-# Skitter - quick magenta imp
+# Skitter - quick magenta arrowhead with an apex-down triangle footprint
 # ---------------------------------------------------------------------------
 func _build_skitter() -> void:
-	var pink := _m(Color("#d43b84"))
-	var pink_hi := _m(Color("#ff66ac"))
-	var plum := _m(Color("#5f1b50"))
-	var dark := _m(Color("#32102e"))
+	var accent: Color = accent_color
+	var dark := _m(Color("#2b0b2a"))
 	var bone := _m(Color("#f0e4cf"))
-	var eye := _glow(Color("#fff27a"), 3.4)
-	_shadow.scale = Vector3(0.78, 1.0, 0.78)
-	# torso + chest
-	_part(_pivot, PixelArt.sphere(0.38, 7, 3), pink, Vector3(0, 1.22, 0), Vector3.ZERO, Vector3(0.82, 1.18, 0.82), "Body")
-	_part(_pivot, PixelArt.sphere(0.26, 6, 3), pink_hi, Vector3(0, 1.3, 0.2), Vector3.ZERO, Vector3(0.9, 1.0, 0.6))
-	# head
-	_part(_pivot, PixelArt.sphere(0.33, 7, 4), pink_hi, Vector3(0, 1.78, 0.10), Vector3.ZERO, Vector3(1.05, 0.92, 0.98), "Head")
-	# ears
-	_part(_pivot, PixelArt.cone(0.13, 0.62, 5), plum, Vector3(-0.24, 2.2, 0.02), Vector3(0, 0, 19))
-	_part(_pivot, PixelArt.cone(0.13, 0.62, 5), plum, Vector3(0.24, 2.2, 0.02), Vector3(0, 0, -19))
-	# slanted glowing eyes
-	_part(_pivot, PixelArt.box(Vector3(0.13, 0.075, 0.05)), eye, Vector3(-0.155, 1.81, 0.405), Vector3(0, 0, -18))
-	_part(_pivot, PixelArt.box(Vector3(0.13, 0.075, 0.05)), eye, Vector3(0.155, 1.81, 0.405), Vector3(0, 0, 18))
-	# mouth + fangs
-	_part(_pivot, PixelArt.box(Vector3(0.26, 0.065, 0.05)), dark, Vector3(0, 1.63, 0.40))
-	_part(_pivot, PixelArt.box(Vector3(0.05, 0.10, 0.05)), bone, Vector3(-0.085, 1.585, 0.43))
-	_part(_pivot, PixelArt.box(Vector3(0.05, 0.10, 0.05)), bone, Vector3(0.085, 1.585, 0.43))
-	# arms
-	_arm_l = _arm_node(_pivot, "ArmL", Vector3(-0.4, 1.42, 0.1))
-	_arm_r = _arm_node(_pivot, "ArmR", Vector3(0.4, 1.42, 0.1))
-	_arm_l_base = _arm_l.position
-	_arm_r_base = _arm_r.position
-	_part(_arm_l, PixelArt.cylinder(0.09, 0.11, 0.62, 5), pink, Vector3(0.02, -0.22, 0.12), Vector3(0, 0, 34))
-	_part(_arm_r, PixelArt.cylinder(0.09, 0.11, 0.62, 5), pink, Vector3(-0.02, -0.22, 0.12), Vector3(0, 0, -34))
-	_part(_arm_l, PixelArt.sphere(0.145, 5, 2), pink_hi, Vector3(0.2, -0.43, 0.22))
-	_part(_arm_r, PixelArt.sphere(0.145, 5, 2), pink_hi, Vector3(-0.2, -0.43, 0.22))
-	# claws
-	_part(_arm_l, PixelArt.cone(0.055, 0.2, 4), bone, Vector3(0.25, -0.55, 0.3), Vector3(160, 0, 20))
-	_part(_arm_r, PixelArt.cone(0.055, 0.2, 4), bone, Vector3(-0.25, -0.55, 0.3), Vector3(160, 0, -20))
-	# legs + feet
-	_part(_pivot, PixelArt.cylinder(0.11, 0.14, 0.62, 5), plum, Vector3(-0.2, 0.5, 0.0), Vector3(8, 0, 0))
-	_part(_pivot, PixelArt.cylinder(0.11, 0.14, 0.62, 5), plum, Vector3(0.2, 0.5, 0.0), Vector3(8, 0, 0))
-	_part(_pivot, PixelArt.box(Vector3(0.24, 0.14, 0.46)), dark, Vector3(-0.22, 0.1, 0.15))
-	_part(_pivot, PixelArt.box(Vector3(0.24, 0.14, 0.46)), dark, Vector3(0.22, 0.1, 0.15))
-	# dorsal spikes for silhouette
-	_part(_pivot, PixelArt.cone(0.13, 0.46, 4), plum, Vector3(0, 1.58, -0.27), Vector3(-52, 0, 0))
-	_part(_pivot, PixelArt.cone(0.12, 0.42, 4), pink, Vector3(0, 1.22, -0.36), Vector3(-55, 0, 0))
-	_part(_pivot, PixelArt.cone(0.10, 0.38, 4), plum, Vector3(0, 0.92, -0.3), Vector3(-62, 0, 0))
+	var eye := _glow(accent, 3.4)
+	_core_mat = eye
+	_boss_eye_mat = eye
+	var h: float = 1.12
+	_build_shell(h, 0.69)
+	_add_top_panel(h, 0.47, body_color.darkened(0.12), "ChevronPanel")
+	var ext: Vector2 = _shape_extents()
+	# Eyes follow the converging triangle edges, so they stay inside the top plate.
+	_add_eye_pair(eye, dark, ext.x * 0.23, h + 0.088, ext.y * 0.42, Vector3(0.145, 0.055, 0.092), 22.0)
+	# Small dark mouth and two ivory fangs near the apex.
+	_part(_body_root, PixelArt.box(Vector3(0.235, 0.038, 0.068)), dark, Vector3(0.0, h + 0.088, ext.y * 0.68), Vector3.ZERO, Vector3.ONE, "Mouth")
+	for side in [-1.0, 1.0]:
+		_part(_body_root, PixelArt.box(Vector3(0.046, 0.042, 0.052)), bone, Vector3(float(side) * 0.07, h + 0.094, ext.y * 0.69), Vector3.ZERO, Vector3.ONE, "Fang")
+	# Three dorsal spines shrink toward the tail: sharp, readable silhouette.
+	var spine_mat := _m(body_color.darkened(0.22))
+	var spine_hi := _glow(accent.lerp(body_color, 0.5), 1.1)
+	_part(_body_root, PixelArt.cone(0.125, 0.42, 4), spine_mat, Vector3(0.0, h + 0.28, -ext.y * 0.43), Vector3.ZERO, Vector3.ONE, "DorsalSpine")
+	_part(_body_root, PixelArt.cone(0.095, 0.31, 4), spine_hi, Vector3(-ext.x * 0.35, h + 0.235, -ext.y * 0.33), Vector3(0, 0, 18), Vector3.ONE, "DorsalSpine")
+	_part(_body_root, PixelArt.cone(0.095, 0.31, 4), spine_hi, Vector3(ext.x * 0.35, h + 0.235, -ext.y * 0.33), Vector3(0, 0, -18), Vector3.ONE, "DorsalSpine")
 
 
 # ---------------------------------------------------------------------------
-# Stonebrute - heavy violet golem with an ember core
+# Stonebrute (and BOG TYRANT) - heavy square block with an ember core
 # ---------------------------------------------------------------------------
 func _build_brute() -> void:
-	var violet := _m(Color("#5a4fa8"))
-	var violet_hi := _m(Color("#7668d6"))
-	var indigo := _m(Color("#3d3579"))
-	var deep := _m(Color("#282352"))
-	var ember := _glow(Color("#ff9a3d"), 3.2)
-	var eye := _glow(Color("#ffb347"), 3.4)
+	var accent: Color = accent_color
+	var dark := _m(body_color.darkened(0.62))
 	var bone := _m(Color("#eadfc8"))
-	_shadow.scale = Vector3(1.32, 1.0, 1.32)
-	# torso
-	_part(_pivot, PixelArt.sphere(0.74, 8, 4), violet, Vector3(0, 1.52, 0), Vector3.ZERO, Vector3(1.18, 1.02, 0.9), "Body")
-	# chest plate + ember diamond
-	_part(_pivot, PixelArt.box(Vector3(0.82, 0.52, 0.16)), indigo, Vector3(0, 1.55, 0.56))
-	_part(_pivot, PixelArt.box(Vector3(0.46, 0.46, 0.11)), _m(Color("#a5572a")), Vector3(0, 1.55, 0.65), Vector3(0, 0, 45))
-	_part(_pivot, PixelArt.box(Vector3(0.29, 0.29, 0.14)), ember, Vector3(0, 1.55, 0.7), Vector3(0, 0, 45))
-	# shoulders
-	_part(_pivot, PixelArt.sphere(0.48, 6, 3), violet_hi, Vector3(-0.88, 2.05, 0.02), Vector3.ZERO, Vector3(1.1, 0.95, 1.0))
-	_part(_pivot, PixelArt.sphere(0.48, 6, 3), violet_hi, Vector3(0.88, 2.05, 0.02), Vector3.ZERO, Vector3(1.1, 0.95, 1.0))
-	_part(_pivot, PixelArt.box(Vector3(0.16, 0.1, 0.08)), ember, Vector3(-0.88, 2.24, 0.43))
-	_part(_pivot, PixelArt.box(Vector3(0.16, 0.1, 0.08)), ember, Vector3(0.88, 2.24, 0.43))
-	# arms (pivoted for heavy swinging)
-	_arm_l = _arm_node(_pivot, "ArmL", Vector3(-0.95, 1.92, 0.1))
-	_arm_r = _arm_node(_pivot, "ArmR", Vector3(0.95, 1.92, 0.1))
-	_arm_l_base = _arm_l.position
-	_arm_r_base = _arm_r.position
-	_part(_arm_l, PixelArt.cylinder(0.26, 0.36, 0.98, 6), _m(Color("#443b86")), Vector3(-0.04, -0.62, 0.13), Vector3(0, 0, 9))
-	_part(_arm_r, PixelArt.cylinder(0.26, 0.36, 0.98, 6), _m(Color("#443b86")), Vector3(0.04, -0.62, 0.13), Vector3(0, 0, -9))
-	_part(_arm_l, PixelArt.sphere(0.36, 6, 3), violet_hi, Vector3(-0.13, -1.22, 0.27), Vector3.ZERO, Vector3(1.05, 0.95, 1.05))
-	_part(_arm_r, PixelArt.sphere(0.36, 6, 3), violet_hi, Vector3(0.13, -1.22, 0.27), Vector3.ZERO, Vector3(1.05, 0.95, 1.05))
-	# knuckle studs
-	for side in [-1, 1]:
-		for k in 3:
-			_part(_pivot, PixelArt.box(Vector3(0.09, 0.09, 0.09)), deep, Vector3(side * 1.12 + (k - 1) * 0.15, 0.62, 0.57))
-	# head
-	_part(_pivot, PixelArt.sphere(0.34, 7, 3), _m(Color("#6659bb")), Vector3(0, 2.32, 0.18), Vector3.ZERO, Vector3(1.15, 0.86, 0.95), "Head")
-	_part(_pivot, PixelArt.box(Vector3(0.13, 0.075, 0.055)), eye, Vector3(-0.145, 2.35, 0.49))
-	_part(_pivot, PixelArt.box(Vector3(0.13, 0.075, 0.055)), eye, Vector3(0.145, 2.35, 0.49))
-	_part(_pivot, PixelArt.box(Vector3(0.37, 0.12, 0.13)), deep, Vector3(0, 2.17, 0.44))
-	_part(_pivot, PixelArt.cone(0.07, 0.25, 4), bone, Vector3(-0.19, 2.24, 0.52))
-	_part(_pivot, PixelArt.cone(0.07, 0.25, 4), bone, Vector3(0.19, 2.24, 0.52))
-	# horns
-	_part(_pivot, PixelArt.cone(0.14, 0.44, 5), _m(Color("#342c65")), Vector3(-0.26, 2.62, 0.08), Vector3(0, 0, 34))
-	_part(_pivot, PixelArt.cone(0.14, 0.44, 5), _m(Color("#342c65")), Vector3(0.26, 2.62, 0.08), Vector3(0, 0, -34))
-	# legs + feet
-	_part(_pivot, PixelArt.cylinder(0.27, 0.33, 0.58, 6), _m(Color("#372f6b")), Vector3(-0.38, 0.34, 0.02))
-	_part(_pivot, PixelArt.cylinder(0.27, 0.33, 0.58, 6), _m(Color("#372f6b")), Vector3(0.38, 0.34, 0.02))
-	_part(_pivot, PixelArt.box(Vector3(0.46, 0.2, 0.6)), deep, Vector3(-0.4, 0.1, 0.13))
-	_part(_pivot, PixelArt.box(Vector3(0.46, 0.2, 0.6)), deep, Vector3(0.4, 0.1, 0.13))
+	var eye := _glow(accent, 3.3)
+	_core_mat = _glow(accent, 3.2)
+	_core_mat2 = _glow(accent.lightened(0.42), 4.0)
+	_boss_eye_mat = eye
+	var h: float = 2.00 if is_boss else 1.76
+	var top_scale: float = 0.82
+	_build_shell(h, top_scale)
+	_add_top_panel(h, 0.62, body_color.lightened(0.045), "InnerPanel")
+	var ext: Vector2 = _shape_extents()
+	var tx: float = ext.x * top_scale
+	var tz: float = ext.y * top_scale
+	# Four heavy corner studs sitting just inside the square.
+	var stud_mat := _m(body_color.darkened(0.46))
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			_part(_body_root, PixelArt.box(Vector3(0.19, 0.105, 0.19)), stud_mat, Vector3(float(sx) * tx * 0.78, h + 0.082, float(sz) * tz * 0.78), Vector3(0, 45, 0), Vector3.ONE, "CornerStud")
+			_part(_body_root, PixelArt.box(Vector3(0.09, 0.115, 0.09)), eye, Vector3(float(sx) * tx * 0.78, h + 0.10, float(sz) * tz * 0.78), Vector3(0, 45, 0), Vector3.ONE, "CornerRivet")
+	# Big ember diamond core in the middle of the top plate.
+	var core_pos := Vector3(0.0, h + 0.115, -0.02)
+	_part(_body_root, PixelArt.box(Vector3(0.56, 0.10, 0.56)), dark, core_pos, Vector3(0, 45, 0), Vector3.ONE, "CoreFrame")
+	_part(_body_root, PixelArt.box(Vector3(0.40, 0.13, 0.40)), _core_mat, core_pos, Vector3(0, 45, 0), Vector3.ONE, "Core")
+	_part(_body_root, PixelArt.box(Vector3(0.22, 0.145, 0.22)), _core_mat2, core_pos, Vector3(0, 45, 0), Vector3.ONE, "CoreHeart")
+	# Eyes + low brow on the front edge.
+	_add_eye_pair(eye, dark, tx * 0.38, h + 0.094, tz * 0.60, Vector3(tx * 0.26, 0.06, 0.115), 0.0)
+	_part(_body_root, PixelArt.box(Vector3(tx * 0.72, 0.05, 0.075)), dark, Vector3(0.0, h + 0.085, tz * 0.80), Vector3.ZERO, Vector3.ONE, "MouthSlot")
+	for side in [-1.0, 1.0]:
+		_part(_body_root, PixelArt.box(Vector3(0.055, 0.07, 0.055)), bone, Vector3(float(side) * tx * 0.19, h + 0.095, tz * 0.815), Vector3.ZERO, Vector3.ONE, "Tusk")
+	if is_boss:
+		# Boss crown: four tall corner pylons + a glowing octagonal ring around the core.
+		_part(_body_root, PixelArt.polygon_ring(HitShape.regular_polygon(8, 0.60), 0.032, h + 0.09), _glow(accent, 2.4), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "BossCoreRing")
+		for sx in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				_part(_body_root, PixelArt.cone(0.11, 0.40, 4), _glow(accent, 1.4), Vector3(float(sx) * tx * 0.80, h + 0.28, float(sz) * tz * 0.80), Vector3.ZERO, Vector3.ONE, "BossPylon")
 
 
 # ---------------------------------------------------------------------------
-# Gravemaw - wave 6 boss: horned violet colossus with a burning core
+# Thorncast (and THORN ORACLE) - diamond caster with an amber arrow motif
+# ---------------------------------------------------------------------------
+func _build_thorncast() -> void:
+	var accent: Color = accent_color
+	var dark := _m(Color("#1c2a19"))
+	var bone := _m(Color("#f0e6c8"))
+	var eye := _glow(accent, 3.4)
+	var lime := _glow(Color("#d7ff6b"), 1.7)
+	_core_mat = eye
+	_boss_eye_mat = eye
+	var h: float = 1.58 if is_boss else 1.38
+	var top_scale: float = 0.68
+	_build_shell(h, top_scale)
+	_add_top_panel(h, 0.46, body_color.darkened(0.10), "DiamondPanel")
+	var ext: Vector2 = _shape_extents()
+	var tx: float = ext.x * top_scale
+	var tz: float = ext.y * top_scale
+	_add_eye_pair(eye, dark, tx * 0.43, h + 0.09, tz * 0.27, Vector3(tx * 0.36, 0.058, 0.095), 14.0)
+	# Arrow laid across the top diamond: shaft points toward the player (+Z).
+	_part(_body_root, PixelArt.box(Vector3(0.058, 0.06, tz * 0.78)), bone, Vector3(0.0, h + 0.10, -tz * 0.20), Vector3.ZERO, Vector3.ONE, "ArrowShaft")
+	_part(_body_root, PixelArt.cone(0.115, 0.26, 4), eye, Vector3(0.0, h + 0.115, tz * 0.35), Vector3(82, 0, 0), Vector3.ONE, "ArrowHead")
+	# Bow limbs fan out to the left/right inside the diamond shoulders.
+	for side in [-1.0, 1.0]:
+		_part(_body_root, PixelArt.box(Vector3(0.055, 0.065, tz * 0.58)), dark, Vector3(float(side) * tx * 0.52, h + 0.092, tz * 0.04), Vector3(0, -24.0 * float(side), 0), Vector3.ONE, "BowLimb")
+		_part(_body_root, PixelArt.box(Vector3(0.12, 0.06, 0.12)), lime, Vector3(float(side) * tx * 0.50, h + 0.098, -tz * 0.36), Vector3(0, 45, 0), Vector3.ONE, "Rune")
+	# Feather fletching near the rear point.
+	for side in [-1.0, 1.0]:
+		_part(_body_root, PixelArt.box(Vector3(0.15, 0.055, 0.055)), bone, Vector3(float(side) * 0.09, h + 0.102, -tz * 0.50), Vector3(0, 38.0 * float(side), 0), Vector3.ONE, "Fletching")
+	if is_boss:
+		_part(_body_root, PixelArt.polygon_ring(HitShape.regular_polygon(8, 0.42), 0.028, h + 0.09), _glow(accent, 2.2), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "BossCoreRing")
+		for side in [-1.0, 1.0]:
+			_part(_body_root, PixelArt.cone(0.085, 0.34, 4), eye, Vector3(float(side) * tx * 0.68, h + 0.22, 0.0), Vector3.ZERO, Vector3.ONE, "BossObelisk")
+		_part(_body_root, PixelArt.cone(0.08, 0.30, 4), eye, Vector3(0.0, h + 0.20, -tz * 0.70), Vector3.ZERO, Vector3.ONE, "BossObelisk")
+
+
+# ---------------------------------------------------------------------------
+# Gloamjelly / Motejelly - round faceted bumpers with a glowing nucleus
+# ---------------------------------------------------------------------------
+func _build_gloamjelly(small: bool) -> void:
+	var accent: Color = accent_color
+	var r: float = radius
+	var dark := _m(body_color.darkened(0.66))
+	var hi := _m(body_color.lightened(0.52), {"roughness": 0.28, "specular": 0.7})
+	var eye_glow := _glow(accent, 3.2)
+	_core_mat = _glow(accent, 3.1)
+	_boss_eye_mat = eye_glow
+	var h: float = 0.78 if small else 1.18
+	var top_scale: float = 0.78
+	_build_shell(h, top_scale)
+	var tr: float = r * top_scale
+	# Inner glassy disc + central nucleus.
+	_part(_body_root, PixelArt.polygon_plate(HitShape.regular_polygon(24, tr * 0.62), h + 0.066), _m(body_color.lightened(0.08), {"roughness": 0.35, "specular": 0.6}), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "InnerDisc")
+	var nucleus_r: float = 0.24 * tr / 0.46
+	_part(_body_root, PixelArt.sphere(nucleus_r, 8, 4), _core_mat, Vector3(0.0, h + 0.075 + nucleus_r * 0.35, 0.02), Vector3.ZERO, Vector3(1.0, 0.62, 1.0), "Nucleus")
+	_part(_body_root, PixelArt.torus(nucleus_r * 1.28, nucleus_r * 1.58, 12, 4), _glow(accent, 1.7), Vector3(0.0, h + 0.082, 0.02), Vector3.ZERO, Vector3.ONE, "NucleusRing")
+	# Dark jelly eyes near the front edge.
+	_add_eye_pair(hi, dark, tr * 0.34, h + 0.086, tr * 0.42, Vector3(tr * 0.36, 0.05, 0.085), 16.0)
+	# Trapped bubbles around the ring.
+	for i in 3:
+		var ang: float = 2.1 + float(i) * 1.75
+		var br: float = tr * (0.16 if i != 1 else 0.11)
+		_part(_body_root, PixelArt.sphere(br, 6, 3), hi, Vector3(cos(ang) * tr * 0.66, h + 0.095, -0.02 + sin(ang) * tr * 0.62), Vector3.ZERO, Vector3(1.0, 0.55, 1.0), "Bubble")
+	# Two crown droplets hovering above the nucleus.
+	for side in [-1.0, 1.0]:
+		_part(_body_root, PixelArt.cone(0.055, 0.19, 4), eye_glow, Vector3(float(side) * tr * 0.33, h + 0.22, -tr * 0.10), Vector3.ZERO, Vector3.ONE, "CrownMote")
+
+
+# ---------------------------------------------------------------------------
+# Sporevent - rooted spawner pod with a tall rectangular footprint
+# ---------------------------------------------------------------------------
+func _build_sporevent() -> void:
+	var accent: Color = accent_color
+	var dark := _m(body_color.darkened(0.62))
+	var bone := _m(Color("#d6c9f7"))
+	var glow_hi := accent.lerp(Color("#ff7ad9"), 0.55)
+	var vent := _glow(accent, 3.2)
+	var spore := _glow(glow_hi, 2.8)
+	_core_mat = vent
+	_core_mat2 = spore
+	_boss_eye_mat = vent
+	var h: float = 1.86
+	var top_scale: float = 0.80
+	_build_shell(h, top_scale)
+	_add_top_panel(h, 0.64, body_color.darkened(0.14), "PodPanel")
+	var ext: Vector2 = _shape_extents()
+	var tx: float = ext.x * top_scale
+	var tz: float = ext.y * top_scale
+	# Central breathing vent: dark rim, glowing throat, pale spore core.
+	_part(_body_root, PixelArt.torus(0.25, 0.37, 12, 5), dark, Vector3(0.0, h + 0.115, 0.0), Vector3.ZERO, Vector3.ONE, "VentRim")
+	_part(_body_root, PixelArt.sphere(0.235, 9, 4), vent, Vector3(0.0, h + 0.10, 0.0), Vector3.ZERO, Vector3(1.0, 0.55, 1.0), "VentGlow")
+	_part(_body_root, PixelArt.sphere(0.12, 7, 3), spore, Vector3(0.0, h + 0.155, 0.0), Vector3.ZERO, Vector3(1.0, 0.72, 1.0), "VentCore")
+	# Four corner puff vents: dark cones with small glowing spore tips.
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var vx: float = float(sx) * tx * 0.62
+			var vz: float = float(sz) * tz * 0.62
+			_part(_body_root, PixelArt.cone(0.11, 0.30, 5), dark, Vector3(vx, h + 0.20, vz), Vector3(0, 0, -10.0 * float(sx)), Vector3.ONE, "VentPylon")
+			_part(_body_root, PixelArt.sphere(0.075, 6, 3), spore, Vector3(vx, h + 0.37, vz), Vector3.ZERO, Vector3(1.0, 0.9, 1.0), "VentTip")
+	# Bone ribs across the front/back shoulders.
+	for zr in [-tz * 0.72, tz * 0.76]:
+		_part(_body_root, PixelArt.box(Vector3(tx * 0.62, 0.055, 0.07)), bone, Vector3(0.0, h + 0.085, zr), Vector3.ZERO, Vector3.ONE, "BoneRib")
+	# Eyes midway between centre and front edge.
+	_add_eye_pair(vent, dark, tx * 0.42, h + 0.09, tz * 0.46, Vector3(tx * 0.30, 0.052, 0.075), 0.0)
+
+
+# ---------------------------------------------------------------------------
+# Sporeling - tiny hopping hexagon capped with glowing spores
+# ---------------------------------------------------------------------------
+func _build_sporeling() -> void:
+	var accent: Color = accent_color
+	var dark := _m(Color("#3b1a22"))
+	var stem_hi := _m(body_color.lightened(0.48))
+	var spot := _glow(accent, 3.2)
+	_core_mat = spot
+	_boss_eye_mat = spot
+	var h: float = 0.76
+	var top_scale: float = 0.76
+	_build_shell(h, top_scale)
+	_add_top_panel(h, 0.54, body_color.lightened(0.10), "CapPanel")
+	var ext: Vector2 = _shape_extents()
+	var tr: float = ext.x * top_scale
+	# Glowing cap spots around the hexagon.
+	for i in 4:
+		var ang: float = deg_to_rad(45.0 + float(i) * 90.0)
+		var rad: float = tr * 0.60
+		_part(_body_root, PixelArt.sphere(0.07, 6, 3), spot, Vector3(cos(ang) * rad, h + 0.098, sin(ang) * rad), Vector3.ZERO, Vector3(1.0, 0.55, 1.0), "CapSpot")
+	# Eyes + tiny mouth on the front half.
+	_add_eye_pair(dark, dark, tr * 0.30, h + 0.086, tr * 0.50, Vector3(0.095, 0.05, 0.07), 0.0)
+	_part(_body_root, PixelArt.box(Vector3(0.11, 0.035, 0.055)), dark, Vector3(0.0, h + 0.088, tr * 0.72), Vector3.ZERO, Vector3.ONE, "Mouth")
+	# Little stem gills at the rear.
+	for side in [-1.0, 1.0]:
+		_part(_body_root, PixelArt.cone(0.055, 0.24, 4), stem_hi, Vector3(float(side) * tr * 0.42, h + 0.17, -tr * 0.35), Vector3(-22, 0, 12.0 * float(side)), Vector3.ONE, "StemGill")
+
+
+# ---------------------------------------------------------------------------
+# Gravemaw - final octagonal colossus with a burning core and bone mask
 # ---------------------------------------------------------------------------
 func _build_gravemaw() -> void:
-	var robe := _m(Color("#2b2258"))
-	var armor := _m(Color("#403285"))
-	var armor_hi := _m(Color("#5c4bb5"))
-	var deep := _m(Color("#1d173f"))
+	var robe := _m(Color("#3a2e78"), {"roughness": 0.74, "emission": Color("#3a2e78"), "energy": 0.26})
+	var armor := Color("#443589")
+	var armor_hi := _m(Color("#7662d6"), {"roughness": 0.58, "emission": Color("#5f4bc0"), "energy": 0.28})
+	var deep := _m(Color("#1c163d"))
 	var bone := _m(Color("#d6c9f7"))
 	var bone_hi := _m(Color("#efe8ff"))
-	var trim := _glow(Color("#9b83e8"), 0.9)
 	_core_mat = _glow(Color("#ff4fd8"), 3.6)
 	_core_mat2 = _glow(Color("#ffe0fb"), 4.2)
 	var eye := _glow(Color("#ff62e4"), 3.8)
 	_boss_eye_mat = eye
-	_shadow.scale = Vector3(1.95, 1.0, 1.95)
-	# robe / lower body
-	_part(_pivot, PixelArt.cylinder(0.62, 1.05, 1.7, 8), robe, Vector3(0, 0.86, 0), Vector3.ZERO, Vector3.ONE, "Robe")
-	_part(_pivot, PixelArt.cylinder(1.03, 1.10, 0.16, 8), _m(Color("#7f6bd4")), Vector3(0, 0.1, 0))
-	_part(_pivot, PixelArt.cylinder(0.72, 0.8, 0.13, 8), trim, Vector3(0, 1.5, 0))
-	# torso
-	_part(_pivot, PixelArt.sphere(0.78, 8, 4), armor, Vector3(0, 2.12, 0), Vector3.ZERO, Vector3(1.12, 0.96, 0.86), "Torso")
-	# exposed ribs around the core
+	var h: float = 2.78
+	var top_scale: float = 0.80
+	var poly: PackedVector2Array = _shape_polygon(true)
+	_part(_body_root, PixelArt.prism(poly, 0.08, h), robe, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "Body")
+	# Massive diagonal armor bands on the wall (thin raised strips, no footprint change).
+	var cap: PackedVector2Array = HitShape.scaled_polygon(poly, top_scale)
+	_part(_body_root, PixelArt.prism(cap, h, h + 0.06), armor_hi, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "TopPlate")
+	_part(_body_root, PixelArt.polygon_ring(cap, 0.033, h + 0.075), _glow(Color("#9b83e8"), 1.8), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "TopTrim")
+	_part(_body_root, PixelArt.polygon_plate(HitShape.regular_polygon(8, 0.80), h + 0.068), _m(armor.darkened(0.16)), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "InnerOctagon")
+	var tr: float = 1.04
+	# Corner pylons around the octagon rim.
+	for i in 4:
+		var ang: float = deg_to_rad(45.0 + float(i) * 90.0)
+		var px: float = cos(ang) * tr * 0.74
+		var pz: float = sin(ang) * tr * 0.74
+		_part(_body_root, PixelArt.cone(0.095, 0.32, 4), deep, Vector3(px, h + 0.21, pz), Vector3.ZERO, Vector3.ONE, "CornerPylon")
+		_part(_body_root, PixelArt.sphere(0.06, 5, 2), eye, Vector3(px, h + 0.38, pz), Vector3.ZERO, Vector3.ONE, "PylonRune")
+	# Giant burning core: dark diamond frame, glowing diamond, bright heart.
+	var core_pos := Vector3(0.0, h + 0.125, -0.05)
+	_part(_body_root, PixelArt.polygon_ring(HitShape.regular_polygon(8, 0.62), 0.032, h + 0.085), _glow(Color("#b69cff"), 1.8), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "CoreRing")
+	_part(_body_root, PixelArt.box(Vector3(0.68, 0.11, 0.68)), deep, core_pos, Vector3(0, 45, 0), Vector3.ONE, "CoreFrame")
+	_part(_body_root, PixelArt.box(Vector3(0.50, 0.14, 0.50)), _core_mat, core_pos, Vector3(0, 45, 0), Vector3.ONE, "Core")
+	_part(_body_root, PixelArt.box(Vector3(0.26, 0.17, 0.26)), _core_mat2, core_pos, Vector3(0, 45, 0), Vector3.ONE, "CoreHeart")
+	# Bone mask plate + hollow eye sockets + glowing pupils.
+	_part(_body_root, PixelArt.box(Vector3(0.88, 0.085, 0.40)), bone, Vector3(0.0, h + 0.10, 0.67), Vector3.ZERO, Vector3.ONE, "BoneMask")
+	_part(_body_root, PixelArt.box(Vector3(0.56, 0.06, 0.11)), bone_hi, Vector3(0.0, h + 0.13, 0.78), Vector3.ZERO, Vector3.ONE, "BoneBrow")
+	for side in [-1.0, 1.0]:
+		_part(_body_root, PixelArt.box(Vector3(0.255, 0.052, 0.115)), deep, Vector3(float(side) * 0.215, h + 0.13, 0.70), Vector3(0, -10.0 * float(side), 0), Vector3.ONE, "EyeSocket")
+		_part(_body_root, PixelArt.box(Vector3(0.16, 0.058, 0.07)), eye, Vector3(float(side) * 0.215, h + 0.158, 0.735), Vector3(0, -10.0 * float(side), 0), Vector3.ONE, "Eye")
+	# Fanged cut-outs along the mask front.
 	for i in 3:
-		var w: float = 0.94 - i * 0.08
-		_part(_pivot, PixelArt.box(Vector3(w, 0.085, 0.14)), bone, Vector3(0, 1.88 + i * 0.22, 0.595))
-	# burning core
-	_part(_pivot, PixelArt.box(Vector3(0.52, 0.52, 0.14)), _m(Color("#3b2164")), Vector3(0, 2.23, 0.64), Vector3(0, 0, 45))
-	_part(_pivot, PixelArt.box(Vector3(0.45, 0.45, 0.14)), _core_mat, Vector3(0, 2.23, 0.69), Vector3(0, 0, 45))
-	_part(_pivot, PixelArt.box(Vector3(0.25, 0.25, 0.15)), _core_mat2, Vector3(0, 2.23, 0.72), Vector3(0, 0, 45))
-	# shoulders and crescent spikes
-	_part(_pivot, PixelArt.sphere(0.62, 7, 3), armor_hi, Vector3(-1.08, 2.72, 0), Vector3.ZERO, Vector3(1.05, 0.9, 0.98))
-	_part(_pivot, PixelArt.sphere(0.62, 7, 3), armor_hi, Vector3(1.08, 2.72, 0), Vector3.ZERO, Vector3(1.05, 0.9, 0.98))
-	_part(_pivot, PixelArt.cone(0.25, 1.0, 5), bone, Vector3(-1.36, 3.32, 0.02), Vector3(0, 0, 30))
-	_part(_pivot, PixelArt.cone(0.25, 1.0, 5), bone, Vector3(1.36, 3.32, 0.02), Vector3(0, 0, -30))
-	_part(_pivot, PixelArt.cone(0.17, 0.62, 5), armor_hi, Vector3(-1.0, 3.22, 0.12), Vector3(0, 0, 12))
-	_part(_pivot, PixelArt.cone(0.17, 0.62, 5), armor_hi, Vector3(1.0, 3.22, 0.12), Vector3(0, 0, -12))
-	# arms + clawed hands
-	_arm_l = _arm_node(_pivot, "ArmL", Vector3(-1.15, 2.62, 0.1))
-	_arm_r = _arm_node(_pivot, "ArmR", Vector3(1.15, 2.62, 0.1))
-	_arm_l_base = _arm_l.position
-	_arm_r_base = _arm_r.position
-	_part(_arm_l, PixelArt.cylinder(0.25, 0.34, 1.35, 6), _m(Color("#2c235f")), Vector3(-0.14, -0.72, 0.16), Vector3(0, 0, 10))
-	_part(_arm_r, PixelArt.cylinder(0.25, 0.34, 1.35, 6), _m(Color("#2c235f")), Vector3(0.14, -0.72, 0.16), Vector3(0, 0, -10))
-	_part(_arm_l, PixelArt.cylinder(0.34, 0.38, 0.24, 6), _m(Color("#7d68db")), Vector3(-0.24, -1.08, 0.22), Vector3(0, 0, 10))
-	_part(_arm_r, PixelArt.cylinder(0.34, 0.38, 0.24, 6), _m(Color("#7d68db")), Vector3(0.24, -1.08, 0.22), Vector3(0, 0, -10))
-	_part(_arm_l, PixelArt.sphere(0.31, 6, 3), bone, Vector3(-0.3, -1.38, 0.32), Vector3.ZERO, Vector3(1, 0.9, 1.1))
-	_part(_arm_r, PixelArt.sphere(0.31, 6, 3), bone, Vector3(0.3, -1.38, 0.32), Vector3.ZERO, Vector3(1, 0.9, 1.1))
-	for side in [-1, 1]:
-		for c in 3:
-			_part(_pivot, PixelArt.cone(0.06, 0.28, 4), bone_hi, Vector3(side * 1.5 + (c - 1) * 0.13, 1.1, 0.56), Vector3(150, 0, (c - 1) * 14))
-	# head + bone mask
-	_part(_pivot, PixelArt.sphere(0.46, 7, 4), deep, Vector3(0, 3.33, 0.12), Vector3.ZERO, Vector3(1.0, 1.05, 0.95), "Head")
-	_part(_pivot, PixelArt.box(Vector3(0.64, 0.5, 0.17)), bone, Vector3(0, 3.3, 0.47))
-	_part(_pivot, PixelArt.box(Vector3(0.44, 0.2, 0.17)), bone_hi, Vector3(0, 3.02, 0.46))
-	_part(_pivot, PixelArt.box(Vector3(0.21, 0.16, 0.06)), deep, Vector3(-0.165, 3.37, 0.565), Vector3(0, 0, -12))
-	_part(_pivot, PixelArt.box(Vector3(0.21, 0.16, 0.06)), deep, Vector3(0.165, 3.37, 0.565), Vector3(0, 0, 12))
-	_part(_pivot, PixelArt.box(Vector3(0.13, 0.08, 0.07)), eye, Vector3(-0.16, 3.365, 0.59), Vector3(0, 0, -12))
-	_part(_pivot, PixelArt.box(Vector3(0.13, 0.08, 0.07)), eye, Vector3(0.16, 3.365, 0.59), Vector3(0, 0, 12))
-	_part(_pivot, PixelArt.box(Vector3(0.13, 0.13, 0.07)), eye, Vector3(0, 3.5, 0.57), Vector3(0, 0, 45))
-	# fanged cut-outs on the mask
+		_part(_body_root, PixelArt.box(Vector3(0.06, 0.06, 0.055)), deep, Vector3(float(i - 1) * 0.155, h + 0.09, 0.885), Vector3(0, 45, 0), Vector3.ONE, "MaskFang")
+	# Crown of crystal shards near the rear point.
 	for i in 3:
-		_part(_pivot, PixelArt.box(Vector3(0.055, 0.11, 0.05)), deep, Vector3((i - 1) * 0.13, 3.07, 0.57))
-	# great crescent horns
-	_part(_pivot, PixelArt.cylinder(0.3, 0.2, 0.86, 5), bone, Vector3(-0.46, 3.84, 0.06), Vector3(0, 0, 34))
-	_part(_pivot, PixelArt.cylinder(0.3, 0.2, 0.86, 5), bone, Vector3(0.46, 3.84, 0.06), Vector3(0, 0, -34))
-	_part(_pivot, PixelArt.cone(0.21, 0.7, 5), bone_hi, Vector3(-0.96, 4.18, 0.06), Vector3(0, 0, 64))
-	_part(_pivot, PixelArt.cone(0.21, 0.7, 5), bone_hi, Vector3(0.96, 4.18, 0.06), Vector3(0, 0, -64))
-	# small crown crystals
-	_part(_pivot, PixelArt.cone(0.1, 0.4, 4), _core_mat, Vector3(-0.2, 3.92, 0.16))
-	_part(_pivot, PixelArt.cone(0.1, 0.4, 4), _core_mat, Vector3(0.2, 3.92, 0.16))
-	_part(_pivot, PixelArt.cone(0.11, 0.5, 4), _core_mat2, Vector3(0, 4.05, 0.16))
-	# feet peeking from the robe
-	_part(_pivot, PixelArt.box(Vector3(0.52, 0.24, 0.72)), deep, Vector3(-0.46, 0.12, 0.42))
-	_part(_pivot, PixelArt.box(Vector3(0.52, 0.24, 0.72)), deep, Vector3(0.46, 0.12, 0.42))
-	# menacing magenta under-light
+		var ch: float = 0.50 if i == 1 else 0.34
+		_part(_body_root, PixelArt.cone(0.105, ch, 4), _core_mat if i != 1 else _core_mat2, Vector3(float(i - 1) * 0.24, h + 0.09 + ch * 0.5, -0.56), Vector3.ZERO, Vector3.ONE, "CrownCrystal")
+	# Dark under-light around the core.
 	var l := OmniLight3D.new()
 	l.name = "CoreLight"
 	l.light_color = Color("#ff5cd8")
 	l.light_energy = 1.5
 	l.omni_range = 6.0
 	l.omni_attenuation = 1.6
-	l.position = Vector3(0, 2.3, 1.0)
+	l.position = Vector3(0.0, 2.3, 0.7)
 	add_child(l)
 	_core_light = l
-
-
-# ---------------------------------------------------------------------------
-# Phase 3 original archetypes: Thorncast, Gloamjelly, Sporevent, Sporeling
-# ---------------------------------------------------------------------------
-func _build_thorncast() -> void:
-	# Hunched reed-archer with a bone-bow and glowing amber thorn nocked and ready.
-	var olive := _m(Color("#5f8f3d"))
-	var olive_d := _m(Color("#315a2c"))
-	var moss := _m(Color("#8fbf4a"))
-	var bark := _m(Color("#6b4f2c"))
-	var dark := _m(Color("#1e2a1c"))
-	var bone := _m(Color("#f0e6c8"))
-	var amber := _glow(Color("#ffb347"), 3.5)
-	var lime := _glow(Color("#d7ff6b"), 2.2)
-	_shadow.scale = Vector3(0.82, 1.0, 0.82)
-	# legs / root feet
-	_part(_pivot, PixelArt.cylinder(0.11, 0.16, 0.72, 5), olive_d, Vector3(-0.2, 0.36, 0.02), Vector3(0, 0, -6))
-	_part(_pivot, PixelArt.cylinder(0.11, 0.16, 0.72, 5), olive_d, Vector3(0.2, 0.36, 0.02), Vector3(0, 0, 6))
-	_part(_pivot, PixelArt.box(Vector3(0.26, 0.12, 0.44)), dark, Vector3(-0.22, 0.08, 0.12))
-	_part(_pivot, PixelArt.box(Vector3(0.26, 0.12, 0.44)), dark, Vector3(0.22, 0.08, 0.12))
-	# lean robed torso
-	_part(_pivot, PixelArt.cylinder(0.28, 0.44, 0.95, 6), olive, Vector3(0, 1.08, 0.0), Vector3(0, 0, 0), Vector3(1.0, 1.0, 0.82), "Body")
-	_part(_pivot, PixelArt.cylinder(0.44, 0.50, 0.13, 6), olive_d, Vector3(0, 0.62, 0.0), Vector3.ZERO, Vector3(1.0, 1.0, 0.85))
-	# chest strap + lime rune
-	_part(_pivot, PixelArt.box(Vector3(0.09, 0.72, 0.06)), bark, Vector3(-0.08, 1.13, 0.365), Vector3(0, 0, 26))
-	_part(_pivot, PixelArt.box(Vector3(0.16, 0.16, 0.06)), lime, Vector3(0.13, 1.07, 0.38), Vector3(0, 0, 45))
-	# shoulder guard / thorny pauldrons
-	_part(_pivot, PixelArt.sphere(0.22, 6, 3), moss, Vector3(-0.42, 1.48, 0.0), Vector3.ZERO, Vector3(1.1, 0.7, 1.0))
-	_part(_pivot, PixelArt.sphere(0.2, 6, 3), moss, Vector3(0.42, 1.46, 0.0), Vector3.ZERO, Vector3(1.1, 0.7, 1.0))
-	_part(_pivot, PixelArt.cone(0.08, 0.34, 4), bark, Vector3(-0.52, 1.68, 0.02), Vector3(0, 0, 28))
-	_part(_pivot, PixelArt.cone(0.08, 0.34, 4), bark, Vector3(0.52, 1.68, 0.02), Vector3(0, 0, -28))
-	# hooded head + bone beak mask
-	_part(_pivot, PixelArt.sphere(0.30, 7, 3), olive_d, Vector3(0, 1.78, 0.08), Vector3.ZERO, Vector3(1.0, 0.94, 0.98), "Head")
-	_part(_pivot, PixelArt.cone(0.18, 0.42, 4), bark, Vector3(0.0, 1.72, 0.34), Vector3(78, 0, 45))
-	_part(_pivot, PixelArt.sphere(0.11, 5, 2), bone, Vector3(-0.14, 1.82, 0.26), Vector3.ZERO, Vector3(1.0, 0.72, 0.62))
-	_part(_pivot, PixelArt.sphere(0.11, 5, 2), bone, Vector3(0.14, 1.82, 0.26), Vector3.ZERO, Vector3(1.0, 0.72, 0.62))
-	_part(_pivot, PixelArt.box(Vector3(0.07, 0.07, 0.05)), amber, Vector3(-0.14, 1.83, 0.33))
-	_part(_pivot, PixelArt.box(Vector3(0.07, 0.07, 0.05)), amber, Vector3(0.14, 1.83, 0.33))
-	# hood plume / reed crest
-	_part(_pivot, PixelArt.cone(0.12, 0.55, 4), moss, Vector3(0.0, 2.14, -0.14), Vector3(-38, 0, 0))
-	_part(_pivot, PixelArt.cone(0.08, 0.38, 4), olive_d, Vector3(0.12, 2.06, -0.22), Vector3(-46, 0, 14))
-	# bone bow limb arcing on the right side + string + glowing thorn arrow
-	var bow_wood := _m(Color("#d8c496"), {"roughness": 0.55})
-	_part(_pivot, PixelArt.cylinder(0.045, 0.055, 0.78, 5), bow_wood, Vector3(0.56, 1.52, 0.26), Vector3(0, 0, -22))
-	_part(_pivot, PixelArt.cylinder(0.045, 0.055, 0.78, 5), bow_wood, Vector3(0.56, 0.84, 0.26), Vector3(0, 0, 22))
-	_part(_pivot, PixelArt.sphere(0.095, 5, 2), amber, Vector3(0.70, 1.18, 0.26))
-	_part(_pivot, PixelArt.box(Vector3(0.025, 0.98, 0.025)), bone, Vector3(0.44, 1.18, 0.27))
-	_part(_pivot, PixelArt.box(Vector3(0.055, 0.78, 0.055)), bark, Vector3(0.47, 1.18, 0.26))
-	_part(_pivot, PixelArt.cone(0.085, 0.34, 4), amber, Vector3(0.47, 1.18, 0.45), Vector3(90, 0, 0))
-	# quiver on the back with glowing fletchings
-	_part(_pivot, PixelArt.cylinder(0.12, 0.14, 0.62, 5), bark, Vector3(-0.3, 1.45, -0.26), Vector3(-14, 0, -16))
-	for q in 3:
-		_part(_pivot, PixelArt.cone(0.055, 0.24, 4), amber if q != 1 else lime, Vector3(-0.37 + q * 0.06, 1.82, -0.34), Vector3(-14, 0, -16))
-	# arm reaching to the bow grip
-	_part(_pivot, PixelArt.cylinder(0.075, 0.095, 0.55, 5), olive_d, Vector3(0.42, 1.36, 0.18), Vector3(0, 0, -54))
-
-
-func _build_gloamjelly(small: bool) -> void:
-	# Faceted translucent-looking jelly blob with a glowing lime nucleus and orbiting motes.
-	var blob := _m(Color("#33c3d6"), {"roughness": 0.25, "specular": 0.8})
-	var blob_hi := _m(Color("#8ff7ff"), {"roughness": 0.2, "specular": 0.9})
-	var belly := _m(Color("#1c7c9e"))
-	var deep := _m(Color("#174263"))
-	var nucleus := _glow(Color("#c4ff5a"), 3.4)
-	_core_mat = nucleus
-	var rs: float = 0.62 if not small else 0.46
-	_shadow.scale = Vector3(1.12 if not small else 0.86, 1.0, 1.12 if not small else 0.86)
-	# gelatinous body: stacked squashed spheres
-	_part(_pivot, PixelArt.sphere(rs, 9, 5), blob, Vector3(0, rs * 0.9, 0), Vector3.ZERO, Vector3(1.05, 0.86, 0.98), "Body")
-	_part(_pivot, PixelArt.sphere(rs * 0.74, 8, 4), blob_hi, Vector3(0, rs * 1.36, 0.07), Vector3.ZERO, Vector3(1.0, 0.72, 0.95), "Cap")
-	_part(_pivot, PixelArt.sphere(rs * 0.62, 7, 3), belly, Vector3(0, rs * 0.52, 0.16), Vector3.ZERO, Vector3(1.05, 0.55, 0.72))
-	# dangling drip lobes
-	_part(_pivot, PixelArt.sphere(rs * 0.32, 6, 3), blob, Vector3(-rs * 0.72, rs * 0.78, 0.04), Vector3.ZERO, Vector3(0.8, 1.22, 0.8))
-	_part(_pivot, PixelArt.sphere(rs * 0.28, 6, 3), blob, Vector3(rs * 0.78, rs * 0.62, -0.04), Vector3.ZERO, Vector3(0.8, 1.28, 0.8))
-	_part(_pivot, PixelArt.sphere(rs * 0.24, 5, 2), blob_hi, Vector3(rs * 0.28, rs * 2.0, 0.16), Vector3.ZERO, Vector3(0.9, 1.3, 0.9))
-	# glowing nucleus and dark swallowed core
-	_part(_pivot, PixelArt.sphere(rs * 0.34, 7, 4), nucleus, Vector3(0, rs * 1.02, 0.34), Vector3.ZERO, Vector3(1.0, 0.9, 0.72), "Nucleus")
-	_part(_pivot, PixelArt.box(Vector3(rs * 0.42, rs * 0.16, 0.06)), deep, Vector3(-rs * 0.22, rs * 1.36, 0.48), Vector3(0, 0, 12))
-	_part(_pivot, PixelArt.box(Vector3(rs * 0.42, rs * 0.16, 0.06)), deep, Vector3(rs * 0.22, rs * 1.36, 0.48), Vector3(0, 0, -12))
-	# bubbles trapped inside
-	for b in 3:
-		var ang: float = 1.3 + float(b) * 1.9
-		_part(_pivot, PixelArt.sphere(rs * 0.12, 5, 2), blob_hi, Vector3(cos(ang) * rs * 0.62, rs * (0.85 + 0.25 * b), sin(ang) * rs * 0.5 + 0.12))
-	# crown of tiny glowing motes
-	for c in 3:
-		var ca: float = -0.9 + float(c) * 0.9
-		_part(_pivot, PixelArt.sphere(0.065 if not small else 0.05, 5, 2), nucleus, Vector3(sin(ca) * rs * 0.7, rs * 2.16, cos(ca) * 0.12), Vector3.ZERO, Vector3(1.0, 1.4, 1.0))
-
-
-func _build_sporevent() -> void:
-	# Rooted abyssal seed-pod / nest: bulbous sac on splayed roots with breathing vents.
-	var purple := _m(Color("#5c2f96"))
-	var purple_d := _m(Color("#33205c"))
-	var violet := _m(Color("#8d4bd6"))
-	var bark := _m(Color("#3a2a4a"))
-	var bone := _m(Color("#d6c9f7"))
-	var vent := _glow(Color("#ffb347"), 3.2)
-	_core_mat = vent
-	var spore_glow := _glow(Color("#ff7ad9"), 2.6)
-	_core_mat2 = spore_glow
-	_shadow.scale = Vector3(1.25, 1.0, 1.25)
-	# roots / tentacle base
-	for r in 6:
-		var ang: float = TAU * float(r) / 6.0 + 0.3
-		_part(_pivot, PixelArt.cylinder(0.11, 0.2, 0.78, 5), bark, Vector3(cos(ang) * 0.62, 0.34, sin(ang) * 0.62), Vector3(sin(ang) * 28.0, -rad_to_deg(ang), cos(ang) * -28.0))
-		_part(_pivot, PixelArt.sphere(0.16, 5, 2), purple_d, Vector3(cos(ang) * 0.9, 0.1, sin(ang) * 0.9), Vector3.ZERO, Vector3(1.2, 0.55, 1.2))
-	# main pod sac
-	_part(_pivot, PixelArt.sphere(0.8, 9, 5), purple, Vector3(0, 1.35, 0), Vector3.ZERO, Vector3(1.0, 1.15, 0.95), "Body")
-	_part(_pivot, PixelArt.sphere(0.58, 8, 4), violet, Vector3(0, 1.82, 0.08), Vector3.ZERO, Vector3(0.95, 0.82, 0.92))
-	# ribbed shell plates
-	for i in 3:
-		var ry: float = 0.88 + i * 0.36
-		var w: float = 1.05 - i * 0.17
-		_part(_pivot, PixelArt.torus(w * 0.55, 0.07, 10, 4), bone if i == 1 else purple_d, Vector3(0, ry, 0), Vector3(0, 0, 0), Vector3(1.25, 0.7, 1.05))
-	# glowing vents (mouth-like openings) around the pod
-	for v in 4:
-		var ang2: float = float(v) * TAU / 4.0 + 0.78
-		var vx: float = cos(ang2) * 0.68
-		var vz: float = sin(ang2) * 0.6
-		_part(_pivot, PixelArt.cone(0.16, 0.34, 5), vent, Vector3(vx, 1.42 + 0.18 * (v % 2), vz), Vector3(90 if vz > 0.0 else -90, rad_to_deg(ang2), 0))
-	# crown chimney / spore chimney
-	_part(_pivot, PixelArt.cylinder(0.22, 0.34, 0.5, 6), purple_d, Vector3(0, 2.58, -0.05), Vector3(-8, 0, 0))
-	_part(_pivot, PixelArt.torus(0.25, 0.36, 8, 4), violet, Vector3(0, 2.8, -0.08), Vector3(90, 0, 0), Vector3(1.0, 0.82, 1.0))
-	_part(_pivot, PixelArt.sphere(0.2, 6, 3), spore_glow, Vector3(0, 2.94, -0.08), Vector3.ZERO, Vector3(1.0, 0.72, 1.0))
-	# spore bulbs clinging around the base
-	for s in 5:
-		var sa: float = float(s) * TAU / 5.0 + 0.2
-		_part(_pivot, PixelArt.sphere(0.16, 5, 3), spore_glow if s % 2 == 0 else violet, Vector3(cos(sa) * 0.74, 0.56 + 0.08 * (s % 2), sin(sa) * 0.7), Vector3.ZERO, Vector3(1.0, 1.15, 1.0))
-	# raised front sac plate with bone studs
-	_part(_pivot, PixelArt.sphere(0.34, 7, 3), purple_d, Vector3(0, 1.18, 0.58), Vector3.ZERO, Vector3(1.0, 1.15, 0.45))
-	for b in 3:
-		_part(_pivot, PixelArt.cone(0.07, 0.22, 4), bone, Vector3((b - 1) * 0.18, 1.34, 0.78), Vector3(76, 0, 0))
-
-
-func _build_sporeling() -> void:
-	# Tiny hopping spore puff: bright cap, stubby feet, trailing wisps.
-	var cap := _m(Color("#ff8a54"))
-	var cap_d := _m(Color("#b84f34"))
-	var stem := _m(Color("#ffd7a3"))
-	var dark := _m(Color("#3f1f26"))
-	var glow := _glow(Color("#ffe35a"), 3.2)
-	_core_mat = glow
-	_shadow.scale = Vector3(0.68, 1.0, 0.68)
-	# stem body
-	_part(_pivot, PixelArt.cylinder(0.2, 0.27, 0.55, 6), stem, Vector3(0, 0.46, 0), Vector3.ZERO, Vector3(1.0, 1.0, 0.92), "Body")
-	# cap dome
-	_part(_pivot, PixelArt.sphere(0.4, 8, 4), cap, Vector3(0, 0.92, 0.02), Vector3.ZERO, Vector3(1.05, 0.72, 1.0), "Cap")
-	_part(_pivot, PixelArt.cylinder(0.4, 0.36, 0.14, 8), cap_d, Vector3(0, 0.79, 0.02))
-	# glowing spots on the cap
-	for i in 4:
-		var ang: float = float(i) * TAU / 4.0 + 0.5
-		_part(_pivot, PixelArt.sphere(0.095, 5, 2), glow, Vector3(cos(ang) * 0.24, 1.05, sin(ang) * 0.22 + 0.02), Vector3.ZERO, Vector3(1.0, 0.55, 1.0))
-	# eyes + tiny mouth
-	_part(_pivot, PixelArt.box(Vector3(0.065, 0.12, 0.045)), dark, Vector3(-0.11, 0.55, 0.26))
-	_part(_pivot, PixelArt.box(Vector3(0.065, 0.12, 0.045)), dark, Vector3(0.11, 0.55, 0.26))
-	_part(_pivot, PixelArt.box(Vector3(0.12, 0.045, 0.04)), dark, Vector3(0, 0.4, 0.265))
-	# stubby feet
-	_part(_pivot, PixelArt.box(Vector3(0.16, 0.1, 0.24)), dark, Vector3(-0.14, 0.08, 0.08))
-	_part(_pivot, PixelArt.box(Vector3(0.16, 0.1, 0.24)), dark, Vector3(0.14, 0.08, 0.08))
-	# little wisps / gills trailing behind
-	for w in 3:
-		_part(_pivot, PixelArt.cone(0.055, 0.28, 4), cap_d, Vector3((w - 1) * 0.14, 0.5, -0.28), Vector3(-64, 0, (w - 1) * 18))
 
 
 # ---------------------------------------------------------------------------
@@ -756,6 +843,8 @@ func _die() -> void:
 	_ring.visible = false
 	if _shadow != null:
 		_shadow.visible = false
+	if _outline != null:
+		_outline.visible = false
 	died.emit(self)
 	var base_scale: float = definition.scale if definition != null else 1.0
 	var tw := create_tween()
@@ -826,7 +915,7 @@ func _enter_phase(new_phase: int) -> void:
 	if combat != null and combat.events != null:
 		combat.events.trigger("on_boss_phase_changed", {
 			"enemy": self, "phase": boss_phase, "max_phase": boss_phase_count,
-			"name": str(phase.get("name", "PHASE")), "color": bar_color,
+			"name": str(phase.get("name", "階段")), "color": bar_color,
 		})
 
 
@@ -854,12 +943,15 @@ func _summon_adds(kind: String, count: int) -> void:
 	if combat.get_enemies().size() >= 28:
 		return
 	var half: float = lane_half()
+	var zb: Vector2 = Vector2(CombatData.ENEMY_ZONE_MIN_Z, CombatData.ENEMY_ZONE_MAX_Z)
+	if combat.has_method("get_enemy_zone_bounds"):
+		zb = combat.get_enemy_zone_bounds()
 	var spawned_n: int = 0
 	for i in count:
 		var side: float = -1.0 if i % 2 == 0 else 1.0
 		var row: float = float(int(i / 2)) * 0.55
 		var px: float = clampf(float(position.x) + side * (1.15 + row), -half + 0.7, half - 0.7)
-		var pz: float = clampf(float(position.z) + 0.35 + row, float(CombatData.ENEMY_ZONE_MIN_Z) + 0.2, float(CombatData.ENEMY_ZONE_MAX_Z) - 0.4)
+		var pz: float = clampf(float(position.z) + 0.35 + row, zb.x + 0.2, zb.y - 0.4)
 		var e = combat.spawn_enemy_at(kind, Vector2(px, pz), {"summoned": true, "summoner_id": int(get_instance_id())})
 		if e != null:
 			spawned_n += 1
@@ -1026,7 +1118,15 @@ func _process_spawner(delta: float) -> void:
 		moving = 1.0
 	_apply_kb_and_place(pos2, delta)
 	_vis_moving = moving
-	if str(combat.state) != "playing" or not bool(player.alive):
+	_tick_spawner_spawns(delta)
+
+
+## Spawner ability timer/adds, shared by fixed-mode hold-position AI and scroll-mode marching.
+func _tick_spawner_spawns(delta: float) -> void:
+	if combat == null:
+		return
+	var player = combat.player
+	if str(combat.state) != "playing" or player == null or not bool(player.alive):
 		return
 	spawn_timer -= delta
 	if spawn_timer > 0.0:
@@ -1045,6 +1145,10 @@ func _process_spawner(delta: float) -> void:
 	var off_x: float = float(offsets[spawned_total % offsets.size()])
 	var half: float = lane_half()
 	var spawn_pos := Vector2(clampf(float(position.x) + off_x, -half + 0.7, half - 0.7), float(position.z) + 0.35)
+	if combat.has_method("is_scroll_mode") and combat.is_scroll_mode() and combat.has_method("get_scroll_manager"):
+		var sm = combat.get_scroll_manager()
+		if sm != null:
+			spawn_pos.y = minf(spawn_pos.y, float(sm.escape_z) - 0.35)
 	var spawned = combat.spawn_enemy_at(add_kind, spawn_pos, {"summoned": true, "summoner_id": int(get_instance_id())})
 	if spawned != null:
 		spawned_total += 1
@@ -1076,7 +1180,123 @@ func _process_boss(delta: float) -> void:
 			if summon_timer <= 0.0:
 				summon_timer = summon_interval
 				_summon_adds(summon_kind, int(phase.get("summon_count", 2)))
-	_process_melee(delta, phase)
+	if push_boss:
+		_process_push_boss(delta, phase)
+	else:
+		_process_melee(delta, phase)
+
+
+## Final boss (StageDirector final encounter): advance steadily toward the player's
+## last line while still firing/summoning and meleeing anything in reach. The boss's
+## Z position is the pressure front source; this method never changes model scale.
+func _scroll_march_enabled() -> bool:
+	if is_boss or combat == null or not combat.has_method("is_scroll_mode"):
+		return false
+	return bool(combat.is_scroll_mode())
+
+
+## Scroll-mode non-boss movement: fixed lane column, always +Z straight down, no chasing,
+## stopping, strafing or retreating. Ranged/spawner/melee abilities still trigger while moving.
+func _process_scroll_march(delta: float) -> void:
+	if combat == null:
+		return
+	var pos2 := Vector2(float(position.x), float(position.z) + speed * _vis_speed_mult * delta)
+	_apply_kb_and_place(pos2, delta)
+	_vis_moving = 1.0
+	if ai == "ranged":
+		_march_ranged_attack(delta)
+	elif ai == "spawner":
+		_tick_spawner_spawns(delta)
+	else:
+		_march_melee_attack(delta)
+
+
+func _march_melee_attack(delta: float) -> void:
+	var player = combat.player
+	if player == null:
+		return
+	var ppos := Vector2(float(player.position.x), float(player.position.z))
+	var dist: float = ppos.distance_to(Vector2(position.x, position.z))
+	var range_now: float = attack_range()
+	if windup_left > 0.0:
+		windup_left -= delta
+		if windup_left <= 0.0:
+			_ring.visible = false
+			windup_left = 0.0
+			if dist <= range_now + 0.42 and str(combat.state) == "playing":
+				_melee_strike({})
+				_lunge_left = 0.24
+				attack_timer = float(definition.attack_interval)
+			else:
+				attack_timer = 0.5
+		return
+	attack_timer = maxf(0.0, attack_timer - delta)
+	if attack_timer <= 0.0 and dist <= range_now:
+		windup_left = windup_total
+		_attack_started_sfx = false
+		_ring.visible = true
+		combat.on_enemy_windup(self)
+
+
+func _march_ranged_attack(delta: float) -> void:
+	var player = combat.player
+	if player == null:
+		return
+	var ppos := Vector2(float(player.position.x), float(player.position.z))
+	var dist: float = ppos.distance_to(Vector2(position.x, position.z))
+	if windup_left > 0.0:
+		windup_left -= delta
+		if windup_left <= 0.0:
+			_ring.visible = false
+			windup_left = 0.0
+			_fire_ranged_attack()
+			attack_timer = float(definition.attack_interval)
+		return
+	attack_timer = maxf(0.0, attack_timer - delta)
+	var hold_dist: float = maxf(1.0, attack_range())
+	if attack_timer <= 0.0 and dist <= hold_dist:
+		windup_left = windup_total
+		_attack_started_sfx = false
+		_ring.visible = true
+		combat.on_enemy_windup(self)
+
+
+func _process_push_boss(delta: float, phase: Dictionary) -> void:
+	var player: Node3D = combat.player
+	if player == null:
+		return
+	var pos2 := Vector2(position.x, position.z)
+	var ppos := Vector2(float(player.position.x), float(player.position.z))
+	var limit_z: float = minf(push_limit_z, float(CombatData.ENEMY_ZONE_MAX_Z) - 0.25)
+	pos2.y = minf(limit_z, pos2.y + push_speed * delta)
+	var half_x: float = maxf(0.5, lane_half() - radius * 0.55)
+	pos2.x = move_toward(pos2.x, clampf(ppos.x, -half_x, half_x), push_track_speed * delta)
+	kb = Vector2.ZERO
+	var dist: float = pos2.distance_to(ppos)
+	var range_now: float = attack_range()
+	var moving: float = 1.0 if pos2.y < limit_z - 0.001 else 0.0
+	if windup_left > 0.0:
+		windup_left -= delta
+		if windup_left <= 0.0:
+			_ring.visible = false
+			windup_left = 0.0
+			if dist <= range_now + 0.6 and str(combat.state) == "playing":
+				_melee_strike(phase)
+				_lunge_left = 0.24
+				attack_timer = float(definition.attack_interval) * float(phase.get("attack_interval_mult", 1.0))
+			else:
+				attack_timer = 0.5
+			_clamp_and_place(pos2)
+			_vis_moving = moving
+			return
+	attack_timer = maxf(0.0, attack_timer - delta)
+	if attack_timer <= 0.0 and dist <= range_now + 0.25:
+		windup_left = windup_total
+		_attack_started_sfx = false
+		_ring.visible = true
+		combat.on_enemy_windup(self)
+	_clamp_and_place(pos2)
+	_vis_moving = moving
 
 
 # ---------------------------------------------------------------------------
@@ -1120,12 +1340,14 @@ func _process(delta: float) -> void:
 
 	_vis_moving = 0.0
 	_vis_speed_mult = slow_factor if slow_timer > 0.0 else 1.0
-	if ai == "spawner":
+	if ai == "boss":
+		_process_boss(delta)
+	elif _scroll_march_enabled():
+		_process_scroll_march(delta)
+	elif ai == "spawner":
 		_process_spawner(delta)
 	elif ai == "ranged":
 		_process_ranged(delta)
-	elif ai == "boss":
-		_process_boss(delta)
 	else:
 		_process_melee(delta, {})
 	_update_visual(delta, _vis_moving, _vis_speed_mult, false)
@@ -1135,126 +1357,118 @@ func _update_visual(delta: float, moving: float, speed_mult: float, idle_only: b
 	var t: float = _anim_t
 	var y_off: float = 0.0
 	var z_off: float = 0.0
-	var rx: float = 0.0
-	var ry: float = 0.0
-	var rz: float = 0.0
 	var sx: float = 1.0
 	var sy: float = 1.0
 	var sz: float = 1.0
-	var arm_l_rot := Vector3.ZERO
-	var arm_r_rot := Vector3.ZERO
 	var base_scale: float = definition.scale if definition != null else 1.0
 	var appear_s: float = 1.0
 	if _spawn_t < _spawn_dur:
-		var a: float = clamp(_spawn_t / _spawn_dur, 0.0, 1.0)
+		var a: float = clampf(_spawn_t / _spawn_dur, 0.0, 1.0)
 		appear_s = 0.25 + 0.75 * (1.0 - pow(1.0 - a, 3.0))
 		y_off += (1.0 - a) * 0.15
-	var rate: float = max(0.35, speed_mult) if moving > 0.01 else 1.0
+	var rate: float = maxf(0.35, speed_mult) if moving > 0.01 else 1.0
 	var m: float = 1.0 if (not idle_only and moving > 0.01) else 0.35
 
-	match kind:
+	# Rigid prism bodies never rotate or tilt: only gentle bob/pulse keeps the
+	# collision footprint visually trustworthy. All identity faces stay upright.
+	match str(definition.model_id):
 		"mireling":
-			y_off += abs(sin(t * 6.4 * rate)) * 0.17 * m
-			rz = sin(t * 3.1) * 5.0
-			sy *= 1.0 + sin(t * 12.8 * rate) * 0.045 * m
-			sx *= 1.0 - sin(t * 12.8 * rate) * 0.03 * m
+			y_off += absf(sin(t * 6.4 * rate)) * 0.075 * m
+			sy *= 1.0 + sin(t * 12.8 * rate) * 0.026 * m
+			sx *= 1.0 - sin(t * 12.8 * rate) * 0.012 * m
 		"skitter":
-			y_off += abs(sin(t * 11.0 * rate)) * 0.22 * m
-			rz = sin(t * 11.0 * rate) * 7.0 * m
-			rx = 7.0 * m
-			var swing: float = sin(t * 11.0 * rate) * 0.7 * m
-			arm_l_rot = Vector3(-35.0 + swing * 30.0, 0, 0)
-			arm_r_rot = Vector3(-35.0 - swing * 30.0, 0, 0)
+			y_off += absf(sin(t * 10.5 * rate)) * 0.12 * m
+			sz *= 1.0 + sin(t * 10.5 * rate) * 0.022 * m
+			sx *= 1.0 - sin(t * 10.5 * rate) * 0.018 * m
 		"brute":
-			y_off += abs(sin(t * 4.1 * rate)) * 0.075 * m
-			rz = sin(t * 2.05 * rate) * 3.8 * m
-			var stomp: float = sin(t * 4.1 * rate) * 8.0 * m
-			sy *= 1.0 - abs(sin(t * 4.1 * rate)) * 0.025 * m
-			arm_l_rot = Vector3(stomp, 0, 0)
-			arm_r_rot = Vector3(-stomp, 0, 0)
+			y_off += absf(sin(t * 4.1 * rate)) * 0.045 * m
+			sy *= 1.0 - absf(sin(t * 4.1 * rate)) * 0.024 * m
 		"gravemaw":
-			y_off += 0.09 + sin(t * 2.1) * 0.09
-			rz = sin(t * 1.6) * 2.2
-			arm_l_rot = Vector3(sin(t * 1.8) * 6.0, 0, 0)
-			arm_r_rot = Vector3(-sin(t * 1.8) * 6.0, 0, 0)
-			if _core_mat != null:
-				var pb: float = 1.0 + float(boss_phase - 1) * 0.3
-				_core_mat.emission_energy_multiplier = (3.1 + 1.1 * sin(t * 4.2)) * pb
-				_core_mat2.emission_energy_multiplier = (3.8 + 0.9 * sin(t * 5.4 + 1.0)) * pb
+			y_off += 0.055 + sin(t * 2.1) * 0.055
+			sy *= 1.0 + sin(t * 2.1) * 0.012
 		"thorncast":
-			y_off += absf(sin(t * 4.6 * rate)) * 0.06 * m
-			rz = sin(t * 2.3) * 3.0 * m + 2.0
-			sy *= 1.0 + sin(t * 7.0 * rate) * 0.02 * m
+			y_off += absf(sin(t * 4.6 * rate)) * 0.04 * m
+			sy *= 1.0 + sin(t * 7.0 * rate) * 0.018 * m
 		"gloamjelly":
 			var squash: float = sin(t * 5.2 * rate)
-			y_off += absf(squash) * 0.26 * m
-			sy *= 1.0 + squash * 0.09 * m - 0.04 * _spawn_pulse
-			sx *= 1.0 - squash * 0.06 * m + 0.08 * _spawn_pulse
-			sz *= 1.0 - squash * 0.06 * m + 0.08 * _spawn_pulse
-			rz = sin(t * 2.7) * 4.0
+			y_off += absf(squash) * 0.10 * m
+			sy *= 1.0 + squash * 0.032 * m - 0.018 * _spawn_pulse
+			sx *= 1.0 - squash * 0.02 * m + 0.018 * _spawn_pulse
+			sz *= 1.0 - squash * 0.02 * m + 0.018 * _spawn_pulse
+		"motejelly":
+			var sq2: float = sin(t * 7.2 * rate)
+			y_off += absf(sq2) * 0.09 * m
+			sy *= 1.0 + sq2 * 0.03 * m
+			sx *= 1.0 - sq2 * 0.018 * m
+			sz *= 1.0 - sq2 * 0.018 * m
+		"sporevent":
+			sy *= 1.0 + sin(t * 2.4) * 0.024 + _spawn_pulse * 0.035
+			sx *= 1.0 - sin(t * 2.4) * 0.016 - _spawn_pulse * 0.02
+			sz *= 1.0 - sin(t * 2.4) * 0.016 - _spawn_pulse * 0.02
+		"sporeling":
+			y_off += 0.04 + sin(t * 5.6 * rate) * 0.085 * m
+			sy *= 1.0 + sin(t * 5.6 * rate) * 0.025 * m
+
+	# Core / vent pulses keep each monster readable while shapes stay fixed.
+	match str(definition.model_id):
+		"gravemaw":
+			var pb: float = 1.0 + float(boss_phase - 1) * 0.3
+			if _core_mat != null:
+				_core_mat.emission_energy_multiplier = (3.1 + 1.1 * sin(t * 4.2)) * pb
+			if _core_mat2 != null:
+				_core_mat2.emission_energy_multiplier = (3.8 + 0.9 * sin(t * 5.4 + 1.0)) * pb
+			if _core_light != null:
+				_core_light.light_energy = 1.35 + 0.25 * sin(t * 3.6)
+		"gloamjelly":
 			if _core_mat != null:
 				_core_mat.emission_energy_multiplier = 3.0 + 0.9 * sin(t * 6.2)
 		"motejelly":
-			var sq2: float = sin(t * 7.2 * rate)
-			y_off += absf(sq2) * 0.2 * m
-			sy *= 1.0 + sq2 * 0.08 * m
-			sx *= 1.0 - sq2 * 0.05 * m
-			sz *= 1.0 - sq2 * 0.05 * m
-			rz = sin(t * 4.1) * 5.0
+			if _core_mat != null:
+				_core_mat.emission_energy_multiplier = 2.8 + 0.8 * sin(t * 7.2)
 		"sporevent":
-			sy *= 1.0 + sin(t * 2.4) * 0.045 + _spawn_pulse * 0.12
-			sx *= 1.0 - sin(t * 2.4) * 0.028 - _spawn_pulse * 0.06
-			sz *= 1.0 - sin(t * 2.4) * 0.028 - _spawn_pulse * 0.06
-			rz = sin(t * 1.3) * 2.0
 			if _core_mat != null:
 				_core_mat.emission_energy_multiplier = 2.6 + 1.2 * sin(t * 3.3) + _spawn_pulse * 2.5
 			if _core_mat2 != null:
 				_core_mat2.emission_energy_multiplier = 2.2 + 0.9 * sin(t * 4.4 + 1.0) + _spawn_pulse * 2.0
 		"sporeling":
-			y_off += 0.08 + sin(t * 5.6 * rate) * 0.12 * m
-			rz = sin(t * 4.7 * rate) * 6.0 * m
 			if _core_mat != null:
 				_core_mat.emission_energy_multiplier = 2.7 + 0.7 * sin(t * 6.5)
+		_:
+			var bp: float = 1.0 + float(boss_phase - 1) * 0.28
+			if _core_mat != null:
+				_core_mat.emission_energy_multiplier = (2.9 + 0.65 * sin(t * 4.4)) * bp
+			if _core_mat2 != null:
+				_core_mat2.emission_energy_multiplier = (3.4 + 0.55 * sin(t * 5.2 + 1.0)) * bp
 
+	var windup_w: float = 0.0
 	if windup_left > 0.0 and windup_total > 0.0:
-		var w: float = clamp(1.0 - windup_left / windup_total, 0.0, 1.0)
-		var wobble: float = sin(t * 32.0) * 0.015
-		rx -= (15.0 if not is_boss else 9.0) * w
-		sy *= 1.0 - 0.12 * w + wobble
-		sx *= 1.0 + 0.09 * w
-		sz *= 1.0 + 0.05 * w
+		windup_w = clampf(1.0 - windup_left / windup_total, 0.0, 1.0)
+		var wobble: float = sin(t * 32.0) * 0.008
+		sy *= 1.0 - 0.032 * windup_w + wobble
+		sx *= 1.0 + 0.028 * windup_w
+		sz *= 1.0 + 0.028 * windup_w
 		if _ring_mat != null:
-			var r: float = 0.55 + 0.35 * w + 0.1 * sin(t * 26.0)
+			var r: float = 0.55 + 0.35 * windup_w + 0.1 * sin(t * 26.0)
 			_ring_mat.albedo_color = Color(1.0, 0.27, 0.2, r)
-			var rs: float = _ring_radius * 1.15 * (0.65 + 0.35 * w)
+			var rs: float = _ring_radius * 1.15 * (0.65 + 0.35 * windup_w)
 			_ring.scale = Vector3(rs, rs, rs)
-		if is_boss:
-			arm_l_rot = Vector3(-55.0 * w, 0, -14.0 * w)
-			arm_r_rot = Vector3(-55.0 * w, 0, 14.0 * w)
-		elif kind == "brute":
-			arm_l_rot = Vector3(-48.0 * w, 0, 0)
-			arm_r_rot = Vector3(-48.0 * w, 0, 0)
-		elif kind == "skitter":
-			arm_l_rot = Vector3(-70.0 * w + arm_l_rot.x, 0, 0)
-			arm_r_rot = Vector3(-70.0 * w + arm_r_rot.x, 0, 0)
 
 	if _lunge_left > 0.0:
-		var l: float = clamp(_lunge_left / 0.24, 0.0, 1.0)
-		rx += 17.0 * l
-		z_off += 0.32 * l
-		if kind == "brute" or is_boss:
-			arm_l_rot = Vector3(55.0 * l, 0, 0)
-			arm_r_rot = Vector3(55.0 * l, 0, 0)
-		if is_boss:
-			z_off += 0.25 * l
+		var l: float = clampf(_lunge_left / 0.24, 0.0, 1.0)
+		z_off += (0.24 if kind == "brute" or is_boss else 0.16) * l
 
 	if _hit_punch > 0.0:
-		sy *= 1.0 - 0.10 * _hit_punch
-		sx *= 1.0 + 0.07 * _hit_punch
-		sz *= 1.0 + 0.07 * _hit_punch
-	_pivot.position = Vector3(0, y_off, z_off)
-	_pivot.rotation_degrees = Vector3(rx, ry, rz)
+		sy *= 1.0 - 0.032 * _hit_punch
+		sx *= 1.0 + 0.024 * _hit_punch
+		sz *= 1.0 + 0.024 * _hit_punch
+
+	_pivot.position = Vector3(0.0, y_off, z_off)
+	_pivot.rotation_degrees = Vector3.ZERO
 	_pivot.scale = Vector3(sx, sy, sz) * base_scale * appear_s
+	if _outline_mat != null:
+		var energy: float = 1.55 + 0.20 * sin(t * 3.1) + 1.5 * windup_w + 1.2 * _hit_punch + 0.5 * _spawn_pulse
+		_outline_mat.emission_energy_multiplier = energy
 	if _arm_l != null:
-		_arm_l.rotation_degrees = arm_l_rot
-		_arm_r.rotation_degrees = arm_r_rot
+		_arm_l.rotation_degrees = Vector3.ZERO
+	if _arm_r != null:
+		_arm_r.rotation_degrees = Vector3.ZERO

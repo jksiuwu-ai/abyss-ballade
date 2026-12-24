@@ -49,12 +49,9 @@ func _clear_enemies() -> void:
 	_combat.boss_enemy = null
 
 
-func _silence_waves() -> void:
-	_combat.wave_active = false
-	_combat.spawn_queue.clear()
-	_combat.spawn_cursor = 0
-	_combat.intermission = 0.0
-	_combat.pending_next = -1
+func _silence_director() -> void:
+	if _combat.stage_director != null:
+		_combat.stage_director.set_director_paused(true)
 	_clear_enemies()
 
 
@@ -66,7 +63,7 @@ func _fresh(id: String) -> void:
 	_hud._aim_last_dir = Vector2.ZERO
 	_combat.start_run(id)
 	_combat.events.allow_random_crits = false
-	_silence_waves()
+	_silence_director()
 	_combat.projectiles.clear()
 	_combat.drop_manager.clear()
 	_combat.ball_pool.enabled = false
@@ -136,7 +133,7 @@ func _test_character_data() -> void:
 	var ch: CharacterDefinition = Data.character("wanderer")
 	_check(ch.id == "wanderer", "vesper_keeps_internal_id_wanderer")
 	_check(ch.display_name == "VESPER", "first_character_display_name_vesper", ch.display_name)
-	_check(ch.tagline == "TWILIGHT HEXER" and ch.rules_text.contains("No special rules"), "vesper_tagline_and_rules", ch.tagline)
+	_check(ch.tagline == "暮光咒師" and ch.rules_text.contains("沒有特殊規則"), "vesper_tagline_and_rules", ch.tagline)
 	_check(ch.model_id == "vesper", "vesper_model_id_data_driven", ch.model_id)
 	_check(ch.color.b > ch.color.r and ch.color.r > ch.color.g and ch.color.b > 0.9, "vesper_card_color_is_violet", str(ch.color))
 	_check(ch.starting_ball_id == "serrated", "vesper_starter_still_serrated", ch.starting_ball_id)

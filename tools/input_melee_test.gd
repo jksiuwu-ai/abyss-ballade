@@ -48,12 +48,9 @@ func _run() -> void:
 		start_x, right_x, left_x, nova_cd, str(right_x > start_x + 0.8), str(left_x < right_x - 0.4), str(nova_cd > 5.0)
 	])
 	await create_timer(0.7).timeout
-	# natural melee: park a wave-active flag false and place one mireling in front of the player
-	combat.wave_active = false
-	combat.intermission = 0.0
-	combat.pending_next = -1
-	combat.spawn_queue.clear()
-	combat.spawn_cursor = 0
+	# natural melee: pause the director and place one mireling in front of the player
+	if combat.stage_director != null:
+		combat.stage_director.set_director_paused(true)
 	for e in combat.enemies.duplicate():
 		e.queue_free()
 	combat.enemies.clear()

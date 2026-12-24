@@ -1,0 +1,81 @@
+{
+  "captured": [
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/01_gameplay_3d_aim_up_idle.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/02_gameplay_3d_aim_left40.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/03_gameplay_3d_aim_right40.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/04_gameplay_3d_aim_left_max.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/05_gameplay_3d_aim_right_max.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/06_gameplay_3d_run_a.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/07_gameplay_3d_run_b.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/08_gameplay_3d_cast.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/09_gameplay_3d_hit.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/10_gameplay_3d_default.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/11_gameplay_2d_v2_after_f6.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/12_gameplay_3d_restored.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/20_closeup_3d_front.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/21_closeup_3d_front_three_quarter.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/22_closeup_3d_face.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/23_closeup_3d_back.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/24_closeup_3d_back_three_quarter.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/25_closeup_3d_lower_front.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/26_closeup_3d_lower_back.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/27_closeup_3d_staff_head.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/30_closeup_3d_run_0.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/30_closeup_3d_run_1.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/30_closeup_3d_run_2.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/30_closeup_3d_run_3.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/31_closeup_3d_cast_windup.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/32_closeup_3d_cast_release.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/33_closeup_3d_hit_peak.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/40_weblod_front.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/41_weblod_back.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/42_weblod_run.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/43_gameplay_weblod.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/50_ab_closeup_3d_front.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/51_ab_closeup_2d_v2_front.png",
+    "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa/52_ab_closeup_3d_restored.png"
+  ],
+  "output_dir": "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\abyss_ballade_vesper3d_qa",
+  "perf": {
+    "avg_ms_2d_v2": 3.5,
+    "avg_ms_3d_hd": 3.28,
+    "avg_ms_3d_web": 3.23,
+    "fps_2d_v2": 286.1,
+    "fps_3d_hd": 305.1,
+    "fps_3d_web": 309.6,
+    "frames_2d_v2": 180,
+    "frames_3d_hd": 180,
+    "frames_3d_web": 180
+  },
+  "rig_report": {
+    "bones": 43,
+    "clips": [
+      "cast",
+      "hit",
+      "idle",
+      "run"
+    ],
+    "hd_tris": 91206,
+    "hd_verts": 48302,
+    "materials": [
+      "M_Skin",
+      "M_Leather",
+      "M_Metal",
+      "M_Dress",
+      "M_Ribbon",
+      "M_Gem",
+      "M_Hair",
+      "M_Eye",
+      "M_Horn",
+      "M_Orb",
+      "M_Wing"
+    ],
+    "path": "res://assets/characters/demon_girl/vesper3d/vesper3d_hd.glb"
+  },
+  "schema": "abyss_ballade.vesper3d.qa.v1",
+  "web_report": {
+    "path": "res://assets/characters/demon_girl/vesper3d/vesper3d_web.glb",
+    "tris": 27163,
+    "verts": 15611
+  }
+}

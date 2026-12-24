@@ -1,109 +1,106 @@
 extends RefCounted
-## Original 5x7 pixel font, drawn straight onto a CanvasItem with draw_rect().
-## No external font, image or addon is used anywhere in the UI.
+## Dark-gold UI typography facade. Keeps the legacy PixelFont API (`text_width`,
+## `line_height`, `draw_text`) so every existing HUD draw call and layout anchor stays
+## untouched, while rendering real outline/anti-aliased Noto Traditional Chinese fonts.
+## No bitmap glyph table remains here.
 
-const GLYPHS := {
-	"A": ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
-	"B": ["11110", "10001", "10001", "11110", "10001", "10001", "11110"],
-	"C": ["01111", "10000", "10000", "10000", "10000", "10000", "01111"],
-	"D": ["11110", "10001", "10001", "10001", "10001", "10001", "11110"],
-	"E": ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
-	"F": ["11111", "10000", "10000", "11110", "10000", "10000", "10000"],
-	"G": ["01111", "10000", "10000", "10011", "10001", "10001", "01111"],
-	"H": ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
-	"I": ["11111", "00100", "00100", "00100", "00100", "00100", "11111"],
-	"J": ["00111", "00010", "00010", "00010", "00010", "10010", "01100"],
-	"K": ["10001", "10010", "10100", "11000", "10100", "10010", "10001"],
-	"L": ["10000", "10000", "10000", "10000", "10000", "10000", "11111"],
-	"M": ["10001", "11011", "10101", "10101", "10001", "10001", "10001"],
-	"N": ["10001", "11001", "10101", "10011", "10001", "10001", "10001"],
-	"O": ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
-	"P": ["11110", "10001", "10001", "11110", "10000", "10000", "10000"],
-	"Q": ["01110", "10001", "10001", "10001", "10101", "10010", "01101"],
-	"R": ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
-	"S": ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
-	"T": ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
-	"U": ["10001", "10001", "10001", "10001", "10001", "10001", "01110"],
-	"V": ["10001", "10001", "10001", "10001", "10001", "01010", "00100"],
-	"W": ["10001", "10001", "10001", "10101", "10101", "11011", "10001"],
-	"X": ["10001", "10001", "01010", "00100", "01010", "10001", "10001"],
-	"Y": ["10001", "10001", "10001", "01010", "00100", "00100", "00100"],
-	"Z": ["11111", "00001", "00010", "00100", "01000", "10000", "11111"],
-	"0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
-	"1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
-	"2": ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
-	"3": ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
-	"4": ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
-	"5": ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
-	"6": ["00110", "01000", "10000", "11110", "10001", "10001", "01110"],
-	"7": ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
-	"8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
-	"9": ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
-	" ": ["00000", "00000", "00000", "00000", "00000", "00000", "00000"],
-	":": ["00000", "00100", "00100", "00000", "00100", "00100", "00000"],
-	".": ["00000", "00000", "00000", "00000", "00000", "01100", "01100"],
-	",": ["00000", "00000", "00000", "00000", "00110", "00100", "01000"],
-	"!": ["00100", "00100", "00100", "00100", "00100", "00000", "00100"],
-	"?": ["01110", "10001", "00001", "00010", "00100", "00000", "00100"],
-	"-": ["00000", "00000", "00000", "11111", "00000", "00000", "00000"],
-	"+": ["00000", "00100", "00100", "11111", "00100", "00100", "00000"],
-	"/": ["00001", "00010", "00010", "00100", "01000", "01000", "10000"],
-	"%": ["11001", "11010", "00010", "00100", "01000", "01011", "10011"],
-	"(": ["00010", "00100", "01000", "01000", "01000", "00100", "00010"],
-	")": ["01000", "00100", "00010", "00010", "00010", "00100", "01000"],
-	"'": ["00100", "00100", "01000", "00000", "00000", "00000", "00000"],
-	">": ["10000", "01000", "00100", "00010", "00100", "01000", "10000"],
-	"<": ["00001", "00010", "00100", "01000", "00100", "00010", "00001"],
-	"=": ["00000", "00000", "11111", "00000", "11111", "00000", "00000"],
-	"_": ["00000", "00000", "00000", "00000", "00000", "00000", "11111"],
-	"#": ["01010", "01010", "11111", "01010", "11111", "01010", "01010"],
-	"*": ["00000", "10101", "01110", "11111", "01110", "10101", "00000"],
-	"[": ["01110", "01000", "01000", "01000", "01000", "01000", "01110"],
-	"]": ["01110", "00010", "00010", "00010", "00010", "00010", "01110"],
-	"^": ["00100", "01110", "10101", "00100", "00100", "00100", "00100"],
-}
+const SANS_PATH := "res://assets/ui/fonts/NotoSansTC-VF.ttf"
+const SERIF_PATH := "res://assets/ui/fonts/NotoSerifTC-VF.ttf"
 
-const GLYPH_W := 5
-const GLYPH_H := 7
+# Legacy scale -> real font size. The CJK path already used these presentation sizes before.
+const SIZES := {1: 12, 2: 14, 3: 21, 4: 28, 5: 35}
+
+static var _fonts: Dictionary = {}
+static var _missing_reported: Dictionary = {}
 
 
-static func text_width(text: String, scale: int, spacing: int = 1) -> int:
+static func _tag(name: String) -> int:
+	var ts: TextServer = TextServerManager.get_primary_interface()
+	return ts.name_to_tag(name) if ts != null else 0
+
+
+static func _make_variation(path: String, weight: float, embolden: float, tabular: bool = false) -> Font:
+	var base = load(path)
+	if base == null or not (base is Font):
+		if not _missing_reported.has(path):
+			_missing_reported[path] = true
+			push_warning("UI font missing: %s" % path)
+		return ThemeDB.fallback_font
+	var fv := FontVariation.new()
+	fv.base_font = base as Font
+	fv.variation_embolden = embolden
+	# Variable-font weight axis; harmless if the font has no such axis.
+	var axes: Dictionary = {}
+	axes[_tag("wght")] = weight
+	fv.variation_opentype = axes
+	if tabular:
+		var feats: Dictionary = {}
+		feats[_tag("tnum")] = 1
+		fv.opentype_features = feats
+	return fv
+
+
+static func _ensure_fonts() -> void:
+	if not _fonts.is_empty():
+		return
+	_fonts["body"] = _make_variation(SANS_PATH, 430.0, 0.0)
+	_fonts["body_mid"] = _make_variation(SANS_PATH, 560.0, 0.08)
+	_fonts["body_bold"] = _make_variation(SANS_PATH, 720.0, 0.22, true)
+	_fonts["number"] = _make_variation(SANS_PATH, 760.0, 0.28, true)
+	_fonts["title"] = _make_variation(SERIF_PATH, 620.0, 0.10)
+	_fonts["title_bold"] = _make_variation(SERIF_PATH, 760.0, 0.22)
+
+
+static func _is_numeric_only(text: String) -> bool:
+	var has_digit: bool = false
+	for i in text.length():
+		var c: String = text[i]
+		if c >= "0" and c <= "9":
+			has_digit = true
+			continue
+		if c == " " or c == "." or c == "," or c == ":" or c == "/" or c == "%" or c == "+" or c == "-" or c == "x" or c == "X" or c == "[" or c == "]":
+			continue
+		return false
+	return has_digit
+
+
+static func _style_for(text: String, scale: int, role: String = "") -> Dictionary:
+	_ensure_fonts()
+	var s: int = clampi(scale, 1, 5)
+	var size: int = int(SIZES.get(s, 14))
+	var r: String = role.strip_edges().to_lower()
+	if r == "number" or (r == "" and _is_numeric_only(text)):
+		return {"font": _fonts["number"], "size": maxi(10, size - 1 if s >= 3 else size)}
+	if r == "title" or r == "heading" or r == "serif":
+		return {"font": _fonts["title_bold"] if s >= 4 else _fonts["title"], "size": size}
+	if r == "body" or r == "label" or r == "button":
+		return {"font": _fonts["body_mid"] if s >= 2 else _fonts["body"], "size": size}
+	# Auto: large display text uses the elegant serif face; small copy/buttons use sans.
+	if s >= 3:
+		return {"font": _fonts["title_bold"] if s >= 4 else _fonts["title"], "size": size}
+	if s == 2:
+		return {"font": _fonts["body_mid"], "size": size}
+	return {"font": _fonts["body"], "size": size}
+
+
+static func _font_height(font: Font, size: int) -> float:
+	return float(font.get_height(size))
+
+
+static func line_height(scale: int) -> int:
+	_ensure_fonts()
+	var s: int = clampi(scale, 1, 5)
+	var st: Dictionary = _style_for("", s, "body")
+	return int(ceil(_font_height(st.font, int(st.size))))
+
+
+static func text_width(text: String, scale: int, _spacing: int = 1) -> int:
 	if text.is_empty():
 		return 0
-	return text.length() * GLYPH_W * scale + (text.length() - 1) * spacing * scale
-
-
-static func _glyph_for(ch: String) -> Array:
-	var key := ch.to_upper()
-	if GLYPHS.has(key):
-		return GLYPHS[key]
-	return GLYPHS["?"]
-
-
-static func _paint(canvas: CanvasItem, text: String, at: Vector2, scale: int, color: Color, spacing: int) -> void:
-	if color.a <= 0.001:
-		return
-	var cursor_x: float = roundf(at.x)
-	var base_y: float = roundf(at.y)
-	var step_x: float = (GLYPH_W + spacing) * scale
-	for i in text.length():
-		var rows: Array = _glyph_for(text[i])
-		for row in GLYPH_H:
-			var line: String = rows[row]
-			var col := 0
-			while col < GLYPH_W:
-				if line[col] == "1":
-					var run_start := col
-					while col < GLYPH_W and line[col] == "1":
-						col += 1
-					var run_len := col - run_start
-					canvas.draw_rect(
-						Rect2(cursor_x + run_start * scale, base_y + row * scale, run_len * scale, scale),
-						color
-					)
-				else:
-					col += 1
-		cursor_x += step_x
+	var st: Dictionary = _style_for(text, scale)
+	var font: Font = st.font
+	var size: int = int(st.size)
+	return int(ceil(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x))
 
 
 static func draw_text(
@@ -115,23 +112,30 @@ static func draw_text(
 	align: int = 0,
 	shadow: Color = Color(0, 0, 0, 0.55),
 	outline: bool = false,
-	spacing: int = 1
+	_spacing: int = 1,
+	role: String = ""
 ) -> void:
-	var w := text_width(text, scale, spacing)
-	var ox := pos.x
+	if text.is_empty() or color.a <= 0.001:
+		return
+	var st: Dictionary = _style_for(text, scale, role)
+	var font: Font = st.font
+	var size: int = int(st.size)
+	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var ox: float = pos.x
 	if align == 1:
 		ox -= w * 0.5
 	elif align == 2:
 		ox -= w
-	# Round to whole pixels so the pixel font never turns blurry.
-	ox = roundf(ox)
-	var oy: float = roundf(pos.y)
-	var d := float(scale)
-	if outline:
-		var oc := Color(0.02, 0.018, 0.06, shadow.a if shadow.a > 0.0 else 0.9)
-		var offsets: Array[Vector2] = [Vector2(-d, 0), Vector2(d, 0), Vector2(0, -d), Vector2(0, d), Vector2(-d, -d), Vector2(d, -d), Vector2(-d, d), Vector2(d, d)]
-		for off in offsets:
-			_paint(canvas, text, Vector2(ox + off.x, oy + off.y), scale, oc, spacing)
-	elif shadow.a > 0.0:
-		_paint(canvas, text, Vector2(ox + d, oy + d), scale, shadow, spacing)
-	_paint(canvas, text, Vector2(ox, oy), scale, color, spacing)
+	var s_clamped: int = clampi(scale, 1, 5)
+	var asc: float = font.get_ascent(size)
+	var desc: float = font.get_descent(size)
+	# Keep the legacy text cell anchor: center the real font's ascent/descent inside the
+	# old 7*scale cell. This preserves the original vertical placement without drift.
+	var oy: float = pos.y + (float(7 * s_clamped) + asc - desc) * 0.5
+	var soft_shadow := Color(0.01, 0.015, 0.05, shadow.a)
+	# A single soft drop shadow; titles get one extra faint halo, never a thick outline.
+	if shadow.a > 0.0:
+		canvas.draw_string(font, Vector2(ox + 1.0, oy + 1.5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, soft_shadow)
+	if outline and color.a > 0.0:
+		canvas.draw_string(font, Vector2(ox, oy + 1.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(soft_shadow.r, soft_shadow.g, soft_shadow.b, minf(0.55, soft_shadow.a * 0.45)))
+	canvas.draw_string(font, Vector2(ox, oy), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)

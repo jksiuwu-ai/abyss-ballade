@@ -141,19 +141,19 @@ func recipe_status(index: int) -> Dictionary:
 	var reason: String = ""
 	if result_owned:
 		eligible = false
-		reason = "RESULT ALREADY OWNED"
+		reason = "已擁有此融合球"
 	elif ia < 0 or la < int(Data.FUSION_LEVEL):
 		eligible = false
-		reason = "NEEDS %s Lv%d" % [def_a.display_name, int(Data.FUSION_LEVEL)]
+		reason = "需要 %s Lv%d" % [def_a.display_name, int(Data.FUSION_LEVEL)]
 	elif sa == "in_flight":
 		eligible = false
-		reason = "%s IN FLIGHT" % def_a.display_name
+		reason = "%s 飛行中" % def_a.display_name
 	elif ib < 0 or lb < int(Data.FUSION_LEVEL):
 		eligible = false
-		reason = "NEEDS %s Lv%d" % [def_b.display_name, int(Data.FUSION_LEVEL)]
+		reason = "需要 %s Lv%d" % [def_b.display_name, int(Data.FUSION_LEVEL)]
 	elif sb == "in_flight":
 		eligible = false
-		reason = "%s IN FLIGHT" % def_b.display_name
+		reason = "%s 飛行中" % def_b.display_name
 	return {
 		"index": index, "id": str(rec.id), "inputs": [a, b], "result": result,
 		"summary": str(rec.get("summary", "")),
@@ -175,22 +175,22 @@ func all_recipe_status() -> Array:
 func fission_reason(slot_index: int) -> String:
 	var slots: Array = _slots()
 	if slot_index < 0 or slot_index >= slots.size():
-		return "NO SLOT"
+		return "沒有球槽"
 	var slot: Dictionary = slots[slot_index]
 	var inst: BallInstance = slot.get("instance", null)
 	if inst == null or inst.definition == null or not inst.is_fusion():
-		return "NOT A FUSION ORB"
+		return "並非融合球"
 	if _is_in_flight(slot):
-		return "IN FLIGHT"
+		return "飛行中"
 	var rec: Dictionary = Data.recipe_for_result(inst.ball_id())
 	if rec.is_empty():
-		return "NO RECIPE"
+		return "沒有融合配方"
 	for input_id in rec.inputs:
 		var oi: int = slot_for_ball(str(input_id))
 		if oi >= 0 and oi != slot_index:
-			return "COMPONENT ALREADY OWNED"
+			return "已擁有其中一顆材料球"
 	if _find_empty_slot_excluding(slot_index) < 0:
-		return "NO FREE SLOT"
+		return "沒有空球槽"
 	return ""
 
 
@@ -201,17 +201,17 @@ func can_fission(slot_index: int) -> bool:
 func evolve_reason(slot_index: int) -> String:
 	var slots: Array = _slots()
 	if slot_index < 0 or slot_index >= slots.size():
-		return "NO SLOT"
+		return "沒有球槽"
 	var slot: Dictionary = slots[slot_index]
 	var inst: BallInstance = slot.get("instance", null)
 	if inst == null or inst.definition == null or not inst.is_fusion():
-		return "NOT A FUSION ORB"
+		return "並非融合球"
 	if inst.evolved:
-		return "ALREADY APEX"
+		return "已達巔峰"
 	if inst.level < int(Data.FUSION_LEVEL) or inst.level < int(inst.definition.max_level):
-		return "NEEDS Lv%d FUSION" % int(Data.FUSION_LEVEL)
+		return "需要 Lv%d 融合球" % int(Data.FUSION_LEVEL)
 	if _is_in_flight(slot):
-		return "IN FLIGHT"
+		return "飛行中"
 	return ""
 
 
@@ -249,7 +249,7 @@ func slot_summary(slot_index: int) -> Dictionary:
 	if inst == null or inst.definition == null:
 		return {
 			"empty": true, "index": slot_index, "state": str(slot.get("state", "empty")),
-			"can_evolve": false, "can_fission": false, "reasons": ["EMPTY SLOT"],
+			"can_evolve": false, "can_fission": false, "reasons": ["空球槽"],
 		}
 	return {
 		"empty": false, "index": slot_index, "instance": inst,
@@ -334,7 +334,7 @@ func fuse(recipe_index: int) -> bool:
 			"result": result_id, "slot_index": ia, "freed_slot_index": ib,
 			"uid": inst.uid, "level": 1,
 		})
-	_notify("fuse", "FUSED: %s" % def.display_name, "upgrade", 1.12)
+	_notify("fuse", "融合完成：%s" % def.display_name, "upgrade", 1.12)
 	return true
 
 
@@ -370,7 +370,7 @@ func fission(slot_index: int) -> bool:
 			"slot_indices": [slot_index, empty_i],
 			"uids": [new_a.uid, new_b.uid], "component_level": comp_level,
 		})
-	_notify("fission", "FISSION: %s + %s" % [def_a.display_name, def_b.display_name], "split", 0.95)
+	_notify("fission", "分裂完成：%s + %s" % [def_a.display_name, def_b.display_name], "split", 0.95)
 	return true
 
 
@@ -399,7 +399,7 @@ func evolve(slot_index: int) -> bool:
 			"slot_index": slot_index, "ball_id": inst.ball_id(), "uid": inst.uid,
 			"level": inst.level, "name": inst.display_name(),
 		})
-	_notify("evolve", "APEX EVOLVED: %s" % inst.definition.display_name, "levelup", 1.12)
+	_notify("evolve", "巔峰進化：%s" % inst.definition.display_name, "levelup", 1.12)
 	return true
 
 

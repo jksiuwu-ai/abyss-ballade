@@ -75,19 +75,16 @@ func _clear_enemies() -> void:
 	_combat.boss_enemy = null
 
 
-func _silence_waves() -> void:
-	_combat.wave_active = false
-	_combat.spawn_queue.clear()
-	_combat.spawn_cursor = 0
-	_combat.intermission = 0.0
-	_combat.pending_next = -1
+func _silence_director() -> void:
+	if _combat.stage_director != null:
+		_combat.stage_director.set_director_paused(true)
 	_clear_enemies()
 
 
 func _fresh(character_id: String) -> void:
 	_combat.start_run(character_id)
 	_combat.events.allow_random_crits = false
-	_silence_waves()
+	_silence_director()
 	_events.clear()
 	_pool.enabled = false
 	_player.set_process(false)
@@ -366,7 +363,7 @@ func _run() -> void:
 	await _frames(4)
 	_send_key(KEY_2, false)
 	await _frames(2)
-	_check(str(_combat.state) == "playing" and not paused and _combat.character.id == "rapidist" and str(_pool.get_hud_slots()[0].name) == "EMBER", "character_select_real_key2_starts_rapidist", "char=%s" % str(_combat.character.id))
+	_check(str(_combat.state) == "playing" and not paused and _combat.character.id == "rapidist" and str(_pool.get_hud_slots()[0].name) == "餘燼球", "character_select_real_key2_starts_rapidist", "char=%s" % str(_combat.character.id))
 	_check(_near(_player.max_hp, 92.0) and _near(_combat.stats.fire_interval, 0.29) and _near(_combat.stats.base_damage, 12.0), "rapidist_applied_to_live_run", "hp=%.0f fi=%.3f dmg=%.0f" % [_player.max_hp, _combat.stats.fire_interval, _combat.stats.base_damage])
 
 	# Rapidist: autofire locked ON; F cannot toggle it off; firing slow ignored; 5 deg aim spread.
@@ -425,7 +422,7 @@ func _run() -> void:
 
 	# Piercer: Venom starter, all balls pierce enemies until wall, damage x0.85.
 	_fresh("piercer")
-	_check(str(_pool.get_hud_slots()[0].name) == "VENOM" and _combat.stats.pierce_enemies and _near(_combat.stats.base_damage, 17.0), "piercer_live_loadout_and_flags")
+	_check(str(_pool.get_hud_slots()[0].name) == "劇毒球" and _combat.stats.pierce_enemies and _near(_combat.stats.base_damage, 17.0), "piercer_live_loadout_and_flags")
 	var pierce_enemy = _spawn_enemy("brute", 0.0, 1.5)
 	var prt: Dictionary = _spawn_ball_rt("venom", 0)
 	var p_hp0: float = float(pierce_enemy.hp)
@@ -915,6 +912,7 @@ func _run() -> void:
 	# ---- HUD input routing: draft keys/mouse hooks ----
 	_fresh("wanderer")
 	_open_draft()
+	_combat.hud._draft_arm_now_for_test()
 	var ban_key_before: int = int(_um.banishes_left)
 	var bkey := InputEventKey.new()
 	bkey.keycode = KEY_B
@@ -935,6 +933,8 @@ func _run() -> void:
 	var free_before_click: int = int(_um.rerolls_free_left)
 	_combat.hud._handle_draft_input(rr_click)
 	_check(int(_um.rerolls_free_left) == free_before_click - 1, "hud_click_reroll_button_uses_free_reroll")
+	# Reroll re-arms the per-draft guard; deliberate inputs are tested after the guard.
+	_combat.hud._draft_arm_now_for_test()
 	# skip via real [S] key event routed through HUD while draft pauses the tree
 	_send_key(KEY_S, true)
 	await _frames(4)
@@ -943,6 +943,7 @@ func _run() -> void:
 	_check(not _um.draft_active and not paused and _um.skip_count == 1, "hud_real_S_key_skips_draft")
 	# key 1 picks a card
 	_open_draft()
+	_combat.hud._draft_arm_now_for_test()
 	var before_picked: int = int(_um.picked_count)
 	var k1 := InputEventKey.new()
 	k1.keycode = KEY_1

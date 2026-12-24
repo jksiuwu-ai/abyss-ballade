@@ -18,7 +18,7 @@ func passive_id() -> String:
 
 
 func display_name() -> String:
-	return definition.display_name if definition != null else "UNKNOWN"
+	return definition.display_name if definition != null else "未知"
 
 
 func is_max_level() -> bool:

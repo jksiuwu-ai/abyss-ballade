@@ -43,12 +43,9 @@ func _clear_enemies() -> void:
 	_combat.boss_enemy = null
 
 
-func _silence_waves() -> void:
-	_combat.wave_active = false
-	_combat.spawn_queue.clear()
-	_combat.spawn_cursor = 0
-	_combat.intermission = 0.0
-	_combat.pending_next = -1
+func _silence_director() -> void:
+	if _combat.stage_director != null:
+		_combat.stage_director.set_director_paused(true)
 	_clear_enemies()
 
 
@@ -59,16 +56,17 @@ func _fresh() -> void:
 	Input.action_release("move_down")
 	_combat.start_run("wanderer")
 	_combat.events.allow_random_crits = false
-	_silence_waves()
+	_silence_director()
 	_combat.projectiles.clear()
 	_combat.drop_manager.clear()
 	_combat.ball_pool.enabled = false
 	_player.set_process(false)
 
 
-func _move_once(action: String, delta: float, arena_half: float = 4.5) -> void:
+func _move_once(action: String, delta: float, arena_half: float = -1.0) -> void:
+	var half: float = arena_half if arena_half > 0.0 else float(Data.BASE_LANE_HALF_WIDTH)
 	Input.action_press(action)
-	_player.process_input(delta, arena_half)
+	_player.process_input(delta, half)
 	Input.action_release(action)
 
 
@@ -128,40 +126,42 @@ func _test_constants() -> void:
 
 func _test_player_bounds_base() -> void:
 	_fresh()
+	var base: float = float(Data.BASE_LANE_HALF_WIDTH)
 	_check(_near(float(_player.position.z), 4.3, 0.001), "start_position_unchanged")
 	_player.position = Vector3(0.0, 0.0, 4.3)
-	_move_once("move_up", 5.0, 4.5)
+	_move_once("move_up", 5.0, base)
 	_check(_near(float(_player.position.z), float(Data.PLAYER_ZONE_MIN_Z)), "player_reaches_top_gate_bound", "z=%.2f" % float(_player.position.z))
-	_move_once("move_down", 10.0, 4.5)
+	_move_once("move_down", 10.0, base)
 	_check(_near(float(_player.position.z), float(Data.PLAYER_ZONE_MAX_Z)), "player_reaches_bottom_miss_line_bound", "z=%.2f" % float(_player.position.z))
-	_move_once("move_right", 5.0, 4.5)
-	var xmax: float = 4.5 - float(Data.PLAYER_WALL_MARGIN)
+	_move_once("move_right", 5.0, base)
+	var xmax: float = base - float(Data.PLAYER_WALL_MARGIN)
 	_check(_near(float(_player.position.x), xmax), "player_reaches_wide_right_edge", "x=%.2f exp=%.2f" % [float(_player.position.x), xmax])
-	_move_once("move_left", 10.0, 4.5)
+	_move_once("move_left", 10.0, base)
 	_check(_near(float(_player.position.x), -xmax), "player_reaches_wide_left_edge", "x=%.2f exp=%.2f" % [float(_player.position.x), -xmax])
 
 
 func _test_player_bounds_expanded() -> void:
 	_fresh()
-	_combat._apply_stage_framing(Data.stage_def(5))
+	_combat.stage_director.debug_force_segment(2, true)
 	var half: float = float(_combat.lane_half_width)
+	_check(_near(half, float(Data.BASE_LANE_HALF_WIDTH) * 1.4, 0.01) and _near(float(_combat.arena.scale.x), 1.4, 0.01), "expanded_arena_uses_segment3_width", "half=%.2f scale=%.3f" % [half, float(_combat.arena.scale.x)])
 	_player.position = Vector3(0.0, 0.0, 3.0)
 	_move_once("move_right", 6.0, half)
 	_check(_near(float(_player.position.x), half - float(Data.PLAYER_WALL_MARGIN)), "expanded_arena_player_x_bound_follows_lane", "half=%.2f x=%.2f" % [half, float(_player.position.x)])
 	_move_once("move_up", 8.0, half)
 	_check(_near(float(_player.position.z), float(Data.PLAYER_ZONE_MIN_Z)), "expanded_arena_player_still_reaches_top", "z=%.2f" % float(_player.position.z))
-	_combat._start_wave(0)
-	_check(_near(float(_combat.lane_half_width), 4.5), "stage0_restores_base_lane_width")
+	_combat.stage_director.debug_force_segment(0, true)
+	_check(_near(float(_combat.lane_half_width), float(Data.BASE_LANE_HALF_WIDTH)) and _near(float(_combat.arena.scale.x), 1.0), "segment0_restores_base_lane_width")
 
 
 func _test_player_crosses_old_zone() -> void:
 	_fresh()
 	_player.position = Vector3(0.0, 0.0, 1.5)
 	_check(float(Data.PLAYER_ZONE_MIN_Z) < 1.2, "old_min_zone_removed")
-	_move_once("move_up", 0.6, 4.5)
+	_move_once("move_up", 0.6)
 	_check(float(_player.position.z) < -2.5 and float(_player.position.z) > float(Data.PLAYER_ZONE_MIN_Z), "player_walks_far_above_old_zone_line", "z=%.2f" % float(_player.position.z))
 	_player.position = Vector3(0.0, 0.0, 5.0)
-	_move_once("move_down", 0.3, 4.5)
+	_move_once("move_down", 0.3)
 	_check(float(_player.position.z) > 5.6, "player_walks_below_old_max_zone", "z=%.2f" % float(_player.position.z))
 
 
