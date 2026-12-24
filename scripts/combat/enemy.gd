@@ -193,11 +193,9 @@ func lane_half() -> float:
 
 
 func _clamp_and_place(pos2: Vector2) -> void:
-	var player: Node3D = combat.player
-	var pz: float = float(player.position.z) if player != null else 4.5
 	var half_x: float = lane_half() - float(radius) * 0.55
 	pos2.x = clampf(pos2.x, -half_x, half_x)
-	pos2.y = clampf(pos2.y, -14.2, pz - 0.62)
+	pos2.y = clampf(pos2.y, float(CombatData.ENEMY_ZONE_MIN_Z), float(CombatData.ENEMY_ZONE_MAX_Z))
 	position = Vector3(pos2.x, 0.0, pos2.y)
 
 
@@ -861,7 +859,7 @@ func _summon_adds(kind: String, count: int) -> void:
 		var side: float = -1.0 if i % 2 == 0 else 1.0
 		var row: float = float(int(i / 2)) * 0.55
 		var px: float = clampf(float(position.x) + side * (1.15 + row), -half + 0.7, half - 0.7)
-		var pz: float = clampf(float(position.z) + 0.35 + row, -14.0, 1.4)
+		var pz: float = clampf(float(position.z) + 0.35 + row, float(CombatData.ENEMY_ZONE_MIN_Z) + 0.2, float(CombatData.ENEMY_ZONE_MAX_Z) - 0.4)
 		var e = combat.spawn_enemy_at(kind, Vector2(px, pz), {"summoned": true, "summoner_id": int(get_instance_id())})
 		if e != null:
 			spawned_n += 1

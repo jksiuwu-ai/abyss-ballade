@@ -514,8 +514,7 @@ func spawn_enemy_at(kind: String, pos: Vector2, opts: Dictionary = {}) -> Node3D
 		o["summoned"] = true
 	if not o.has("with_fx"):
 		o["with_fx"] = true
-	var pz_limit: float = (float(player.position.z) - 0.8) if player != null else 4.0
-	var zc: float = clampf(pos.y, SPAWN_Z - 0.2, pz_limit)
+	var zc: float = clampf(pos.y, float(Data.ENEMY_ZONE_MIN_Z), float(Data.ENEMY_ZONE_MAX_Z))
 	return _spawn_enemy(kind, pos.x, zc, o)
 
 
@@ -821,8 +820,8 @@ func _separate_enemies() -> void:
 	if n < 2:
 		return
 	var half_x: float = lane_half_width - 0.68
-	var z_top: float = SPAWN_Z - 0.8
-	var z_bottom: float = (float(player.position.z) if player != null else 4.5) - 0.62
+	var z_top: float = float(Data.ENEMY_ZONE_MIN_Z)
+	var z_bottom: float = float(Data.ENEMY_ZONE_MAX_Z)
 	for i in n:
 		var a = enemies[i]
 		if a == null or not is_instance_valid(a) or a.is_dead:

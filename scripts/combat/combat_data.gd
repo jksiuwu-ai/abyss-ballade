@@ -32,9 +32,13 @@ const FIRE_MOVE_PENALTY := 0.35
 
 # --- Player movement / aim ---
 const PLAYER_START_POS := Vector2(0.0, 4.3)
-const PLAYER_ZONE_MIN_Z := 1.2
-const PLAYER_ZONE_MAX_Z := 5.0
-const PLAYER_WALL_MARGIN := 0.85
+# Whole-battlefield movement bounds (top just below the rift gate, bottom near the miss line).
+const PLAYER_ZONE_MIN_Z := -12.8
+const PLAYER_ZONE_MAX_Z := 6.1
+const PLAYER_WALL_MARGIN := 0.55
+# Enemies may chase across the full lane too instead of stopping at the player's old zone line.
+const ENEMY_ZONE_MIN_Z := -14.1
+const ENEMY_ZONE_MAX_Z := 6.6
 const AIM_MAX_ANGLE_DEG := 72.0
 const AIM_MIN_TARGET_DIST := 0.35
 const AIM_PREVIEW_RADIUS := 0.36

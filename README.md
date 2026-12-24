@@ -21,7 +21,7 @@ Godot 4.8、100% GDScript、Compatibility renderer。原創 low-poly 3D 美術 +
 
 | 輸入 | 功能 |
 | --- | --- |
-| `W A S D` / 方向鍵 / 手掣左搖桿 / Web 左下虛擬操控桿 | 喺下方戰鬥區自由 2D 移動（X = 通道左右，Z = 1.2–5.0） |
+| `W A S D` / 方向鍵 / 手掣左搖桿 / Web 左下虛擬操控桿 | 喺 **全個戰場**自由 2D 移動（X = 通道左右，到 lane 邊界減 0.55u；Z = -12.8（閘門前）至 6.1（底部 miss line），Boss 擴闊場地會跟隨加闊 X） |
 | 滑鼠 / 手掣右搖桿 / Web 右下 **AIM / FIRE** 虛擬操控桿 | 瞄準（限制喺前方 ±72° 錐形，永遠唔會向後）；Web 右桿拖動方向即係射擊方向 |
 | `F` | 開關 Autofire（預設 ON）；關閉時按住滑鼠左鍵 / 手掣 A 或 RT 才發射。Rapidist 強制 LOCKED ON，`F` 無效 |
 | `1` `2` `3` / 點擊卡片 | 角色選擇畫面揀 WANDERER / RAPIDIST / PIERCER；升級 draft 時揀卡 |
@@ -45,6 +45,15 @@ Godot 4.8、100% GDScript、Compatibility renderer。原創 low-poly 3D 美術 +
 - 支援真正多點觸控：左手按住 MOVE 同時右手拖 AIM / FIRE，兩個 pointer 獨立；觸控放手後保留最後瞄準方向（避免手機瀏覽器 emulated mouse 令瞄準跳位），重新拖動先會更新。桌面 Web 亦可用滑鼠按住拖動右桿。
 - 按住右桿時即使 Autofire OFF 都會強制射擊（放開即停）；`F` / 手掣 / 滑鼠原本操作不變，非 Web build 唔會顯示或啟用呢兩支桿。
 - Web HUD layout 自動調整：控制提示移到右上 Score 面板下方（`y=110`），Relic panel 移到 `y=300`，兩者都避開右下桿 hit area；右下控制提示顯示 `L-STICK MOVE (2D)` / `R-STICK AIM / FIRE`。
+
+### 全戰場移動（Web + 桌面）
+
+- 角色移動範圍由原本下方 1.2–5.0 細區擴展到 **全個戰場**：
+  - Z：`PLAYER_ZONE_MIN_Z = -12.8`（閘門前，Rift Gate 下方）至 `PLAYER_ZONE_MAX_Z = 6.1`（底部 miss line 附近）。
+  - X：`lane_half_width - PLAYER_WALL_MARGIN`（margin 由 0.85 減至 0.55；普通關 ±3.95，Boss 擴闊關 ±5.15）。
+  - Web 左 MOVE 桿 / 右 AIM 桿、鍵盤、手掣全部套用同一組 bounds。
+- 敵人唔再被舊玩家區界線限制：`ENEMY_ZONE_MIN_Z = -14.1`、`ENEMY_ZONE_MAX_Z = 6.6`；敵人會由全場任何位置追擊玩家、唔會因為玩家走上上方而瞬間被拉去玩家前面；分離、分裂子體、Boss / Sporevent 召喚同 `spawn_enemy_at` 全部 clamp 到全場 bounds。
+- 原有前方 ±72° 瞄準錐形不變；企近閘門時虛線瞄準預覽會即時在頂閘反彈。
 
 ### 已實作（Phase 5）
 
@@ -277,8 +286,8 @@ Godot 4.8、100% GDScript、Compatibility renderer。原創 low-poly 3D 美術 +
 | `BASE_CRIT_CHANCE` / `CRIT_MULTIPLIER` | 0.05 / 1.5 |
 | `FIRE_MOVE_MULT` / `FIRE_STATE_HOLD` | 0.65 / 0.28s |
 | `AIM_MAX_ANGLE_DEG` | 72° |
-| `PLAYER_ZONE_MIN_Z` / `PLAYER_ZONE_MAX_Z` | 1.2 / 5.0 |
-| `PLAYER_WALL_MARGIN` | 0.85 |
+| `PLAYER_ZONE_MIN_Z` / `PLAYER_ZONE_MAX_Z` | -12.8 / 6.1（全個戰場，Phase 5 後期由 1.2 / 5.0 擴闊） |
+| `PLAYER_WALL_MARGIN` | 0.55（原 Phase 1 為 0.85） |
 | `STARTER_SPECIAL_IDS`（Phase 1 臨時） | serrated, ember, frost, bomb |
 
 特殊波定義都在 `BALL_DEFS`；新增波：加一個 row（id、名字、damage/speed/size、reload、consume/cooldown/AoE、palette、`texture_id`、`visual_rings/studs/spikes`），喺 `pixel_art.gd` `_make_orb()` 加對應 palette，加入 starter/掉落即可，唔需要改 `ball.gd`。
@@ -325,6 +334,8 @@ tools/
   qa_phase5_ui.gd             [新] rendered QA 截圖工具（角色選擇 profile strip / Workshop overlay / 購買後 / drops live / victory 同 game over 結算 / 結算開 Workshop / F4 + F5 debug；用輸出資料夾內獨立 qa_profile.json）
   test_web_joystick.gd        [新] Web 雙虛擬操控桿 gate（43 checks：右下 AIM / FIRE 桿、多點觸控、touch 放手鎖定方向、滑鼠拖桿、Autofire OFF 按住射擊、錐形 clamp、Web HUD 避位 layout）
   qa_web_aim_joystick.gd      [新] rendered QA 截圖工具（Web 雙桿 idle / 同時拖動 / 左移動右瞄準）
+  test_arena_bounds.gd        [新] 全戰場移動 gate（29 checks：角色 top/bottom/wide X bounds、擴闊場、敵人全場追擊 / 分離 / 召喚 / 分裂位置、頂部掉落 / 瞄準預覽）
+  qa_full_arena.gd            [新] rendered QA 截圖工具（角色企近閘門頂部 / 左邊界中段 / 右下底角）
   input_melee_test.gd         [改] 停用 pool 後測鍵盤 / 近戰
   playtest.gd                 [改] 輕量 autoplay smoke
   capture.gd, states.gd       [改] 舊截圖 / 狀態（Boss、Nova、Game Over、restart）工具
@@ -356,6 +367,9 @@ $godot = "D:\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe"
 # Web 雙虛擬操控桿 gate（headless；43 checks）
 & $godot --headless --path . --script res://tools/test_web_joystick.gd
 
+# 全戰場移動 gate（headless；29 checks）
+& $godot --headless --path . --script res://tools/test_arena_bounds.gd
+
 # 輕量 autoplay smoke（16s game time，非完整通關 bot）
 & $godot --headless --path . --script res://tools/playtest.gd -- --duration=16 --speed=2
 
@@ -377,6 +391,9 @@ $godot = "D:\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe"
 
 # Web 雙操控桿 rendered 截圖（idle、雙手同時拖動、左移動右瞄準）
 & $godot --path . --script res://tools/qa_web_aim_joystick.gd -- C:\temp\qa_web_aim_joystick
+
+# 全戰場移動 rendered 截圖（頂部閘門 / 左邊界 / 右下底角）
+& $godot --path . --script res://tools/qa_full_arena.gd -- C:\temp\qa_full_arena
 
 # 正常啟動（唔用 --script）仍然會停喺角色選擇畫面；可用 -- --profile=<path> 指定 profile JSON
 ```
@@ -439,7 +456,8 @@ $godot = "D:\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe"
   - `07_settlement_game_over.png`：DEFEAT // RUN SETTLED、FINAL SCORE 002180、BEST SCORE 014250、Rapidist、+1 / +0 / +2 EMBER / FROST / VOID、+2 AETHER（UNSPENT GOLD 11）、`[R] RELIGHT THE LANTERN` + `[T] FORGE WORKSHOP`。
   - `08_debug_miniboss_invincible.png`：`INVINCIBLE ON` 浮字 + 前方 `DEBUG MINI-BOSS` 強化 Brute（HP 259）已召喚。
 - **Web 右下 AIM / FIRE 操控桿**：`tools/test_web_joystick.gd` → **PASS 43 / FAIL 0**（Web layout 避位、左右桿多點觸控獨立、touch 放手保留方向、player 瞄準 / preview / ±72° clamp、滑鼠拖桿、Autofire OFF 按住右桿射擊、deadzone、pause / start_run reset）；`tools/qa_web_aim_joystick.gd` rendered 3 張圖（idle / 同時拖動 / 左移動右瞄準）已目視檢查；本地 Web export 後用瀏覽器 mouse drag 右桿實測，knob 移動 + 虛線瞄準方向即時跟隨，放開回中，無 console error。
-- Headless `--import` 無 parse error；Phase 5 改動後 `test_phase1..4` 重跑仍然 **46 / 166 / 116 / 130 全過**；Web 操控桿改動後 `test_phase1..5`、`test_web_joystick`、`input_melee_test` 全部重跑通過。
+- **全戰場移動**：`tools/test_arena_bounds.gd` → **PASS 29 / FAIL 0**（玩家可到 z -12.8 閘門前與 z 6.1 底線、X ±3.95 / 擴闊 ±5.15；敵人全場追擊唔再被舊玩家區 snap、敵人上下邊界、分離保持喺玩家所在另一端、分裂子體 / Boss 召喚 / `spawn_enemy_at` 全場 clamp、頂部拾取 XP 同頂牆瞄準反彈）；`tools/qa_full_arena.gd` rendered 3 張圖已目視檢查（頂部閘門 / 左邊界 / 右下底角）。
+- Headless `--import` 無 parse error；Phase 5 改動後 `test_phase1..4` 重跑仍然 **46 / 166 / 116 / 130 全過**；Web 操控桿改動後 `test_phase1..5`、`test_web_joystick`、`test_arena_bounds`、`input_melee_test` 全部重跑通過。
 - 未做完整 6 分鐘 / 全波自動 bot 通關（依照要求只用 targeted tests + 輕量 smoke）。
 
 ## 未完成 / 已知限制（Phase 5 之後）
