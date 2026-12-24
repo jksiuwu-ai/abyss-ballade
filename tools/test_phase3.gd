@@ -346,8 +346,10 @@ func _test_stage_framing() -> void:
 	_events.clear()
 	sd.debug_force_segment(2, true)
 	_check(sd.segment_index == 2 and _near(_combat.lane_half_width, base_half * 1.4, 0.001) and _near(_combat.arena.scale.x, 1.4, 0.001), "segment3_arena_widens_to_1_4", "half=%.2f scale=%.3f" % [_combat.lane_half_width, _combat.arena.scale.x])
-	_check(_near(_combat._cam_zoom_target, 1.30, 0.001) and _near(float(_combat.camera.position.y), 17.0 * 1.30, 0.05) and _near(float(_combat.camera.position.z), 11.0 * 1.30, 0.05), "segment3_camera_pulls_back_with_zoom_1_30", "cam=(%.2f,%.2f)" % [_combat.camera.position.y, _combat.camera.position.z])
-	_check(_near(float(_combat.camera.fov), 52.0 * (1.0 + 0.30 * 0.45), 0.05), "segment3_camera_fov_widens_with_zoom", "fov=%.2f" % _combat.camera.fov)
+	var exp3: Dictionary = _combat._solve_telephoto_pose(1.30, 1.0, 0.0)
+	var exp3_pos: Vector3 = exp3["pos"]
+	_check(_near(_combat._cam_zoom_target, 1.30, 0.001) and _near(float(_combat.camera.position.y), exp3_pos.y, 0.05) and _near(float(_combat.camera.position.z), exp3_pos.z, 0.05) and float(_combat.camera.position.y) > 30.0, "segment3_camera_pulls_back_with_zoom_1_30", "cam=(%.2f,%.2f)" % [_combat.camera.position.y, _combat.camera.position.z])
+	_check(_near(float(_combat.camera.fov), float(_combat.TELEPHOTO_FOV_DEG), 0.05) and float(_combat.camera.fov) < 35.0, "segment3_telephoto_lens_stays_fixed_30deg", "fov=%.2f" % _combat.camera.fov)
 	# Smooth camera move (non-snap) from base to segment 3.
 	sd.debug_force_segment(0, true)
 	var base_y: float = float(_combat.camera.position.y)
@@ -357,10 +359,11 @@ func _test_stage_framing() -> void:
 	for i in 90:
 		_combat._update_camera(0.05)
 	_check(float(_combat.camera.position.y) > base_y * 1.2 and float(_combat.camera.position.z) > base_z * 1.2, "camera_moves_back_for_wide_stage", "cam=(%.2f,%.2f)" % [_combat.camera.position.y, _combat.camera.position.z])
-	_check(float(_combat.camera.fov) > 56.5 and _near(float(_combat.camera.fov), 52.0 * (1.0 + 0.30 * 0.45), 0.1), "camera_fov_reaches_zoomed_target", "fov=%.2f" % _combat.camera.fov)
+	_check(_near(float(_combat.camera.fov), float(_combat.TELEPHOTO_FOV_DEG), 0.05), "telephoto_lens_fixed_during_zoom", "fov=%.2f" % _combat.camera.fov)
 	# Reset restores base framing (used by start_run too).
 	sd.debug_force_segment(0, true)
-	_check(_near(_combat.lane_half_width, base_half) and _near(_combat.arena.scale.x, 1.0) and _near(_combat._cam_zoom_target, 1.0) and _near(float(_combat.camera.position.y), 17.0, 0.01), "segment1_restores_base_framing")
+	var exp1: Vector3 = _combat._solve_telephoto_pose(1.0, 1.0, 0.0)["pos"]
+	_check(_near(_combat.lane_half_width, base_half) and _near(_combat.arena.scale.x, 1.0) and _near(_combat._cam_zoom_target, 1.0) and _near(float(_combat.camera.position.y), exp1.y, 0.01) and _near(float(_combat.camera.position.z), exp1.z, 0.01) and _near(float(_combat.camera.fov), float(_combat.TELEPHOTO_FOV_DEG), 0.01), "segment1_restores_base_framing")
 	_silence_director()
 
 

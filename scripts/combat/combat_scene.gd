@@ -92,6 +92,16 @@ var _base_cam_rot := Vector3.ZERO
 var _base_cam_fov: float = 52.0
 var _cam_zoom: float = 1.0
 var _cam_zoom_target: float = 1.0
+# Mild telephoto lens: fixed 30° vertical FOV instead of 52°. The camera pose is solved
+# per zoom/pressure state so the visible ground window matches the old 52° lens while
+# perspective foreshortening between near and far field is roughly halved.
+const TELEPHOTO_FOV_DEG := 30.0
+const LEGACY_CAM_POS := Vector3(0.0, 17.0, 11.0)
+const LEGACY_FOV_DEG := 52.0
+const LEGACY_FOV_ZOOM_GAIN := 0.45
+const LEGACY_PRESSURE_FOV_GAIN := 0.03
+const PRESSURE_PITCH_DEG := -1.8
+var _base_pitch: float = 0.0
 var _shake: float = 0.0
 var _shake_t: float = 0.0
 var _victory_t: float = 0.0
@@ -151,9 +161,11 @@ func _ready() -> void:
 	ball_pool = BallPoolScript.new()
 	ball_pool.setup(self, events, [])
 
-	_base_cam_pos = camera.position
+	_setup_telephoto_camera()
 	_base_cam_rot = camera.rotation
 	_base_cam_fov = camera.fov
+	_base_cam_pos = _solve_telephoto_pose(1.0, 1.0, 0.0)["pos"]
+	camera.position = _base_cam_pos
 
 	hud.bind(self, camera)
 
@@ -176,6 +188,65 @@ func _ready() -> void:
 		start_run(auto_char)
 	else:
 		enter_character_select()
+
+
+## Sets up the telephoto lens helper state (base pitch, near/far, fog and shadow range).
+## Actual camera position is solved by `_solve_telephoto_pose` so ground framing matches
+## the legacy 52° camera at every zoom/pressure state.
+func _setup_telephoto_camera() -> void:
+	if camera == null:
+		return
+	_base_pitch = -camera.rotation.x
+	camera.fov = TELEPHOTO_FOV_DEG
+	camera.near = maxf(camera.near, 0.5)
+	camera.far = maxf(camera.far, 220.0)
+	var k: float = tan(deg_to_rad(LEGACY_FOV_DEG * 0.5)) / tan(deg_to_rad(TELEPHOTO_FOV_DEG * 0.5))
+	var world_env: WorldEnvironment = get_node_or_null("WorldEnvironment")
+	if world_env != null and world_env.environment != null:
+		world_env.environment.fog_density = float(world_env.environment.fog_density) / k
+	var sun: DirectionalLight3D = get_node_or_null("DirectionalLight3D")
+	if sun != null:
+		sun.directional_shadow_max_distance = maxf(sun.directional_shadow_max_distance, 130.0)
+
+
+## Ground Z at the top/bottom screen edges for the legacy 52° camera at a given zoom/pressure.
+func _legacy_ground_bounds(zoom: float, push_zoom: float, pressure: float) -> Vector2:
+	var theta: float = _base_pitch - deg_to_rad(PRESSURE_PITCH_DEG) * pressure
+	var up := Vector3(0.0, cos(theta), -sin(theta))
+	var forward := Vector3(0.0, -sin(theta), -cos(theta))
+	var origin: Vector3 = LEGACY_CAM_POS * (zoom * push_zoom)
+	var fov: float = LEGACY_FOV_DEG * (1.0 + (zoom - 1.0) * LEGACY_FOV_ZOOM_GAIN + LEGACY_PRESSURE_FOV_GAIN * pressure)
+	var th: float = tan(deg_to_rad(fov * 0.5))
+	var dt: Vector3 = up * th + forward
+	var db: Vector3 = -up * th + forward
+	var z_top: float = origin.z + dt.z * (-origin.y / dt.y)
+	var z_bot: float = origin.z + db.z * (-origin.y / db.y)
+	return Vector2(z_top, z_bot)
+
+
+## Solves the telephoto camera pose whose 30° frustum hits the same ground top/bottom Z
+## as the legacy camera, preserving every gameplay/screen boundary while reducing
+## near-vs-far size falloff.
+func _solve_telephoto_pose(zoom: float, push_zoom: float, pressure: float) -> Dictionary:
+	var bounds: Vector2 = _legacy_ground_bounds(zoom, push_zoom, pressure)
+	var z_top: float = bounds.x
+	var z_bot: float = bounds.y
+	var theta: float = _base_pitch - deg_to_rad(PRESSURE_PITCH_DEG) * pressure
+	var s: float = sin(theta)
+	var c: float = cos(theta)
+	var th: float = tan(deg_to_rad(TELEPHOTO_FOV_DEG * 0.5))
+	var dt_y: float = c * th - s
+	var dt_z: float = -s * th - c
+	var db_y: float = -c * th - s
+	var db_z: float = s * th - c
+	var kt: float = -dt_z / dt_y
+	var kb: float = -db_z / db_y
+	var cam_y: float = (z_top - z_bot) / (kt - kb)
+	var cam_z: float = z_top - cam_y * kt
+	return {
+		"pos": Vector3(0.0, cam_y, cam_z),
+		"rot": Vector3(-theta, 0.0, 0.0),
+	}
 
 
 func _resolve_default_layout() -> String:
@@ -441,13 +512,13 @@ func _update_camera(delta: float) -> void:
 	_cam_zoom = lerpf(_cam_zoom, _cam_zoom_target, k)
 	if absf(_cam_zoom - _cam_zoom_target) < 0.0005:
 		_cam_zoom = _cam_zoom_target
-	# Final-boss pressure gently pushes the camera back/top-down; zero in all other states.
+	# Final-boss pressure gently pulls back/tilts; zero in all other states.
 	var push_zoom: float = 1.0 + 0.055 * _pressure_ratio + (0.018 if _pressure_active else 0.0)
-	var zoom_pos: Vector3 = _base_cam_pos * (_cam_zoom * push_zoom)
-	var target_fov: float = _base_cam_fov * (1.0 + (_cam_zoom - 1.0) * 0.45 + 0.03 * _pressure_ratio)
-	var cam_rot: Vector3 = _base_cam_rot + Vector3(deg_to_rad(-1.8) * _pressure_ratio, 0.0, 0.0)
-	if absf(camera.fov - target_fov) > 0.01:
-		camera.fov = target_fov
+	var pose: Dictionary = _solve_telephoto_pose(_cam_zoom, push_zoom, _pressure_ratio)
+	var zoom_pos: Vector3 = pose["pos"]
+	var cam_rot: Vector3 = pose["rot"]
+	if absf(camera.fov - TELEPHOTO_FOV_DEG) > 0.001:
+		camera.fov = TELEPHOTO_FOV_DEG
 	if _shake > 0.0005:
 		_shake_t += delta
 		_shake = max(0.0, _shake - delta * 1.9)
@@ -465,9 +536,11 @@ func _set_camera_zoom_target(zoom: float, snap: bool = false) -> void:
 	_cam_zoom_target = clampf(zoom, 0.8, 1.8)
 	if snap and camera != null:
 		_cam_zoom = _cam_zoom_target
-		camera.position = _base_cam_pos * _cam_zoom
-		camera.fov = _base_cam_fov * (1.0 + (_cam_zoom - 1.0) * 0.45)
-		camera.rotation = _base_cam_rot
+		var push_zoom: float = 1.0 + 0.055 * _pressure_ratio + (0.018 if _pressure_active else 0.0)
+		var pose: Dictionary = _solve_telephoto_pose(_cam_zoom, push_zoom, _pressure_ratio)
+		camera.position = pose["pos"]
+		camera.rotation = pose["rot"]
+		camera.fov = TELEPHOTO_FOV_DEG
 
 
 func get_lane_half_width() -> float:

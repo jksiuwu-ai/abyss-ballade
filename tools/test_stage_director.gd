@@ -121,7 +121,8 @@ func _test_initial_and_continuous_spawns() -> void:
 	_fresh_manual("wanderer")
 	_check(_sd.state == "segment" and _sd.segment_index == 0 and _near(_sd.progress, 0.0), "opening_enters_segment1_immediately", _sd.room_description())
 	_check(_near(_combat.lane_half_width, 6.6, 0.001) and _near(_combat.arena.scale.x, 1.0, 0.001) and _near(_combat._cam_zoom_target, 1.0, 0.001), "opening_arena_width_and_zoom_unchanged")
-	_check(_near(float(_combat.camera.position.y), 17.0, 0.01) and _near(float(_combat.camera.position.z), 11.0, 0.01) and _near(float(_combat.camera.rotation.x), deg_to_rad(-52.3), 0.01) and _near(float(_combat.camera.fov), 52.0, 0.01), "opening_camera_base_pose_fov")
+	var base_pose: Vector3 = _combat._solve_telephoto_pose(1.0, 1.0, 0.0)["pos"]
+	_check(_near(float(_combat.camera.position.y), base_pose.y, 0.01) and _near(float(_combat.camera.position.z), base_pose.z, 0.01) and float(_combat.camera.position.y) > 30.0 and _near(float(_combat.camera.rotation.x), deg_to_rad(-52.3), 0.01) and _near(float(_combat.camera.fov), float(_combat.TELEPHOTO_FOV_DEG), 0.01) and float(_combat.camera.fov) < 35.0, "opening_camera_base_pose_telephoto_fov", "cam=(%.2f,%.2f) fov=%.2f" % [_combat.camera.position.y, _combat.camera.position.z, _combat.camera.fov])
 	_check(_combat.enemies.is_empty() and _combat.boss_enemy == null, "opening_field_empty_before_first_spawn")
 	_check(str(_combat.hud._banner.get("kicker", "")) == "第 1 區段 ／ 共 3 區段" and str(_combat.hud._banner.get("title", "")) == "溺沒之門", "opening_banner_is_segment_not_wave", str(_combat.hud._banner))
 	_check(_named("on_segment_started").size() == 1 and int(_named("on_segment_started")[0].payload.index) == 0 and int(_named("on_segment_started")[0].payload.count) == 3, "on_segment_started_event_emitted")
@@ -538,7 +539,8 @@ func _test_final_boss_push_pressure_and_defeat() -> void:
 	_check(_near(float(_player.position.z), _combat.get_player_min_z(), 0.02) and float(_player.position.z) > base_min_z, "player_z_clamped_by_pressure_zone", "player_z=%.2f min_z=%.2f" % [_player.position.z, _combat.get_player_min_z()])
 	# Camera pushed back/tilted while pressure active.
 	_combat._update_camera(0.5)
-	_check(float(_combat.camera.position.y) > 17.0 * 1.30 + 0.2 and float(_combat.camera.rotation.x) < float(_combat._base_cam_rot.x) - 0.01 and float(_combat.camera.fov) > 52.0 * (1.0 + 0.30 * 0.45), "camera_pushed_back_and_tilted_under_pressure", "cam_y=%.2f rot_x=%.3f fov=%.2f" % [_combat.camera.position.y, _combat.camera.rotation.x, _combat.camera.fov])
+	var zoom_pose: Vector3 = _combat._solve_telephoto_pose(1.30, 1.0, 0.0)["pos"]
+	_check(float(_combat.camera.position.y) > zoom_pose.y + 0.2 and float(_combat.camera.rotation.x) < float(_combat._base_cam_rot.x) - 0.01 and _near(float(_combat.camera.fov), float(_combat.TELEPHOTO_FOV_DEG), 0.05), "camera_pushed_back_and_tilted_under_pressure", "cam_y=%.2f rot_x=%.3f fov=%.2f" % [_combat.camera.position.y, _combat.camera.rotation.x, _combat.camera.fov])
 	# Continuous pressure ticks (normal damage path; not instant death).
 	_player.debug_invincible = false
 	_combat.debug_invincible = false
@@ -596,7 +598,8 @@ func _test_victory_and_restart_reset() -> void:
 	_events.clear()
 	_check(_sd.state == "segment" and _sd.segment_index == 0 and _near(_sd.progress, 0.0) and _near(_sd.time_progress, 0.0) and _near(_sd.kill_progress_bonus, 0.0) and _near(_sd.segment_elapsed, 0.0) and _near(_sd.total_run_time, 0.0), "restart_resets_director_state_progress_and_counters")
 	_check(_near(_sd.arena_multiplier, 1.0, 0.001) and _near(_sd.arena_half_width, 6.6, 0.001) and _near(_combat.lane_half_width, 6.6, 0.001) and _near(_combat.arena.scale.x, 1.0, 0.001), "restart_restores_segment1_arena_width")
-	_check(_near(_combat._cam_zoom_target, 1.0, 0.001) and _near(_combat._cam_zoom, 1.0, 0.001) and _near(float(_combat.camera.position.y), 17.0, 0.02) and _near(float(_combat.camera.position.z), 11.0, 0.02) and _near(float(_combat.camera.fov), 52.0, 0.02), "restart_restores_camera_framing")
+	var base_pose_restart: Vector3 = _combat._solve_telephoto_pose(1.0, 1.0, 0.0)["pos"]
+	_check(_near(_combat._cam_zoom_target, 1.0, 0.001) and _near(_combat._cam_zoom, 1.0, 0.001) and _near(float(_combat.camera.position.y), base_pose_restart.y, 0.02) and _near(float(_combat.camera.position.z), base_pose_restart.z, 0.02) and _near(float(_combat.camera.fov), float(_combat.TELEPHOTO_FOV_DEG), 0.02), "restart_restores_camera_framing")
 	_check(_combat.enemies.is_empty() and _combat.boss_enemy == null and _sd.boss_enemy == null and not _sd.boss_spawned and _sd.boss_is_final == false, "restart_clears_enemies_and_boss_state")
 	_check(_near(float(_combat.get_player_min_z()), float(Data.PLAYER_ZONE_MIN_Z), 0.001) and not _sd.pressure_started and not _combat._pressure_line.visible and not _sd.reactor_drop_pending and not _sd.reactor_drop_ready_to_collect and _sd._formation_queue.is_empty(), "restart_resets_pressure_reactor_and_spawn_queues")
 	_check(_combat.score == 0 and _near(_combat.elapsed, 0.0) and _combat.kills == 0 and _combat.last_settlement.is_empty() and not bool(_combat._end_saved) and _near(float(_player.hp), float(_player.max_hp)), "restart_resets_score_run_tally_and_settlement")
