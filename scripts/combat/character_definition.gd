@@ -9,6 +9,7 @@ var tagline: String = ""
 var rules_text: String = ""
 var color: Color = Color("#5cf5e6")
 var starting_ball_id: String = "serrated"
+var model_id: String = "orbwarden"
 
 # Six attributes (baseline 5 = Wanderer averages)
 var endurance: int = 5
@@ -35,6 +36,7 @@ static func from_dict(data: Dictionary) -> CharacterDefinition:
 	c.rules_text = str(data.get("rules_text", ""))
 	c.color = data.get("color", c.color)
 	c.starting_ball_id = str(data.get("starting_ball_id", "serrated"))
+	c.model_id = str(data.get("model_id", "orbwarden"))
 	c.endurance = int(data.get("endurance", 5))
 	c.strength = int(data.get("strength", 5))
 	c.leadership = int(data.get("leadership", 5))

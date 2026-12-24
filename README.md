@@ -3,6 +3,8 @@
 Godot 4.8、100% GDScript、Compatibility renderer。原創 low-poly 3D 美術 + 程式生成 pixel 貼圖；
 **目前進度：Phase 5（金幣 / 材料碎片 / 回血掉落、`user://abyss_profile.json` 永續檔案、Forge Workshop 永續升級、正式結算頁、F1–F5 debug 鍵）+ Web 雙虛擬操控桿（左下 MOVE / 右下 AIM / FIRE）+ 全戰場移動範圍 — Phase 1–5 全部完成**。Phase 1 核心操作 / 波池、Phase 2 角色 / 屬性 / 升級系統、Phase 3 敵人 / 編隊 / 6 關卡 / 三階段 Boss、Phase 4 Fusion Reactor / 6 融合波 / Fission / APEX Evolution 已完成；已 commit 並 push 到 `main`（`f8efc64`），Web build 已部署到 GitHub Pages（`gh-pages` commit `761b5c4`）。
 
+> **本地最新（未 commit / 未 push / 未部署）**：首個角色已換成 **VESPER**（圖片參考嘅黑紫長髮小惡魔魔女造型，內部 id 仍保留 `"wanderer"`；100% 原創 procedural 3D 模型）+ 任何時候面向瞄準方向。下面「VESPER 角色替換」一節有完整說明；GitHub Pages live build 仍然係全戰場移動版本（`gh-pages` `761b5c4`）。
+
 ## 立即試玩（Web / Phase 5 + 雙操控桿 + 全戰場移動）
 
 ### **https://jksiuwu-ai.github.io/abyss-ballade/**
@@ -24,7 +26,7 @@ Godot 4.8、100% GDScript、Compatibility renderer。原創 low-poly 3D 美術 +
 | `W A S D` / 方向鍵 / 手掣左搖桿 / Web 左下虛擬操控桿 | 喺 **全個戰場**自由 2D 移動（X = 通道左右，到 lane 邊界減 0.55u；Z = -12.8（閘門前）至 6.1（底部 miss line），Boss 擴闊場地會跟隨加闊 X） |
 | 滑鼠 / 手掣右搖桿 / Web 右下 **AIM / FIRE** 虛擬操控桿 | 瞄準（限制喺前方 ±72° 錐形，永遠唔會向後）；Web 右桿拖動方向即係射擊方向 |
 | `F` | 開關 Autofire（預設 ON）；關閉時按住滑鼠左鍵 / 手掣 A 或 RT 才發射。Rapidist 強制 LOCKED ON，`F` 無效 |
-| `1` `2` `3` / 點擊卡片 | 角色選擇畫面揀 WANDERER / RAPIDIST / PIERCER；升級 draft 時揀卡 |
+| `1` `2` `3` / 點擊卡片 | 角色選擇畫面揀 VESPER（內部 id `wanderer`）/ RAPIDIST / PIERCER；升級 draft 時揀卡 |
 | `R`（draft 中） | Reroll 當前 3 張卡（每局首 2 次免費，之後 15 / 30 / 45… gold） |
 | `B`（draft 中） | 進入 / 取消 Banish 模式；再點卡片或按 `1` `2` `3` 永久 ban 走該 item（每局 2 次） |
 | `S`（draft 中） | Skip 今次升級：+10 gold、回復 12% Max HP |
@@ -54,6 +56,21 @@ Godot 4.8、100% GDScript、Compatibility renderer。原創 low-poly 3D 美術 +
   - Web 左 MOVE 桿 / 右 AIM 桿、鍵盤、手掣全部套用同一組 bounds。
 - 敵人唔再被舊玩家區界線限制：`ENEMY_ZONE_MIN_Z = -14.1`、`ENEMY_ZONE_MAX_Z = 6.6`；敵人會由全場任何位置追擊玩家、唔會因為玩家走上上方而瞬間被拉去玩家前面；分離、分裂子體、Boss / Sporevent 召喚同 `spawn_enemy_at` 全部 clamp 到全場 bounds。
 - 原有前方 ±72° 瞄準錐形不變；企近閘門時虛線瞄準預覽會即時在頂閘反彈。
+
+### VESPER 角色替換（本地最新，未部署）
+
+- **首位角色 VESPER（內部 id 仍係 `wanderer`）**：造型參考你提供嘅圖片（背向鏡頭、Q 版黑紫長髮小惡魔魔女），但**唔用外部圖片 / 素材**，全部喺 `player.gd._build_vesper_model()` 用 `PixelArt` primitives + runtime 生成幾何 / 材質砌成原創 low-poly 3D 模型：
+  - 近黑長髮 + 紫色挑染（髮冠 sheen、後髮多束尖尾髮束、側髮束、瀏海）、頭頂左右彎曲紫角（三段漸細，角尖發光）、蒼白膚色（頭、肩、手臂、大腿）。
+  - 深紫哥德洋裝（多層傘裙、淺紫荷葉邊、背後裙片 + 紫晶紋章、黑馬甲 + 背後交叉綁帶、泡泡袖、胸前小蝴蝶結）、腰後大蝴蝶結（黑紫緞帶 + 紫晶寶石，著喺長髮上面）、黑色過膝襪 + 短靴（紫色滾邊）。
+  - 一對蝙蝠翼：runtime 三角化 + 擠出嘅雙面薄膜（外膜深紫、內膜亮紫）、翼骨、手腕紫晶同爪；idle / 移動 / Nova 時有拍翼動畫。
+  - 右手黑色法杖（杖身、底座尖刺、紫色纏帶、小緞帶、暗金屬圓環 + 彎月爪 + 杖頂尖飾）托住明亮粉紫水晶寶珠；`StaffLight` 紫光 + `LanternGlow` 紫色 aura 跟隨角色面向旋轉。
+  - 法杖寶珠 / 光暈 / 燈光顏色全部由 `_apply_model()` 切換；`CatchRing` 維持平放喺地面唔跟 yaw 轉，但主色變紫。
+- **保留相容性**：`wanderer` id、6 屬性 5/5/5/5/5/5、起始 Serrated、所有 Phase 1–5 數值 / 平衡 / 事件 / 掉落不變。`CharacterDefinition` 新增 `model_id`；`CHARACTER_DEFS["wanderer"]["model_id"] = "vesper"`，Rapidist / Piercer 沿用原本燈籠守衛 3D 模型（`orbwarden`）。`display_name = "VESPER"`、`tagline = "TWILIGHT HEXER"`、卡片主色紫 `#c46bff`。
+- **面向瞄準方向（任何時候跟 aim）**：`FacingRoot` 只負責 Y yaw，`ModelPivot` 保留原本 bob / lean / scale / cast / 死亡動畫；目標 yaw = `atan2(-aim_dir.x, -aim_dir.y)`（模型 local forward = `-Z`，aim 前方 = `(0,-1)` → yaw 0），用 `lerp_angle` exponential smoothing（`FACING_TURN_SPEED 15`）同 shortest arc，所以左轉右轉都經前方、唔會向後扭。
+  - 瞄準仍然只可以喺既有 **±72° 前方錐形**內（`AIM_MAX_ANGLE_DEG 72` 不變）；鍵盤 / 滑鼠 / 手掣右搖桿 / Web 右下 AIM 桿全部共用 `aim_dir`，角色移動、停下、Autofire ON/OFF、Nova 時都會面向當前 aim；Web touch 放手鎖定方向後照樣保持面向。
+  - 移動 lean 改為喺角色面向座標系分解：向住面向方向行 = 前傾，側移 = 側傾；長髮 / 蝴蝶結有轉向慣性擺動。
+  - `reset_for_run()` 會按 `combat.character.model_id` 切換模型、重設 yaw / 燈光 / 動作，亦會 kill 舊死亡 tween；死亡後 `_process` 停止轉向、`CatchRing` 隱藏。
+- **QA / 測試**：新增 `tools/test_vesper_facing.gd`（114 checks）同 rendered `tools/qa_vesper.gd`（13 張截圖：角色選擇 VESPER 卡、實戰 idle / 右 / 左 / 斜向、Web 雙桿、近鏡後 / 側 / 前 / 轉向 / Nova、Rapidist 舊模型對照）。
 
 ### 已實作（Phase 5）
 
@@ -199,7 +216,7 @@ Godot 4.8、100% GDScript、Compatibility renderer。原創 low-poly 3D 美術 +
 ### 已實作（Phase 2）
 
 - **3 個原創角色**（`CharacterDefinition`，`CHARACTER_DEFS`）：
-  - **WANDERER**：六屬性 5 / 5 / 5 / 5 / 5 / 5，平衡型，起始特殊波 **SERRATED**。
+  - **VESPER**（內部 id `wanderer`；原 WANDERER，本地最新替換成黑紫小惡魔魔女 3D 造型）：六屬性 5 / 5 / 5 / 5 / 5 / 5，平衡型，起始特殊波 **SERRATED**。
   - **RAPIDIST**：End 4 / Str 4 / Ldr 5 / Spd 6 / Dex 5 / Int 5；起始 **EMBER**；fire interval ×0.50、damage ×0.75、Autofire 強制 ON 且 `F` 無法關閉、無視射擊移動減速、±5° 瞄準擴散。
   - **PIERCER**：End 5 / Str 6 / Ldr 6 / Spd 5 / Dex 4 / Int 6；起始 **VENOM**；所有波穿刺敵人直到撞牆、damage ×0.85。
 - **6 屬性 → 衍生數值**（`PlayerStats.recalculate()`，全部常數在 `CombatData`）：
@@ -299,7 +316,7 @@ scripts/combat/
   combat_data.gd              [新→改] 所有數值：Phase 1 球定義、Phase 2 角色 / 6 屬性公式 / 10 被動 / EFFECT_PARAMS / draft 經濟常數、Phase 3/4 敵人 / 關卡 / 6 融合配方 / 融合波定義 / evolved 常數、Phase 5 PROFILE_PATH / CURRENCY_IDS / META_UPGRADE_DEFS / DROP_* / DEBUG_* 常數 + 9 種敵人 drops 表
   ball_definition.gd          [新] class_name BallDefinition（effects / level_notes）
   ball_instance.gd            [新] class_name BallInstance（fusion / evolved / APEX 傷害、速度、reload multiplier）
-  character_definition.gd     [新] class_name CharacterDefinition
+  character_definition.gd     [新→改] class_name CharacterDefinition（本地最新加 model_id）
   passive_definition.gd       [新] class_name PassiveDefinition（modifiers / effects / upgrade_texts）
   passive_instance.gd         [新] class_name PassiveInstance
   player_stats.gd              [新→改] class_name PlayerStats.recalculate(character, passives, permanent_bonuses)；Phase 5 第 5 步套用永久加成（max_hp_add / damage_mult / pickup_radius_add / gold_find_mult / xp_gain_mult / reroll_free_add / damage_taken_mult）
@@ -316,7 +333,7 @@ scripts/combat/
   combat_input.gd             [新] runtime InputMap actions
   ball_pool.gd                [新] class_name BallPool（小波池 / 特殊欄、launch priority、catch/reload、通用 consume/cooldown、temporary brood balls、HUD view）
   ball.gd                     [改] 只做 XZ 物理 + 視覺 + callbacks（無 effect hardcode）；Phase 4 fusion ring / APEX 金色環
-  player.gd                   [改] 2D X/Z 移動、瞄準、射擊減速、Rapidist autofire lock / ignore slow、apply_damage 回傳實際傷害、reset_for_run；Phase 5 debug_invincible（F4）
+  player.gd                   [改] 2D X/Z 移動、瞄準、射擊減速、Rapidist autofire lock / ignore slow、apply_damage 回傳實際傷害、reset_for_run；Phase 5 debug_invincible（F4）；本地最新：FacingRoot 面向 aim（±72° 錐形內）+ VESPER procedural 3D 模型 + 舊 Orbwarden 模型切換
   enemy.gd                    [改] Phase 3：EnemyDefinition 驅動、melee/ranged/spawner/boss AI、分裂/召喚、3 階段 Boss、新原創模型、DamageInfo + status API
   combat_scene.gd             [改] Phase 3/4：StageDirector / projectile manager、動態 lane_half_width + arena 擴闊、鏡頭 zoom/framing、Boss phase handler、統一 damage_player_info / Nova DamageInfo、fusion_manager；Phase 5：profile_manager / _permanent_bonuses / _settle_run / last_settlement / handle_debug_action（F1–F5）/ _debug_clear_wave
   hud.gd                      [改] Phase 2 overlays / panels + Phase 3 Boss 血條 + Phase 4 Fusion Reactor overlay、APEX / fusion badge；Phase 5：角色選擇 profile strip + Forge Workshop 按鈕、Workshop overlay、正式結算頁、gold / mats / heal pickup pulse、Workshop / F1–F5 / T 鍵 input routing
@@ -336,13 +353,15 @@ tools/
   qa_web_aim_joystick.gd      [新] rendered QA 截圖工具（Web 雙桿 idle / 同時拖動 / 左移動右瞄準）
   test_arena_bounds.gd        [新] 全戰場移動 gate（29 checks：角色 top/bottom/wide X bounds、擴闊場、敵人全場追擊 / 分離 / 召喚 / 分裂位置、頂部掉落 / 瞄準預覽）
   qa_full_arena.gd            [新] rendered QA 截圖工具（角色企近閘門頂部 / 左邊界中段 / 右下底角）
+  test_vesper_facing.gd       [新] VESPER 模型 / 面向 gate（114 checks：角色資料、model_id、模型部件 / 配色 / 材質、只顯示對應模型、yaw 平滑 / shortest arc / ±72° clamp、Web 右桿面向、側移 lean、Rapidist / Piercer 舊模型照跟 aim、reset / 死亡凍結 / 死亡 tween 清理、受擊閃白）
+  qa_vesper.gd                [新] rendered QA 截圖工具（VESPER 角色選擇、實戰 idle / 左右 / 斜向瞄準、Web 雙桿、模型近鏡後 / 側 / 前 / 左右面向 / Nova、Rapidist 舊模型對照）
   input_melee_test.gd         [改] 停用 pool 後測鍵盤 / 近戰
   playtest.gd                 [改] 輕量 autoplay smoke
   capture.gd, states.gd       [改] 舊截圖 / 狀態（Boss、Nova、Game Over、restart）工具
 docs/                         README 截圖
 ```
 
-主場景結構不變：`CombatScene → WorldEnvironment / DirectionalLight3D / Camera3D / Arena / Player / Enemies / Balls / Effects / HUD (CanvasLayer)`。正常開啟主場景會先顯示角色選擇（暫停狀態）；用 `--script` 執行 QA / 測試工具會自動以 Wanderer 開始，亦可用 `-- --character=rapidist|piercer` 指定。
+主場景結構不變：`CombatScene → WorldEnvironment / DirectionalLight3D / Camera3D / Arena / Player / Enemies / Balls / Effects / HUD (CanvasLayer)`。正常開啟主場景會先顯示角色選擇（暫停狀態）；用 `--script` 執行 QA / 測試工具會自動以 VESPER（內部 id `wanderer`）開始，亦可用 `-- --character=rapidist|piercer` 指定。
 
 ## 驗證（實際跑過）
 
@@ -370,6 +389,9 @@ $godot = "D:\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe"
 # 全戰場移動 gate（headless；29 checks）
 & $godot --headless --path . --script res://tools/test_arena_bounds.gd
 
+# VESPER 模型 / 面向 aim gate（headless；114 checks）
+& $godot --headless --path . --script res://tools/test_vesper_facing.gd
+
 # 輕量 autoplay smoke（16s game time，非完整通關 bot）
 & $godot --headless --path . --script res://tools/playtest.gd -- --duration=16 --speed=2
 
@@ -395,11 +417,21 @@ $godot = "D:\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe"
 # 全戰場移動 rendered 截圖（頂部閘門 / 左邊界 / 右下底角）
 & $godot --path . --script res://tools/qa_full_arena.gd -- C:\temp\qa_full_arena
 
+# VESPER rendered 截圖（角色選擇、實戰瞄準面向、Web 雙桿、模型近鏡）
+& $godot --path . --script res://tools/qa_vesper.gd -- C:\temp\qa_vesper
+
 # 正常啟動（唔用 --script）仍然會停喺角色選擇畫面；可用 -- --profile=<path> 指定 profile JSON
 ```
 
 已觀察結果：
-- `tools/test_phase1.gd`：**PASS 46 / FAIL 0**（Wanderer baseline 數值與 Phase 1 完全一致；起始負載改為單一 Serrated + 3 個空槽）。
+- `tools/test_phase1.gd`：**PASS 46 / FAIL 0**（VESPER 沿用原 Wanderer 數值 / Phase 1 完全一致；起始負載為單一 Serrated + 3 個空槽）。
+- `tools/test_vesper_facing.gd`：**PASS 114 / FAIL 0**，覆蓋：
+  - 角色資料：`CHARACTER_IDS` / `DEFAULT_CHARACTER_ID` 不變、`wanderer` → `display_name VESPER` / `tagline TWILIGHT HEXER` / 紫色卡面 / `model_id "vesper"`、6 屬性 5×6 / Serrated starter / 中性 traits / 衍生數值（100 HP、18 dmg、7.2 移速、0.58 interval）不變；Rapidist / Piercer 資料與 `model_id "orbwarden"` 不變。
+  - 模型：138 個 procedural mesh、57 個必要部件節點齊全（HairPivot / HairCap / 5 束尖尾髮束 / 4 條紫挑染 / 髮冠 sheen / 左右角三段 / 左右蝙蝠翼 membrane + inner + wrist + claw / 腰後蝴蝶結 + 寶石 + 尾帶 / 裙 + 荷葉邊 + 裙片 + 馬甲 + 上身 / 襪 + 靴 / 法杖 + 圓環 + 彎月爪 + 尖飾 + 寶珠 + glow）；髮色近黑、副髮束偏紫、挑染自發光紫、膚色蒼白自發光、裙深紫、荷葉邊亮紫、角尖紫光、翼膜雙面 runtime 擠出、法杖寶珠粉紫高光、燈光紫色、每個實體 mesh 有材質；`wanderer` 只顯示 Vesper group、Rapidist / Piercer 只顯示舊 Orbwarden group 並還原 teal 燈 / accent / 寶珠。
+  - 面向：初始 yaw 0；右 aim clamp 到 −72°、單 frame 只轉一部分（平滑）、0.96s 內收斂到目標、`FacingRoot` forward 對齊 aim；由右轉左經 0°（shortest arc、無繞後）、每 frame 最大步幅 < 40°；對角 ±30°、向前、向後拖（clamp ±72°）全部對齊；`FacingRoot` 只轉 Y、Player root 與 pivot yaw 保持 0。
+  - Web 實 frame：右 AIM 桿 → `aim_dir` (0.951, −0.309)、角色面向右；拖到左 → 面向左；放手 touch 鎖定、Autofire OFF 下 idle 唔射擊但面向保持；左 MOVE 桿移動 0.95u 時面向仍跟 aim；向上拖回前方面向 0°。
+  - 側移 / lean：向 72° 面向方向前行 = 前傾（lean_x ≈ −6、lean_z 細）；世界向上移動 = 模型座標側移（lean_z ≈ +8.5）；pivot 無 yaw lean、面向不被移動搶走。
+  - 切換 / reset / 死亡：reset 清零 yaw / 目標 / 轉速 / root rotation / pivot pose / scale / 寶珠位置 / 燈光能量 / 翼 rest pose；Rapidist 同 Piercer 用舊模型照樣面向右 / 左 aim；死亡後 `CatchRing` 隱藏、面向凍結（即使 aim 改變）、舊 tween 照常倒下；同一場景 restart 會 restore alive / visible / facing 並 kill 舊 death tween（0.3s 後 pivot z = 0）；Vesper 受擊扣血、所有部件用 hit flash material override、flash 完恢復 base material。
 - `tools/test_phase2.gd`：**PASS 166 / FAIL 0**，覆蓋：
   - 3 角色 catalog、8 特殊波 / 10 被動 / effect ID 對應、等級文字含數字、每級 +35% 傷害。
   - 6 屬性公式、3 角色實際數值 / 特性（Rapidist 實測 fire interval 0.29、damage 12、F 鍵無法關 Autofire、射擊減速 ratio ≈1.0、24 次發射最大 spread 4.7° 內；Piercer 起始 Venom、穿刺 return pass、damage 12.75 = 17×0.75）。
@@ -457,12 +489,14 @@ $godot = "D:\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe"
   - `08_debug_miniboss_invincible.png`：`INVINCIBLE ON` 浮字 + 前方 `DEBUG MINI-BOSS` 強化 Brute（HP 259）已召喚。
 - **Web 右下 AIM / FIRE 操控桿**：`tools/test_web_joystick.gd` → **PASS 43 / FAIL 0**（Web layout 避位、左右桿多點觸控獨立、touch 放手保留方向、player 瞄準 / preview / ±72° clamp、滑鼠拖桿、Autofire OFF 按住右桿射擊、deadzone、pause / start_run reset）；`tools/qa_web_aim_joystick.gd` rendered 3 張圖（idle / 同時拖動 / 左移動右瞄準）已目視檢查；本地 Web export 後用瀏覽器 mouse drag 右桿實測，knob 移動 + 虛線瞄準方向即時跟隨，放開回中，無 console error。
 - **全戰場移動**：`tools/test_arena_bounds.gd` → **PASS 29 / FAIL 0**（玩家可到 z -12.8 閘門前與 z 6.1 底線、X ±3.95 / 擴闊 ±5.15；敵人全場追擊唔再被舊玩家區 snap、敵人上下邊界、分離保持喺玩家所在另一端、分裂子體 / Boss 召喚 / `spawn_enemy_at` 全場 clamp、頂部拾取 XP 同頂牆瞄準反彈）；`tools/qa_full_arena.gd` rendered 3 張圖已目視檢查（頂部閘門 / 左邊界 / 右下底角）。
-- Headless `--import` 無 parse error；Phase 5 改動後 `test_phase1..4` 重跑仍然 **46 / 166 / 116 / 130 全過**；Web 操控桿改動後 `test_phase1..5`、`test_web_joystick`、`test_arena_bounds`、`input_melee_test` 全部重跑通過。
+- **VESPER 角色替換 + 面向 aim**：`tools/test_vesper_facing.gd` → **PASS 114 / FAIL 0**（見上）；`tools/qa_vesper.gd` rendered 13 張圖（`01_character_select_vesper` VESPER 紫色卡、`02`–`05` 實戰向前 / 右 / 左 / 斜向面向、`06_web_dual_sticks_aim_right` Web 雙桿、`07`–`12` 近鏡後 3/4 / 正後 / 前 3/4 / 右面向 / 左面向 / Nova、`13_rapidist_legacy_rear_3q` 舊 Orbwarden 模型對照）已目視檢查：黑紫長髮挑染、紫角、蝙蝠翼、哥德紫裙荷葉邊、腰後蝴蝶結 + 紫晶、黑襪短靴、黑法杖粉紫寶珠清晰可辨；面向右 / 左時模型確實轉向、CatchRing 保持平放；Rapidist 舊模型 + teal 法杖 / 琥珀燈籠外觀正常；無 script error。
+- Headless `--import` 無 parse error；VESPER 改動後 `test_phase1..5`（**46 / 166 / 116 / 130 / 217**）、`test_web_joystick`（**43**）、`test_arena_bounds`（**29**）、`test_vesper_facing`（**114**）、`input_melee_test`、`playtest.gd --duration=16 --speed=2`（`PLAYTEST_RESULT time=16.0 state=playing hp=100 fired=16 catches=4 misses=9 kills=9 active=3`）全部重跑通過。
 - 未做完整 6 分鐘 / 全波自動 bot 通關（依照要求只用 targeted tests + 輕量 smoke）。
 
 ## 未完成 / 已知限制（Phase 5 之後）
 
 - **已部署**：Phase 1–5 + Web 雙操控桿 + 全戰場移動已 commit / push 到 `main`（`f8efc64`）；GitHub Pages build 已由 `gh-pages` commit `761b5c4` 部署，live URL 已確認更新（`index.pck` 422,232 bytes；瀏覽器實測角色選擇、開始遊戲、拖動右下 AIM / FIRE 桿轉向、拖動左下 MOVE 桿可由底部一路行到閘門頂部）。
+- **本地未部署（VESPER）**：VESPER 角色替換 + 面向 aim 改動只喺本地 worktree（未 commit / 未 push / 未重新 export / 未更新 `gh-pages`）；live Pages 仍然顯示舊 WANDERER 造型，亦未有面向 aim。確定要上線時再 commit、push、export Web 同部署。
 - Profile 係單一本地 JSON（`user://abyss_profile.json`）：未有雲端同步、多存檔位、匯出 / 匯入或者重置存檔 UI。`--script` 工具預設用 in-memory sandbox profile；正常啟動或 `-- --profile=<path>` 先會讀寫磁碟。
 - 只有 victory / game over 會結算入帳；暫停選單或戰鬥中按 `R` 重開 = 放棄今局（唔會入帳、唔計 runs）。結算後冇「復活」或返回角色選擇嘅專用按鈕（`R` 直接同角色重開，或關遊戲）。
 - 金幣只係局內貨幣（draft reroll / skip 用）；未用完嘅 gold 完局每 5 轉 1 aether，未有金幣商店。所有敵人 / 關卡 / 掉落 / 升級 / 結算文案改動要同時更新 `combat_data.gd` 對應表同 gate tests。

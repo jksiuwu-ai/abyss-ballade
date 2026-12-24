@@ -1,7 +1,11 @@
 extends Node3D
-## ABYSS BALLADE - Orbwarden. Moves freely in the lower battle zone (X/Z), aims with
-## mouse or right stick inside a forward cone, toggles autofire, catches returning balls
-## with the rune ring and can release the original Nova Ward pulse.
+## ABYSS BALLADE - playable warden rig. Moves freely across the whole battlefield (X/Z),
+## aims with mouse / right stick / web aim stick inside a forward cone, toggles autofire,
+## catches returning balls with the rune ring and can release the original Nova Ward pulse.
+## The first character (VESPER, internal id "wanderer") is an original procedural 3D
+## demon-girl model (black-violet hair, purple horns, bat wings, gothic dress, black staff
+## with a violet orb), rebuilt from PixelArt primitives with no external assets. The model
+## turns smoothly to face the current aim direction at all times.
 
 const PixelArt = preload("res://scripts/combat/pixel_art.gd")
 const Data = preload("res://scripts/combat/combat_data.gd")
@@ -12,6 +16,14 @@ const NOVA_COOLDOWN := 7.0
 const NOVA_DAMAGE := 26.0
 const NOVA_RADIUS := 4.8
 const INVULN_TIME := 0.62
+const BASE_PIVOT_SCALE := 1.08
+
+const MODEL_VESPER := "vesper"
+const MODEL_ORBWARDEN := "orbwarden"
+const FACING_TURN_SPEED := 15.0
+const VESPER_ACCENT := Color("#c46bff")
+const VESPER_STAFF_LIGHT := Color("#cf86ff")
+const VESPER_AURA_LIGHT := Color("#8d6bff")
 
 var combat: Node = null
 
@@ -31,6 +43,29 @@ var aim_preview_points: PackedVector2Array = PackedVector2Array()
 var move_input: Vector2 = Vector2.ZERO
 var moving_amount: float = 0.0
 var firing_slow_active: bool = false
+
+# Visual rig / aim facing state
+var model_id: String = MODEL_VESPER
+var _facing_root: Node3D
+var _facing_yaw: float = 0.0
+var _facing_target_yaw: float = 0.0
+var _facing_turn_vel: float = 0.0
+var _vesper_group: Node3D
+var _legacy_group: Node3D
+var _vesper_orb: MeshInstance3D
+var _legacy_orb: MeshInstance3D
+var _wing_l: Node3D
+var _wing_r: Node3D
+var _hair_pivot: Node3D
+var _ribbon_pivot: Node3D
+var _staff_orb_home: Vector3 = Vector3(-0.68, 2.78, 0.15)
+var _staff_orb_pulse: float = 0.86
+var _staff_glow_color: Color = Color(0.42, 0.96, 0.9)
+var _staff_glow_base_alpha: float = 0.25
+var _staff_light_base_energy: float = 0.58
+var _lantern_light_base_energy: float = 0.96
+var _accent: Color = TEAL
+var _death_tween: Tween = null
 
 var _pivot: Node3D
 var _staff_orb: MeshInstance3D
@@ -74,6 +109,19 @@ func _part(parent: Node, mesh: Mesh, mat: Material, pos: Vector3, rot: Vector3 =
 	return mi
 
 
+func _glow_quad(parent: Node, nm: String, size: float, pos: Vector3, mat: StandardMaterial3D) -> MeshInstance3D:
+	var q := MeshInstance3D.new()
+	q.name = nm
+	var qm := QuadMesh.new()
+	qm.size = Vector2(size, size)
+	qm.material = mat
+	q.mesh = qm
+	q.position = pos
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(q)
+	return q
+
+
 func _billboard_glow(parent: Node, pos: Vector3, color: Color, size: float, billboard: bool = true) -> MeshInstance3D:
 	var mat := PixelArt.glow_material("glow_soft", color, {"vertex_color": false, "billboard": billboard, "mipmaps": false})
 	var mesh := QuadMesh.new()
@@ -88,18 +136,223 @@ func _billboard_glow(parent: Node, pos: Vector3, color: Color, size: float, bill
 	return mi
 
 
+## Tapered cylinder between two 3D points (arms, limbs).
+func _limb(parent: Node, a: Vector3, b: Vector3, r_a: float, r_b: float, mat: Material, radial: int = 6) -> MeshInstance3D:
+	var d: Vector3 = b - a
+	var ln: float = d.length()
+	if ln < 0.0001:
+		return null
+	var mi := _part(parent, PixelArt.cylinder(r_b, r_a, ln, radial), mat, (a + b) * 0.5)
+	var dir: Vector3 = d / ln
+	var up := Vector3.UP
+	var axis: Vector3 = up.cross(dir)
+	if axis.length() > 0.00001:
+		mi.quaternion = Quaternion(axis.normalized(), acos(clampf(up.dot(dir), -1.0, 1.0)))
+	elif up.dot(dir) < 0.0:
+		mi.rotation_degrees = Vector3(180, 0, 0)
+	return mi
+
+
+## Tapered hair / ribbon strand helper (wide at +Y top, narrow at -Y tip).
+func _strand(parent: Node, top_r: float, bottom_r: float, length: float, mat: Material, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO, radial: int = 5, nm: String = "") -> MeshInstance3D:
+	var mi := _part(parent, PixelArt.cylinder(top_r, bottom_r, length, radial), mat, pos)
+	mi.rotation_degrees = rot_deg
+	if nm != "":
+		mi.name = nm
+	return mi
+
+
+## Thin 2D bone (in the local XY plane) used for wing fingers.
+func _bone2d(parent: Node, a: Vector2, b: Vector2, radius: float, mat: Material, z: float) -> MeshInstance3D:
+	var d: Vector2 = b - a
+	var ln: float = d.length()
+	var mi := _part(parent, PixelArt.cylinder(radius * 0.82, radius, ln, 5), mat, Vector3((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, z))
+	mi.rotation_degrees = Vector3(0, 0, rad_to_deg(atan2(-d.x, d.y)))
+	mi.name = "Bone"
+	return mi
+
+
+## Extrudes a 2D polygon (XY) into a thin prism with flat normals + tiled UVs.
+## Used for the original bat-wing membranes (concave polygons triangulated at runtime).
+func _poly_prism(points: PackedVector2Array, thickness: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n: int = points.size()
+	var area2: float = 0.0
+	var min_x: float = points[0].x
+	var min_y: float = points[0].y
+	for i in n:
+		var p: Vector2 = points[i]
+		var q: Vector2 = points[(i + 1) % n]
+		area2 += p.x * q.y - q.x * p.y
+		min_x = minf(min_x, p.x)
+		min_y = minf(min_y, p.y)
+	var half: float = thickness * 0.5
+	var tris: PackedInt32Array = Geometry2D.triangulate_polygon(points)
+	if tris.is_empty():
+		for i in range(1, n - 1):
+			tris.append(0)
+			tris.append(i)
+			tris.append(i + 1)
+	for ti in range(0, tris.size(), 3):
+		var a: Vector2 = points[tris[ti]]
+		var b: Vector2 = points[tris[ti + 1]]
+		var c: Vector2 = points[tris[ti + 2]]
+		# front (+Z) face
+		st.set_normal(Vector3(0, 0, 1))
+		for v in [a, b, c]:
+			st.set_uv((v - Vector2(min_x, min_y)) * 1.7)
+			st.add_vertex(Vector3(v.x, v.y, half))
+		# back (-Z) face
+		st.set_normal(Vector3(0, 0, -1))
+		for v in [a, c, b]:
+			st.set_uv((v - Vector2(min_x, min_y)) * 1.7)
+			st.add_vertex(Vector3(v.x, v.y, -half))
+	# side walls so the membrane keeps its thickness from every angle
+	for i in n:
+		var a2: Vector2 = points[i]
+		var b2: Vector2 = points[(i + 1) % n]
+		var e: Vector2 = b2 - a2
+		var el: float = e.length()
+		if el < 0.00001:
+			continue
+		var n2: Vector2 = Vector2(e.y, -e.x) / el if area2 > 0.0 else Vector2(-e.y, e.x) / el
+		var nrm := Vector3(n2.x, n2.y, 0.0)
+		st.set_normal(nrm)
+		st.set_uv(Vector2(0, 0))
+		st.add_vertex(Vector3(a2.x, a2.y, half))
+		st.set_uv(Vector2(el * 1.7, 0))
+		st.add_vertex(Vector3(b2.x, b2.y, half))
+		st.set_uv(Vector2(el * 1.7, thickness * 1.7))
+		st.add_vertex(Vector3(b2.x, b2.y, -half))
+		st.set_uv(Vector2(0, 0))
+		st.add_vertex(Vector3(a2.x, a2.y, half))
+		st.set_uv(Vector2(el * 1.7, thickness * 1.7))
+		st.add_vertex(Vector3(b2.x, b2.y, -half))
+		st.set_uv(Vector2(0, thickness * 1.7))
+		st.add_vertex(Vector3(a2.x, a2.y, -half))
+	return st.commit()
+
+
+func _mirror_pts(points: PackedVector2Array, side: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p in points:
+		out.append(Vector2(p.x * side, p.y))
+	return out
+
+
+## One curved purple horn (mirrored by side = -1 / +1) built from three tapering segments.
+func _add_horn(parent: Node3D, side: float, mat_base: StandardMaterial3D, mat_mid: StandardMaterial3D, mat_tip: StandardMaterial3D) -> Node3D:
+	var grp := Node3D.new()
+	grp.name = "HornR" if side > 0.0 else "HornL"
+	parent.add_child(grp)
+	var pos := Vector3(0.22 * side, 2.40, 0.03)
+	var angles: Array = [18.0, 42.0, 68.0]
+	var lens: Array = [0.24, 0.20, 0.22]
+	var radii: Array = [0.115, 0.085, 0.055, 0.0]
+	var mats: Array[StandardMaterial3D] = [mat_base, mat_mid, mat_tip]
+	var part_names: Array = ["Base", "Mid", "Tip"]
+	for i in 3:
+		var ang: float = float(angles[i])
+		var rad: float = deg_to_rad(ang)
+		var dir := Vector3(side * sin(rad), cos(rad), 0.0)
+		var ln: float = float(lens[i])
+		var center: Vector3 = pos + dir * (ln * 0.5)
+		var mi: MeshInstance3D
+		if i == 2:
+			mi = _part(grp, PixelArt.cone(float(radii[i]), ln, 6), mats[i], center)
+		else:
+			mi = _part(grp, PixelArt.cylinder(float(radii[i + 1]), float(radii[i]), ln, 6), mats[i], center)
+		mi.rotation_degrees = Vector3(0, 0, -side * ang)
+		mi.name = str(part_names[i])
+		pos += dir * ln
+	return grp
+
+
+## One bat wing pivot (local +X outward for right wing, mirrored by side) with an
+## extruded dark membrane, lighter inner membrane, arm/finger bones, wrist gem and claw.
+func _add_wing(
+	parent: Node3D,
+	side: float,
+	membrane_mat: StandardMaterial3D,
+	inner_mat: StandardMaterial3D,
+	bone_mat: StandardMaterial3D,
+	claw_mat: StandardMaterial3D,
+	gem_mat: StandardMaterial3D
+) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.name = "WingR" if side > 0.0 else "WingL"
+	pivot.position = Vector3(0.22 * side, 1.72, 0.26)
+	pivot.scale = Vector3.ONE * 1.16
+	parent.add_child(pivot)
+	var right_pts := PackedVector2Array([
+		Vector2(0.00, 0.08), Vector2(0.18, 0.32), Vector2(0.46, 0.44), Vector2(0.86, 0.40),
+		Vector2(0.68, 0.14), Vector2(0.76, -0.12), Vector2(0.52, -0.02), Vector2(0.46, -0.30),
+		Vector2(0.28, -0.10), Vector2(0.10, -0.20),
+	])
+	var center := Vector2(0.42, 0.14)
+	var inner_right := PackedVector2Array()
+	for p in right_pts:
+		inner_right.append(center + (p - center) * 0.72)
+	var membrane := _part(pivot, _poly_prism(_mirror_pts(right_pts, side), 0.06), membrane_mat, Vector3.ZERO)
+	membrane.name = "Membrane"
+	var inner := _part(pivot, _poly_prism(_mirror_pts(inner_right, side), 0.03), inner_mat, Vector3(0, 0, 0.05))
+	inner.name = "Inner"
+	# arm ridge + finger bones fan out from the wrist
+	var arm := [
+		[Vector2(0.00, 0.08), Vector2(0.18, 0.32), 0.036],
+		[Vector2(0.18, 0.32), Vector2(0.46, 0.44), 0.034],
+		[Vector2(0.46, 0.44), Vector2(0.86, 0.40), 0.030],
+	]
+	for seg in arm:
+		_bone2d(pivot, Vector2(seg[0].x * side, seg[0].y), Vector2(seg[1].x * side, seg[1].y), float(seg[2]), bone_mat, 0.078)
+	var fingers := [
+		[Vector2(0.46, 0.44), Vector2(0.76, -0.12)],
+		[Vector2(0.46, 0.44), Vector2(0.46, -0.30)],
+		[Vector2(0.46, 0.44), Vector2(0.10, -0.20)],
+	]
+	for seg in fingers:
+		_bone2d(pivot, Vector2(seg[0].x * side, seg[0].y), Vector2(seg[1].x * side, seg[1].y), 0.022, bone_mat, 0.072)
+	var wrist := _part(pivot, PixelArt.sphere(0.062, 6, 3), gem_mat, Vector3(0.46 * side, 0.44, 0.085))
+	wrist.name = "Wrist"
+	var claw := _part(pivot, PixelArt.cone(0.05, 0.18, 5), claw_mat, Vector3(0.41 * side, 0.55, 0.075))
+	claw.rotation_degrees = Vector3(0, 0, -side * 32.0)
+	claw.name = "Claw"
+	return pivot
+
+
 func _build_model() -> void:
 	_flash_mat = PixelArt.material(Color(1, 1, 0.95), {"unshaded": true})
-	# blob shadow + catch ring live on the ground (not on the bobbing pivot)
+	# blob shadow + catch ring live on the ground (not on the bobbing facing rig)
 	PixelArt.shadow_quad(self, 2.9, 0.022, 0.7)
 	_catch_mat = PixelArt.glow_material("ring", Color(TEAL.r, TEAL.g, TEAL.b, 0.5), {"vertex_color": false, "priority": 1})
 	_catch_ring = PixelArt.add_mesh(self, PixelArt.quad_plane(2.0, 2.0), _catch_mat, Vector3(0, 0.048, 0), Vector3.ZERO, Vector3.ONE, "CatchRing")
 	_catch_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+	# FacingRoot owns only yaw (faces aim direction); ModelPivot keeps bob/lean/scale/cast.
+	_facing_root = Node3D.new()
+	_facing_root.name = "FacingRoot"
+	add_child(_facing_root)
 	_pivot = Node3D.new()
 	_pivot.name = "ModelPivot"
-	add_child(_pivot)
+	_pivot.scale = Vector3.ONE * BASE_PIVOT_SCALE
+	_facing_root.add_child(_pivot)
 
+	_legacy_group = Node3D.new()
+	_legacy_group.name = "OrbwardenModel"
+	_pivot.add_child(_legacy_group)
+	_vesper_group = Node3D.new()
+	_vesper_group.name = "VesperModel"
+	_pivot.add_child(_vesper_group)
+
+	_build_legacy_model(_legacy_group)
+	_build_vesper_model(_vesper_group)
+	_build_lights()
+	_apply_model(MODEL_VESPER)
+
+
+## Original Phase 1-5 lantern warden kept intact for Rapidist / Piercer.
+func _build_legacy_model(parent: Node3D) -> void:
 	var teal := _m(Color("#176c7d"))
 	var teal_d := _m(Color("#0f495b"))
 	var teal_l := _m(Color("#26949c"))
@@ -113,98 +366,337 @@ func _build_model() -> void:
 	var wood := _m(Color("#282745"), {"roughness": 0.7})
 
 	# boots
-	_part(_pivot, PixelArt.box(Vector3(0.24, 0.2, 0.38)), navy, Vector3(-0.23, 0.11, 0.06))
-	_part(_pivot, PixelArt.box(Vector3(0.24, 0.2, 0.38)), navy, Vector3(0.23, 0.11, 0.06))
-	_part(_pivot, PixelArt.box(Vector3(0.24, 0.08, 0.1)), gold, Vector3(-0.23, 0.14, 0.24))
-	_part(_pivot, PixelArt.box(Vector3(0.24, 0.08, 0.1)), gold, Vector3(0.23, 0.14, 0.24))
+	_part(parent, PixelArt.box(Vector3(0.24, 0.2, 0.38)), navy, Vector3(-0.23, 0.11, 0.06))
+	_part(parent, PixelArt.box(Vector3(0.24, 0.2, 0.38)), navy, Vector3(0.23, 0.11, 0.06))
+	_part(parent, PixelArt.box(Vector3(0.24, 0.08, 0.1)), gold, Vector3(-0.23, 0.14, 0.24))
+	_part(parent, PixelArt.box(Vector3(0.24, 0.08, 0.1)), gold, Vector3(0.23, 0.14, 0.24))
 
 	# flared robe / cape (tapered hexagonal silhouette)
-	_part(_pivot, PixelArt.cylinder(0.35, 0.70, 1.14, 7), teal, Vector3(0, 0.76, 0), Vector3.ZERO, Vector3(1, 1, 0.86))
-	_part(_pivot, PixelArt.cylinder(0.70, 0.76, 0.15, 7), teal_d, Vector3(0, 0.185, 0), Vector3.ZERO, Vector3(1, 1, 0.86))
+	_part(parent, PixelArt.cylinder(0.35, 0.70, 1.14, 7), teal, Vector3(0, 0.76, 0), Vector3.ZERO, Vector3(1, 1, 0.86))
+	_part(parent, PixelArt.cylinder(0.70, 0.76, 0.15, 7), teal_d, Vector3(0, 0.185, 0), Vector3.ZERO, Vector3(1, 1, 0.86))
 	# bright cape stripe + original diamond sigil on the back
-	_part(_pivot, PixelArt.box(Vector3(0.11, 0.26, 0.06)), teal_l, Vector3(0, 0.42, 0.56), Vector3(-8, 0, 0))
-	_part(_pivot, PixelArt.box(Vector3(0.34, 0.34, 0.055)), gold, Vector3(0, 0.88, 0.49), Vector3(-6, 0, 45))
-	_part(_pivot, PixelArt.box(Vector3(0.19, 0.19, 0.065)), teal_d, Vector3(0, 0.88, 0.505), Vector3(-6, 0, 45))
-	_part(_pivot, PixelArt.box(Vector3(0.09, 0.09, 0.075)), gold_hi, Vector3(0, 0.88, 0.52), Vector3(-6, 0, 45))
+	_part(parent, PixelArt.box(Vector3(0.11, 0.26, 0.06)), teal_l, Vector3(0, 0.42, 0.56), Vector3(-8, 0, 0))
+	_part(parent, PixelArt.box(Vector3(0.34, 0.34, 0.055)), gold, Vector3(0, 0.88, 0.49), Vector3(-6, 0, 45))
+	_part(parent, PixelArt.box(Vector3(0.19, 0.19, 0.065)), teal_d, Vector3(0, 0.88, 0.505), Vector3(-6, 0, 45))
+	_part(parent, PixelArt.box(Vector3(0.09, 0.09, 0.075)), gold_hi, Vector3(0, 0.88, 0.52), Vector3(-6, 0, 45))
 	# waist sash + two fluttering tails
-	_part(_pivot, PixelArt.cylinder(0.40, 0.45, 0.15, 7), gold, Vector3(0, 1.19, 0), Vector3.ZERO, Vector3(1, 1, 0.88))
-	_part(_pivot, PixelArt.box(Vector3(0.16, 0.5, 0.055)), _m(Color("#e8ab43")), Vector3(0.11, 0.95, 0.52), Vector3(8, 0, -7))
-	_part(_pivot, PixelArt.box(Vector3(0.12, 0.34, 0.055)), gold, Vector3(-0.12, 1.0, 0.51), Vector3(8, 0, 9))
+	_part(parent, PixelArt.cylinder(0.40, 0.45, 0.15, 7), gold, Vector3(0, 1.19, 0), Vector3.ZERO, Vector3(1, 1, 0.88))
+	_part(parent, PixelArt.box(Vector3(0.16, 0.5, 0.055)), _m(Color("#e8ab43")), Vector3(0.11, 0.95, 0.52), Vector3(8, 0, -7))
+	_part(parent, PixelArt.box(Vector3(0.12, 0.34, 0.055)), gold, Vector3(-0.12, 1.0, 0.51), Vector3(8, 0, 9))
 
 	# shoulders
-	_part(_pivot, PixelArt.sphere(0.27, 7, 3), gold, Vector3(-0.52, 1.38, 0.0), Vector3.ZERO, Vector3(1.16, 0.78, 1.04))
-	_part(_pivot, PixelArt.sphere(0.27, 7, 3), gold, Vector3(0.52, 1.38, 0.0), Vector3.ZERO, Vector3(1.16, 0.78, 1.04))
-	_part(_pivot, PixelArt.sphere(0.15, 6, 2), gold_hi, Vector3(-0.56, 1.49, 0.03), Vector3.ZERO, Vector3(1.0, 0.55, 0.95))
-	_part(_pivot, PixelArt.sphere(0.15, 6, 2), gold_hi, Vector3(0.56, 1.49, 0.03), Vector3.ZERO, Vector3(1.0, 0.55, 0.95))
+	_part(parent, PixelArt.sphere(0.27, 7, 3), gold, Vector3(-0.52, 1.38, 0.0), Vector3.ZERO, Vector3(1.16, 0.78, 1.04))
+	_part(parent, PixelArt.sphere(0.27, 7, 3), gold, Vector3(0.52, 1.38, 0.0), Vector3.ZERO, Vector3(1.16, 0.78, 1.04))
+	_part(parent, PixelArt.sphere(0.15, 6, 2), gold_hi, Vector3(-0.56, 1.49, 0.03), Vector3.ZERO, Vector3(1.0, 0.55, 0.95))
+	_part(parent, PixelArt.sphere(0.15, 6, 2), gold_hi, Vector3(0.56, 1.49, 0.03), Vector3.ZERO, Vector3(1.0, 0.55, 0.95))
 
 	# arms
-	_part(_pivot, PixelArt.cylinder(0.13, 0.16, 0.58, 6), teal_d, Vector3(0.55, 1.05, 0.04), Vector3(0, 0, -7))
-	_part(_pivot, PixelArt.cylinder(0.13, 0.16, 0.58, 6), teal_d, Vector3(-0.55, 1.05, 0.06), Vector3(0, 0, 8))
-	_part(_pivot, PixelArt.sphere(0.16, 6, 2), navy, Vector3(0.59, 0.75, 0.08))
-	_part(_pivot, PixelArt.sphere(0.17, 6, 2), gold, Vector3(-0.66, 1.15, 0.14))
+	_part(parent, PixelArt.cylinder(0.13, 0.16, 0.58, 6), teal_d, Vector3(0.55, 1.05, 0.04), Vector3(0, 0, -7))
+	_part(parent, PixelArt.cylinder(0.13, 0.16, 0.58, 6), teal_d, Vector3(-0.55, 1.05, 0.06), Vector3(0, 0, 8))
+	_part(parent, PixelArt.sphere(0.16, 6, 2), navy, Vector3(0.59, 0.75, 0.08))
+	_part(parent, PixelArt.sphere(0.17, 6, 2), gold, Vector3(-0.66, 1.15, 0.14))
 
 	# hood + head + collar
-	_part(_pivot, PixelArt.sphere(0.36, 7, 4), teal_l, Vector3(0, 1.72, 0.0), Vector3.ZERO, Vector3(1.0, 0.98, 0.96))
-	_part(_pivot, PixelArt.cone(0.24, 0.5, 5), teal_d, Vector3(0, 1.95, 0.25), Vector3(42, 0, 0))
-	_part(_pivot, PixelArt.torus(0.33, 0.48, 10, 4), gold, Vector3(0, 1.47, 0.0), Vector3.ZERO, Vector3(1.0, 0.85, 0.9))
+	_part(parent, PixelArt.sphere(0.36, 7, 4), teal_l, Vector3(0, 1.72, 0.0), Vector3.ZERO, Vector3(1.0, 0.98, 0.96))
+	_part(parent, PixelArt.cone(0.24, 0.5, 5), teal_d, Vector3(0, 1.95, 0.25), Vector3(42, 0, 0))
+	_part(parent, PixelArt.torus(0.33, 0.48, 10, 4), gold, Vector3(0, 1.47, 0.0), Vector3.ZERO, Vector3(1.0, 0.85, 0.9))
 	# hood back highlight patch
-	_part(_pivot, PixelArt.box(Vector3(0.2, 0.07, 0.06)), teal_glow, Vector3(0, 1.8, 0.33), Vector3(-25, 0, 0))
+	_part(parent, PixelArt.box(Vector3(0.2, 0.07, 0.06)), teal_glow, Vector3(0, 1.8, 0.33), Vector3(-25, 0, 0))
 
 	# back lantern (warm amber glow)
-	_part(_pivot, PixelArt.box(Vector3(0.08, 0.2, 0.08)), wood, Vector3(0, 1.26, 0.4))
-	_part(_pivot, PixelArt.box(Vector3(0.3, 0.38, 0.22)), gold_d, Vector3(0, 1.02, 0.55))
-	_part(_pivot, PixelArt.box(Vector3(0.17, 0.24, 0.08)), amber_glow, Vector3(0, 1.02, 0.675))
-	_part(_pivot, PixelArt.box(Vector3(0.36, 0.08, 0.26)), gold, Vector3(0, 1.24, 0.55))
-	_part(_pivot, PixelArt.box(Vector3(0.34, 0.07, 0.25)), gold_d, Vector3(0, 0.81, 0.55))
-	_lantern_glow_mat = PixelArt.glow_material("glow_soft", Color(1.0, 0.67, 0.25, 0.32), {"vertex_color": false, "mipmaps": false})
-	var lq := MeshInstance3D.new()
-	lq.name = "LanternGlow"
-	var lq_mesh := QuadMesh.new()
-	lq_mesh.size = Vector2(1.05, 1.05)
-	lq_mesh.material = _lantern_glow_mat
-	lq.mesh = lq_mesh
-	lq.position = Vector3(0, 1.02, 0.73)
-	lq.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_pivot.add_child(lq)
+	_part(parent, PixelArt.box(Vector3(0.08, 0.2, 0.08)), wood, Vector3(0, 1.26, 0.4))
+	_part(parent, PixelArt.box(Vector3(0.3, 0.38, 0.22)), gold_d, Vector3(0, 1.02, 0.55))
+	_part(parent, PixelArt.box(Vector3(0.17, 0.24, 0.08)), amber_glow, Vector3(0, 1.02, 0.675))
+	_part(parent, PixelArt.box(Vector3(0.36, 0.08, 0.26)), gold, Vector3(0, 1.24, 0.55))
+	_part(parent, PixelArt.box(Vector3(0.34, 0.07, 0.25)), gold_d, Vector3(0, 0.81, 0.55))
+	_lantern_glow_mat = PixelArt.glow_material("glow_soft", Color(1.0, 0.67, 0.25, 0.32), {"vertex_color": false, "mipmaps": false, "billboard": true})
+	_glow_quad(parent, "LanternGlow", 1.05, Vector3(0, 1.02, 0.73), _lantern_glow_mat)
 
 	# staff with a faceted teal lantern crystal
-	_part(_pivot, PixelArt.box(Vector3(0.07, 2.64, 0.07)), wood, Vector3(-0.68, 1.32, 0.15))
-	_part(_pivot, PixelArt.cylinder(0.08, 0.08, 0.1, 6), gold, Vector3(-0.68, 0.3, 0.15))
-	_part(_pivot, PixelArt.cylinder(0.085, 0.085, 0.1, 6), gold, Vector3(-0.68, 2.18, 0.15))
-	_part(_pivot, PixelArt.torus(0.21, 0.32, 10, 4), gold, Vector3(-0.68, 2.45, 0.15), Vector3(90, 0, 0))
-	_part(_pivot, PixelArt.cone(0.23, 0.34, 5), teal_glow, Vector3(-0.68, 2.94, 0.15))
-	_part(_pivot, PixelArt.cone(0.23, 0.28, 5), teal_glow, Vector3(-0.68, 2.63, 0.15), Vector3(180, 0, 0))
-	_staff_orb = _part(_pivot, PixelArt.sphere(0.16, 6, 3), teal_glow_hi, Vector3(-0.68, 2.78, 0.15))
-	_staff_glow_mat = PixelArt.glow_material("glow_soft", Color(0.42, 0.96, 0.9, 0.28), {"vertex_color": false, "mipmaps": false})
-	var sq := MeshInstance3D.new()
-	sq.name = "StaffGlow"
-	var sq_mesh := QuadMesh.new()
-	sq_mesh.size = Vector2(1.25, 1.25)
-	sq_mesh.material = _staff_glow_mat
-	sq.mesh = sq_mesh
-	sq.position = Vector3(-0.68, 2.78, 0.18)
-	sq.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_pivot.add_child(sq)
+	_part(parent, PixelArt.box(Vector3(0.07, 2.64, 0.07)), wood, Vector3(-0.68, 1.32, 0.15))
+	_part(parent, PixelArt.cylinder(0.08, 0.08, 0.1, 6), gold, Vector3(-0.68, 0.3, 0.15))
+	_part(parent, PixelArt.cylinder(0.085, 0.085, 0.1, 6), gold, Vector3(-0.68, 2.18, 0.15))
+	_part(parent, PixelArt.torus(0.21, 0.32, 10, 4), gold, Vector3(-0.68, 2.45, 0.15), Vector3(90, 0, 0))
+	_part(parent, PixelArt.cone(0.23, 0.34, 5), teal_glow, Vector3(-0.68, 2.94, 0.15))
+	_part(parent, PixelArt.cone(0.23, 0.28, 5), teal_glow, Vector3(-0.68, 2.63, 0.15), Vector3(180, 0, 0))
+	_legacy_orb = _part(parent, PixelArt.sphere(0.16, 6, 3), teal_glow_hi, Vector3(-0.68, 2.78, 0.15))
+	_legacy_orb.name = "StaffOrb"
+	_staff_glow_mat = PixelArt.glow_material("glow_soft", Color(0.42, 0.96, 0.9, 0.28), {"vertex_color": false, "mipmaps": false, "billboard": true})
+	_glow_quad(parent, "StaffGlow", 1.25, Vector3(-0.68, 2.78, 0.18), _staff_glow_mat)
 
+
+## VESPER: original low-poly chibi demon girl, built with local forward = -Z.
+func _build_vesper_model(parent: Node3D) -> void:
+	# palette (deep violet blacks, glowing purple accents, pale self-lit skin)
+	var hair := _m(Color("#191521"), {"roughness": 0.76})
+	var hair_d := _m(Color("#100d18"), {"roughness": 0.72})
+	var hair_hi := _m(Color("#2a2340"), {"roughness": 0.64})
+	var violet := _glow(Color("#7a49d8"), 0.52)
+	var violet_d := _m(Color("#57389a"), {"roughness": 0.66})
+	var horn_base := _m(Color("#4a2694"), {"roughness": 0.5})
+	var horn_mid := _glow(Color("#7a3fe0"), 0.5)
+	var horn_tip := _glow(Color("#c77dff"), 1.2)
+	var skin := _m(Color("#fbe2d8"), {"roughness": 0.82, "emission": Color("#d9a99e"), "energy": 0.38})
+	var lip := _m(Color("#b45a86"), {"roughness": 0.7})
+	var dress := _m(Color("#55358f"), {"roughness": 0.8, "emission": Color("#2a1652"), "energy": 0.38})
+	var dress_d := _m(Color("#2f1e50"), {"roughness": 0.82, "emission": Color("#1a0f33"), "energy": 0.3})
+	var dress_l := _m(Color("#7350b3"), {"roughness": 0.74, "emission": Color("#34205e"), "energy": 0.34})
+	var trim := _m(Color("#a97bf0"), {"roughness": 0.58, "emission": Color("#5a35a8"), "energy": 0.5})
+	var trim_glow := _glow(Color("#d9a6ff"), 1.05)
+	var black := _m(Color("#100d18"), {"roughness": 0.68})
+	var black_l := _m(Color("#231d36"), {"roughness": 0.62})
+	var metal := _m(Color("#342b54"), {"metallic": 0.45, "roughness": 0.4, "emission": Color("#2a1b55"), "energy": 0.45})
+	var eye_dark := _m(Color("#2a1740"), {"roughness": 0.4})
+	var eye_glow := _glow(Color("#d27bff"), 1.0)
+	var wing_mat := _m(Color("#452a75"), {"emission": Color("#2c1755"), "energy": 0.65, "roughness": 0.72, "double_sided": true})
+	var wing_in_mat := _m(Color("#6d45ae"), {"emission": Color("#452380"), "energy": 0.65, "roughness": 0.66, "double_sided": true})
+	var wing_bone := _m(Color("#1a1428"), {"roughness": 0.55})
+	var orb_glow := _glow(Color("#efc4ff"), 2.0)
+	var orb_crystal := _glow(Color("#b05cff"), 1.25)
+
+	# ------------------------------------------------------------------ legs
+	for side_v in [-1.0, 1.0]:
+		var side: float = float(side_v)
+		var sx: float = 0.185 * side
+		var tag: String = "R" if side > 0.0 else "L"
+		_part(parent, PixelArt.box(Vector3(0.23, 0.20, 0.33)), black, Vector3(sx, 0.10, 0.03)).name = "Boot" + tag
+		_part(parent, PixelArt.box(Vector3(0.24, 0.13, 0.20)), black_l, Vector3(sx, 0.065, -0.12)).name = "BootToe" + tag
+		_part(parent, PixelArt.box(Vector3(0.245, 0.042, 0.34)), trim, Vector3(sx, 0.195, 0.03)).name = "BootCuff" + tag
+		_part(parent, PixelArt.box(Vector3(0.06, 0.10, 0.03)), trim, Vector3(sx, 0.12, 0.20))
+		_part(parent, PixelArt.cylinder(0.108, 0.092, 0.36, 6), black_l, Vector3(sx, 0.395, 0.02)).name = "Stocking" + tag
+		_part(parent, PixelArt.cylinder(0.118, 0.118, 0.045, 6), trim, Vector3(sx, 0.578, 0.02)).name = "StockingBand" + tag
+		_part(parent, PixelArt.box(Vector3(0.075, 0.06, 0.03)), black, Vector3(sx + 0.10 * side, 0.56, 0.02), Vector3(0, 0, side * 18.0))
+		_part(parent, PixelArt.cylinder(0.115, 0.115, 0.17, 6), skin, Vector3(sx, 0.665, 0.02))
+
+	# ------------------------------------------------------------------ gothic dress / skirt
+	_part(parent, PixelArt.cylinder(0.27, 0.62, 0.66, 9), dress, Vector3(0, 1.02, 0.0), Vector3.ZERO, Vector3(1, 1, 0.88)).name = "Skirt"
+	_part(parent, PixelArt.cylinder(0.44, 0.68, 0.26, 9), dress_d, Vector3(0, 0.80, 0.0), Vector3.ZERO, Vector3(1, 1, 0.88)).name = "Underskirt"
+	_part(parent, PixelArt.torus(0.56, 0.71, 12, 4), trim, Vector3(0, 0.695, 0.0), Vector3.ZERO, Vector3(1.0, 0.36, 0.88)).name = "HemFrill"
+	var panel := _part(parent, PixelArt.box(Vector3(0.26, 0.62, 0.05)), dress_l, Vector3(0, 1.02, 0.43), Vector3(-25, 0, 0))
+	panel.name = "SkirtPanel"
+	_part(panel, PixelArt.box(Vector3(0.03, 0.54, 0.025)), trim, Vector3(-0.085, 0.0, 0.04))
+	_part(panel, PixelArt.box(Vector3(0.03, 0.54, 0.025)), trim, Vector3(0.085, 0.0, 0.04))
+	var sigil := _part(panel, PixelArt.box(Vector3(0.105, 0.105, 0.03)), trim_glow, Vector3(0, -0.16, 0.05), Vector3(0, 0, 45))
+	sigil.name = "SkirtSigil"
+
+	# corset + back lacing
+	_part(parent, PixelArt.cylinder(0.24, 0.285, 0.30, 8), black, Vector3(0, 1.44, 0.0), Vector3.ZERO, Vector3(1, 1, 0.86)).name = "Corset"
+	for i in 2:
+		var ly: float = 1.385 + float(i) * 0.11
+		var lz: float = 0.240 - float(i) * 0.010
+		_part(parent, PixelArt.box(Vector3(0.022, 0.135, 0.02)), trim, Vector3(0, ly, lz), Vector3(0, 0, 42)).name = "Lace"
+		_part(parent, PixelArt.box(Vector3(0.022, 0.135, 0.02)), trim, Vector3(0, ly, lz + 0.004), Vector3(0, 0, -42)).name = "Lace"
+	_part(parent, PixelArt.cylinder(0.252, 0.252, 0.032, 8), trim, Vector3(0, 1.578, 0.0), Vector3.ZERO, Vector3(1, 1, 0.86)).name = "WaistBand"
+
+	# bodice, bare shoulders / neckline, neck + choker
+	_part(parent, PixelArt.cylinder(0.30, 0.25, 0.22, 8), dress, Vector3(0, 1.69, 0.0), Vector3.ZERO, Vector3(1, 1, 0.82)).name = "Bodice"
+	_part(parent, PixelArt.sphere(0.22, 7, 3), skin, Vector3(0, 1.815, 0.0), Vector3.ZERO, Vector3(1.15, 0.55, 0.82)).name = "ShouldersSkin"
+	_part(parent, PixelArt.torus(0.21, 0.30, 10, 4), black, Vector3(0, 1.80, 0.0), Vector3.ZERO, Vector3(1.06, 0.45, 0.82)).name = "Neckline"
+	# front bodice placket + small ribbon bow (visible when turning in profile)
+	_part(parent, PixelArt.box(Vector3(0.14, 0.24, 0.03)), black, Vector3(0, 1.67, -0.262)).name = "BodicePlacket"
+	_part(parent, PixelArt.sphere(0.055, 5, 2), black_l, Vector3(-0.075, 1.745, -0.275), Vector3(0, 0, 14), Vector3(1.3, 0.65, 0.4))
+	_part(parent, PixelArt.sphere(0.055, 5, 2), black_l, Vector3(0.075, 1.745, -0.275), Vector3(0, 0, -14), Vector3(1.3, 0.65, 0.4))
+	_part(parent, PixelArt.box(Vector3(0.05, 0.05, 0.035)), black, Vector3(0, 1.745, -0.30))
+	_part(parent, PixelArt.box(Vector3(0.035, 0.035, 0.025)), trim_glow, Vector3(0, 1.745, -0.325), Vector3(0, 0, 45))
+	_part(parent, PixelArt.cylinder(0.085, 0.105, 0.18, 6), skin, Vector3(0, 1.90, 0.0)).name = "Neck"
+	_part(parent, PixelArt.torus(0.092, 0.135, 8, 4), black, Vector3(0, 1.875, 0.0), Vector3.ZERO, Vector3(1.0, 0.62, 0.94)).name = "Choker"
+	_part(parent, PixelArt.sphere(0.036, 5, 2), trim_glow, Vector3(0, 1.875, 0.128)).name = "ChokerGem"
+
+	# ------------------------------------------------------------------ arms
+	# puffed off-shoulder sleeves
+	for side_v in [-1.0, 1.0]:
+		var side: float = float(side_v)
+		_part(parent, PixelArt.sphere(0.17, 6, 3), dress, Vector3(0.385 * side, 1.735, 0.01), Vector3.ZERO, Vector3(1.12, 0.86, 1.02))
+		_part(parent, PixelArt.sphere(0.10, 6, 2), dress_l, Vector3(0.42 * side, 1.775, 0.06), Vector3.ZERO, Vector3(1.15, 0.62, 0.85))
+	# right arm holds the staff
+	_limb(parent, Vector3(0.40, 1.70, 0.0), Vector3(0.60, 1.55, -0.03), 0.086, 0.076, skin)
+	_limb(parent, Vector3(0.60, 1.55, -0.03), Vector3(0.72, 1.64, -0.08), 0.068, 0.060, skin)
+	_limb(parent, Vector3(0.612, 1.556, -0.034), Vector3(0.675, 1.605, -0.06), 0.098, 0.086, black_l)
+	_part(parent, PixelArt.torus(0.072, 0.10, 8, 4), trim, Vector3(0.612, 1.556, -0.034), Vector3(0, 0, 130)).name = "CuffTrimR"
+	_part(parent, PixelArt.sphere(0.10, 6, 3), black, Vector3(0.752, 1.66, -0.095), Vector3.ZERO, Vector3(1.0, 0.9, 1.0)).name = "GloveR"
+	# left arm relaxed
+	_limb(parent, Vector3(-0.40, 1.70, 0.0), Vector3(-0.55, 1.45, -0.01), 0.086, 0.076, skin)
+	_limb(parent, Vector3(-0.55, 1.45, -0.01), Vector3(-0.635, 1.17, -0.05), 0.066, 0.056, skin)
+	_limb(parent, Vector3(-0.556, 1.442, -0.012), Vector3(-0.606, 1.30, -0.03), 0.094, 0.082, black_l)
+	_part(parent, PixelArt.torus(0.07, 0.098, 8, 4), trim, Vector3(-0.556, 1.442, -0.012), Vector3(0, 0, 19)).name = "CuffTrimL"
+	_part(parent, PixelArt.sphere(0.09, 6, 3), black, Vector3(-0.645, 1.145, -0.05), Vector3.ZERO, Vector3(1.0, 0.9, 1.0)).name = "GloveL"
+
+	# ------------------------------------------------------------------ head + face
+	_part(parent, PixelArt.sphere(0.39, 9, 5), skin, Vector3(0, 2.13, -0.03), Vector3.ZERO, Vector3(1.0, 0.97, 0.95)).name = "Head"
+	for side_v in [-1.0, 1.0]:
+		var side: float = float(side_v)
+		_part(parent, PixelArt.sphere(0.068, 6, 3), eye_dark, Vector3(0.145 * side, 2.11, -0.365), Vector3.ZERO, Vector3(0.82, 1.18, 0.38))
+		_part(parent, PixelArt.sphere(0.026, 5, 2), eye_glow, Vector3(0.135 * side, 2.14, -0.398))
+	_part(parent, PixelArt.box(Vector3(0.05, 0.02, 0.02)), lip, Vector3(0, 2.00, -0.392)).name = "Mouth"
+
+	# ------------------------------------------------------------------ horns
+	_add_horn(parent, 1.0, horn_base, horn_mid, horn_tip)
+	_add_horn(parent, -1.0, horn_base, horn_mid, horn_tip)
+
+	# ------------------------------------------------------------------ bat wings
+	_wing_r = _add_wing(parent, 1.0, wing_mat, wing_in_mat, wing_bone, horn_tip, trim_glow)
+	_wing_l = _add_wing(parent, -1.0, wing_mat, wing_in_mat, wing_bone, horn_tip, trim_glow)
+	_wing_r.rotation_degrees = Vector3(32, 0, 8)
+	_wing_l.rotation_degrees = Vector3(32, 0, -8)
+
+	# ------------------------------------------------------------------ long black-violet hair (sways as one group)
+	_hair_pivot = Node3D.new()
+	_hair_pivot.name = "HairPivot"
+	_hair_pivot.position = Vector3(0, 2.06, 0.10)
+	parent.add_child(_hair_pivot)
+	var hp: Node3D = _hair_pivot
+	# full hair cap + back volume + long cape (hair reaches the hem, boots stay readable)
+	_part(hp, PixelArt.sphere(0.48, 9, 5), hair, Vector3(0, 0.10, 0.09), Vector3.ZERO, Vector3(1.03, 1.0, 0.90)).name = "HairCap"
+	_part(hp, PixelArt.sphere(0.45, 8, 4), hair_d, Vector3(0, -0.16, 0.14), Vector3.ZERO, Vector3(1.03, 0.82, 0.62)).name = "HairVolume"
+	_part(hp, PixelArt.sphere(0.45, 9, 5), hair, Vector3(0, -0.62, 0.14), Vector3.ZERO, Vector3(1.12, 1.42, 0.46)).name = "HairCape"
+	# bold tapered back locks with pointed tips and a slight outward flick
+	_strand(hp, 0.20, 0.025, 1.42, hair, Vector3(-0.10, -0.72, 0.32), Vector3(-5, 0, 4), 6, "HairLockA")
+	_strand(hp, 0.18, 0.02, 1.34, hair_hi, Vector3(0.17, -0.68, 0.34), Vector3(-4, 0, -5), 6, "HairLockB")
+	_strand(hp, 0.16, 0.02, 1.12, hair, Vector3(0.39, -0.58, 0.25), Vector3(-3, 0, -9), 6, "HairLockC")
+	_strand(hp, 0.16, 0.02, 1.16, hair, Vector3(-0.39, -0.60, 0.24), Vector3(-3, 0, 8), 6, "HairLockD")
+	_strand(hp, 0.13, 0.02, 1.0, hair_d, Vector3(0.03, -0.58, 0.29), Vector3(-4, 0, 1), 6, "HairLockE")
+	# violet streaks on the back locks (short tapered brush strokes, not straight bars)
+	_strand(hp, 0.04, 0.008, 0.82, violet, Vector3(0.26, -0.62, 0.455), Vector3(-4, 0, -6), 5, "HairHighlightA")
+	_strand(hp, 0.035, 0.008, 0.70, violet, Vector3(-0.20, -0.60, 0.445), Vector3(-4, 0, 5), 5, "HairHighlightB")
+	_strand(hp, 0.03, 0.008, 0.62, violet, Vector3(-0.44, -0.50, 0.36), Vector3(-3, 0, 9), 5, "HairHighlightC")
+	_strand(hp, 0.028, 0.008, 0.58, violet, Vector3(0.45, -0.49, 0.355), Vector3(-3, 0, -9), 5, "HairHighlightD")
+	# violet sheen brushed across the crown (reads from the top-down camera)
+	_part(hp, PixelArt.sphere(0.07, 6, 2), violet, Vector3(0.15, 0.42, 0.45), Vector3(-34, 0, -22), Vector3(2.1, 0.42, 0.85)).name = "HairSheenR"
+	_part(hp, PixelArt.sphere(0.06, 6, 2), violet, Vector3(-0.13, 0.46, 0.41), Vector3(-30, 0, 18), Vector3(1.7, 0.38, 0.8)).name = "HairSheenL"
+	_part(hp, PixelArt.sphere(0.05, 6, 2), violet_d, Vector3(0.02, 0.52, 0.33), Vector3(-26, 0, -4), Vector3(1.4, 0.36, 0.7)).name = "HairSheenTop"
+	# side locks framing the face (set back from the cheeks so profile stays readable)
+	_strand(hp, 0.115, 0.035, 0.95, hair, Vector3(0.47, -0.28, -0.08), Vector3(0, 0, 7), 5, "SideLockR")
+	_strand(hp, 0.115, 0.035, 0.95, hair, Vector3(-0.47, -0.28, -0.08), Vector3(0, 0, -7), 5, "SideLockL")
+	_strand(hp, 0.028, 0.008, 0.62, violet, Vector3(0.52, -0.25, -0.135), Vector3(0, 0, 7), 5, "SideLockHighlightR")
+	_strand(hp, 0.028, 0.008, 0.62, violet, Vector3(-0.52, -0.25, -0.135), Vector3(0, 0, -7), 5, "SideLockHighlightL")
+	# bangs + cheek locks (kept above the eyes)
+	_part(hp, PixelArt.sphere(0.16, 6, 3), hair, Vector3(-0.20, 0.32, -0.37), Vector3(0, 0, 8), Vector3(0.95, 1.18, 0.56))
+	_part(hp, PixelArt.sphere(0.18, 6, 3), hair, Vector3(0.0, 0.35, -0.39), Vector3.ZERO, Vector3(0.85, 1.18, 0.60))
+	_part(hp, PixelArt.sphere(0.16, 6, 3), hair, Vector3(0.20, 0.32, -0.37), Vector3(0, 0, -8), Vector3(0.95, 1.18, 0.56))
+	_part(hp, PixelArt.sphere(0.16, 6, 3), hair, Vector3(-0.37, -0.02, -0.25), Vector3.ZERO, Vector3(0.82, 1.35, 0.80))
+	_part(hp, PixelArt.sphere(0.16, 6, 3), hair, Vector3(0.37, -0.02, -0.25), Vector3.ZERO, Vector3(0.82, 1.35, 0.80))
+	_part(hp, PixelArt.sphere(0.09, 6, 2), violet_d, Vector3(0.20, 0.33, -0.415), Vector3(0, 0, -16), Vector3(0.30, 1.15, 0.36)).name = "FringeHighlight"
+
+	# ------------------------------------------------------------------ back waist ribbon bow (sits over the hair, gothic trim)
+	_ribbon_pivot = Node3D.new()
+	_ribbon_pivot.name = "RibbonBow"
+	_ribbon_pivot.position = Vector3(0, 1.46, 0.58)
+	parent.add_child(_ribbon_pivot)
+	var rb: Node3D = _ribbon_pivot
+	_part(rb, PixelArt.sphere(0.13, 6, 3), black_l, Vector3(-0.20, 0.02, 0.01), Vector3(0, 0, 14), Vector3(1.4, 0.72, 0.44)).name = "BowLoopL"
+	_part(rb, PixelArt.sphere(0.13, 6, 3), black_l, Vector3(0.20, 0.02, 0.01), Vector3(0, 0, -14), Vector3(1.4, 0.72, 0.44)).name = "BowLoopR"
+	_part(rb, PixelArt.sphere(0.085, 6, 2), trim, Vector3(-0.20, 0.02, 0.05), Vector3(0, 0, 14), Vector3(1.08, 0.46, 0.28))
+	_part(rb, PixelArt.sphere(0.085, 6, 2), trim, Vector3(0.20, 0.02, 0.05), Vector3(0, 0, -14), Vector3(1.08, 0.46, 0.28))
+	_part(rb, PixelArt.box(Vector3(0.14, 0.125, 0.10)), black, Vector3(0, 0, 0.045)).name = "BowKnot"
+	_part(rb, PixelArt.box(Vector3(0.075, 0.075, 0.035)), trim_glow, Vector3(0, 0, 0.105), Vector3(0, 0, 45)).name = "BowGem"
+	_part(rb, PixelArt.box(Vector3(0.105, 0.44, 0.035)), black_l, Vector3(-0.085, -0.21, 0.03), Vector3(8, 0, 8)).name = "BowTailL"
+	_part(rb, PixelArt.box(Vector3(0.105, 0.42, 0.035)), black_l, Vector3(0.085, -0.20, 0.03), Vector3(8, 0, -8)).name = "BowTailR"
+	_part(rb, PixelArt.box(Vector3(0.11, 0.05, 0.04)), trim, Vector3(-0.115, -0.415, 0.0), Vector3(8, 0, 8)).name = "BowTailTipL"
+	_part(rb, PixelArt.box(Vector3(0.11, 0.05, 0.04)), trim, Vector3(0.115, -0.395, 0.0), Vector3(8, 0, -8)).name = "BowTailTipR"
+
+	# ------------------------------------------------------------------ black staff with violet crystal orb (right hand)
+	var staff_x: float = 0.76
+	var staff_z: float = -0.10
+	_part(parent, PixelArt.cylinder(0.032, 0.044, 2.48, 6), black, Vector3(staff_x, 1.34, staff_z)).name = "StaffShaft"
+	_part(parent, PixelArt.cone(0.055, 0.13, 5), metal, Vector3(staff_x, 0.065, staff_z), Vector3(180, 0, 0)).name = "StaffSpike"
+	_part(parent, PixelArt.cylinder(0.056, 0.056, 0.05, 6), trim, Vector3(staff_x, 0.24, staff_z))
+	_part(parent, PixelArt.cylinder(0.053, 0.053, 0.05, 6), trim, Vector3(staff_x, 0.95, staff_z))
+	_part(parent, PixelArt.cylinder(0.051, 0.051, 0.05, 6), trim, Vector3(staff_x, 2.20, staff_z))
+	# tiny ribbon under the staff head
+	_part(parent, PixelArt.sphere(0.06, 5, 2), violet_d, Vector3(staff_x - 0.10, 2.29, staff_z), Vector3(0, 0, 18), Vector3(1.3, 0.7, 0.5))
+	_part(parent, PixelArt.sphere(0.06, 5, 2), violet_d, Vector3(staff_x + 0.10, 2.29, staff_z), Vector3(0, 0, -18), Vector3(1.3, 0.7, 0.5))
+	_part(parent, PixelArt.sphere(0.045, 5, 2), black, Vector3(staff_x, 2.29, staff_z + 0.01))
+	var orb_pos := Vector3(staff_x, 2.86, staff_z)
+	var ring := _part(parent, PixelArt.torus(0.19, 0.265, 10, 4), metal, orb_pos, Vector3(90, 0, 0))
+	ring.name = "StaffRing"
+	# crescent claws + finial around the orb
+	var crescent_r := _part(parent, PixelArt.cone(0.065, 0.26, 5), horn_mid, Vector3(staff_x + 0.20, 3.06, staff_z))
+	crescent_r.rotation_degrees = Vector3(0, 0, -35)
+	crescent_r.name = "StaffCrescentR"
+	var crescent_l := _part(parent, PixelArt.cone(0.065, 0.26, 5), horn_mid, Vector3(staff_x - 0.20, 3.06, staff_z))
+	crescent_l.rotation_degrees = Vector3(0, 0, 35)
+	crescent_l.name = "StaffCrescentL"
+	_part(parent, PixelArt.cone(0.05, 0.16, 5), horn_tip, Vector3(staff_x, 3.13, staff_z)).name = "StaffFinial"
+	_vesper_orb = _part(parent, PixelArt.sphere(0.19, 7, 4), orb_glow, orb_pos)
+	_vesper_orb.name = "StaffOrb"
+	_part(parent, PixelArt.cone(0.14, 0.19, 5), orb_crystal, Vector3(staff_x, 3.06, staff_z), Vector3.ZERO, Vector3.ONE).name = "OrbCrown"
+	_part(parent, PixelArt.cone(0.14, 0.19, 5), orb_crystal, Vector3(staff_x, 2.66, staff_z), Vector3(180, 0, 0)).name = "OrbDrop"
+	_glow_quad(parent, "StaffGlow", 1.95, orb_pos + Vector3(0, 0, 0.02), _staff_glow_mat)
+	# violet lantern aura billboard (shares the legacy LanternGlow material slot)
+	_glow_quad(parent, "LanternGlow", 1.75, Vector3(0, 1.42, 0.42), _lantern_glow_mat)
+
+
+func _build_lights() -> void:
+	# Both lights ride on the facing root so the staff / aura follow aim yaw.
 	_lantern_light = OmniLight3D.new()
 	_lantern_light.name = "LanternLight"
 	_lantern_light.light_color = Color("#ffb347")
-	_lantern_light.light_energy = 1.02
+	_lantern_light.light_energy = 0.96
 	_lantern_light.omni_range = 4.8
 	_lantern_light.omni_attenuation = 1.5
 	_lantern_light.shadow_enabled = false
 	_lantern_light.position = Vector3(0, 1.1, 0.85)
-	add_child(_lantern_light)
+	_facing_root.add_child(_lantern_light)
 
 	_staff_light = OmniLight3D.new()
 	_staff_light.name = "StaffLight"
-	_staff_light.light_color = Color("#5cf5e6")
-	_staff_light.light_energy = 0.6
+	_staff_light.light_color = TEAL
+	_staff_light.light_energy = 0.58
 	_staff_light.omni_range = 3.9
 	_staff_light.omni_attenuation = 1.6
 	_staff_light.shadow_enabled = false
 	_staff_light.position = Vector3(-0.62, 2.65, 0.45)
-	add_child(_staff_light)
+	_facing_root.add_child(_staff_light)
+
+
+## Switch the visible model group + palette/lights for the chosen character.
+func _apply_model(id: String) -> void:
+	model_id = id if id in [MODEL_VESPER, MODEL_ORBWARDEN] else MODEL_ORBWARDEN
+	var is_vesper: bool = model_id == MODEL_VESPER
+	if _vesper_group != null:
+		_vesper_group.visible = is_vesper
+	if _legacy_group != null:
+		_legacy_group.visible = not is_vesper
+	if _staff_light == null or _lantern_light == null:
+		return
+	if is_vesper:
+		_staff_orb = _vesper_orb
+		_staff_orb_home = Vector3(0.76, 2.86, -0.10)
+		_staff_orb_pulse = 0.90
+		_staff_glow_color = Color(0.86, 0.52, 1.0)
+		_staff_glow_base_alpha = 0.30
+		_staff_light_base_energy = 0.62
+		_lantern_light_base_energy = 0.46
+		_accent = VESPER_ACCENT
+		_staff_light.light_color = VESPER_STAFF_LIGHT
+		_staff_light.light_energy = _staff_light_base_energy
+		_staff_light.omni_range = 3.8
+		_staff_light.position = Vector3(0.78, 2.98, 0.10)
+		_lantern_light.light_color = VESPER_AURA_LIGHT
+		_lantern_light.light_energy = _lantern_light_base_energy
+		_lantern_light.omni_range = 4.4
+		_lantern_light.position = Vector3(0.0, 1.40, 0.62)
+		_staff_glow_mat.albedo_color = Color(0.86, 0.52, 1.0, _staff_glow_base_alpha)
+		_lantern_glow_mat.albedo_color = Color(0.64, 0.36, 1.0, 0.15)
+	else:
+		_staff_orb = _legacy_orb
+		_staff_orb_home = Vector3(-0.68, 2.78, 0.15)
+		_staff_orb_pulse = 0.86
+		_staff_glow_color = Color(0.42, 0.96, 0.9)
+		_staff_glow_base_alpha = 0.25
+		_staff_light_base_energy = 0.58
+		_lantern_light_base_energy = 0.96
+		_accent = TEAL
+		_staff_light.light_color = Color("#5cf5e6")
+		_staff_light.light_energy = _staff_light_base_energy
+		_staff_light.omni_range = 3.9
+		_staff_light.position = Vector3(-0.62, 2.65, 0.45)
+		_lantern_light.light_color = Color("#ffb347")
+		_lantern_light.light_energy = _lantern_light_base_energy
+		_lantern_light.omni_range = 4.8
+		_lantern_light.position = Vector3(0, 1.1, 0.85)
+		_staff_glow_mat.albedo_color = Color(0.42, 0.96, 0.9, _staff_glow_base_alpha)
+		_lantern_glow_mat.albedo_color = Color(1.0, 0.67, 0.25, 0.32)
 
 
 # ---------------------------------------------------------------------------
@@ -263,6 +755,13 @@ func take_damage_info(damage_info: Dictionary) -> float:
 ## Reset run-scoped state when CombatScene.start_run() chooses this warden.
 func reset_for_run() -> void:
 	alive = true
+	if _death_tween != null and _death_tween.is_valid():
+		_death_tween.kill()
+	_death_tween = null
+	var wanted_model: String = MODEL_ORBWARDEN
+	if combat != null and combat.character != null:
+		wanted_model = str(combat.character.model_id)
+	_apply_model(wanted_model)
 	var st_max: float = float(combat.stats.max_hp) if combat != null and combat.stats != null else 100.0
 	max_hp = st_max
 	hp = st_max
@@ -283,14 +782,37 @@ func reset_for_run() -> void:
 	_nova_anim = 0.0
 	_lean_z = 0.0
 	_lean_x = 0.0
+	_facing_yaw = 0.0
+	_facing_target_yaw = 0.0
+	_facing_turn_vel = 0.0
 	position = Vector3(Data.PLAYER_START_POS.x, 0.0, Data.PLAYER_START_POS.y)
+	if _facing_root != null:
+		_facing_root.rotation = Vector3.ZERO
 	if _catch_ring != null:
 		_catch_ring.visible = true
 	if _pivot != null:
 		_pivot.visible = true
 		_pivot.position = Vector3.ZERO
 		_pivot.rotation_degrees = Vector3.ZERO
-		_pivot.scale = Vector3.ONE * 1.08
+		_pivot.scale = Vector3.ONE * BASE_PIVOT_SCALE
+	if _staff_orb != null:
+		_staff_orb.scale = Vector3.ONE * _staff_orb_pulse
+		_staff_orb.position = _staff_orb_home
+	if _staff_light != null:
+		_staff_light.light_energy = _staff_light_base_energy
+	if _lantern_light != null:
+		_lantern_light.light_energy = _lantern_light_base_energy
+	if _staff_glow_mat != null:
+		_staff_glow_mat.albedo_color = Color(_staff_glow_color.r, _staff_glow_color.g, _staff_glow_color.b, _staff_glow_base_alpha)
+	if _wing_l != null and _wing_r != null:
+		_wing_l.rotation_degrees = Vector3(32, 0, -8)
+		_wing_r.rotation_degrees = Vector3(32, 0, 8)
+	if _hair_pivot != null:
+		_hair_pivot.rotation_degrees = Vector3.ZERO
+	if _ribbon_pivot != null:
+		_ribbon_pivot.rotation_degrees = Vector3.ZERO
+	if _catch_mat != null:
+		_catch_mat.albedo_color = Color(_accent.r, _accent.g, _accent.b, 0.5)
 	for mi in _flash_parts:
 		if is_instance_valid(mi):
 			mi.material_override = mi.get_meta("base_mat")
@@ -318,13 +840,13 @@ func play_death() -> void:
 		return
 	alive = false
 	_catch_ring.visible = false
-	var tw := create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(_pivot, "rotation_degrees:z", -72.0, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_property(_pivot, "position:y", 0.12, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_property(_staff_light, "light_energy", 0.0, 0.7)
-	tw.tween_property(_staff_glow_mat, "albedo_color:a", 0.0, 0.7)
-	tw.tween_property(_lantern_light, "light_energy", 0.35, 0.8)
+	_death_tween = create_tween()
+	_death_tween.set_parallel(true)
+	_death_tween.tween_property(_pivot, "rotation_degrees:z", -72.0, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_death_tween.tween_property(_pivot, "position:y", 0.12, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_death_tween.tween_property(_staff_light, "light_energy", 0.0, 0.7)
+	_death_tween.tween_property(_staff_glow_mat, "albedo_color:a", 0.0, 0.7)
+	_death_tween.tween_property(_lantern_light, "light_energy", 0.3, 0.8)
 
 
 func on_caught_ball() -> void:
@@ -360,6 +882,23 @@ func get_aim_direction() -> Vector2:
 
 func get_aim_preview_points() -> PackedVector2Array:
 	return aim_preview_points
+
+
+func get_model_id() -> String:
+	return model_id
+
+
+func get_facing_yaw() -> float:
+	return _facing_yaw
+
+
+## World-space XZ direction the model currently faces (local -Z of FacingRoot).
+func get_facing_forward() -> Vector3:
+	if _facing_root == null:
+		return Vector3(0.0, 0.0, -1.0)
+	var f: Vector3 = -_facing_root.transform.basis.z
+	f.y = 0.0
+	return f.normalized() if f.length_squared() > 0.000001 else Vector3(0.0, 0.0, -1.0)
 
 
 ## Clamp any XZ direction vector into the forward cone (max +/- AIM_MAX_ANGLE_DEG from -Z).
@@ -405,6 +944,26 @@ func _update_aim(_delta: float) -> void:
 	if combat != null and combat.ball_pool != null and combat.camera != null:
 		var origin := get_aim_origin()
 		aim_preview_points = combat.ball_pool.build_aim_preview(origin, aim_dir, float(Data.AIM_PREVIEW_RADIUS), int(Data.AIM_PREVIEW_BOUNCES))
+
+
+## Smoothly yaw FacingRoot toward aim_dir (forward / left / right within the +/-72 deg cone).
+## Uses the shortest angular path; the Player root and pivot yaw stay untouched.
+func _update_facing(delta: float) -> void:
+	if _facing_root == null:
+		return
+	if aim_dir.length_squared() > 0.000001:
+		_facing_target_yaw = atan2(-aim_dir.x, -aim_dir.y)
+	var dt: float = maxf(delta, 0.0)
+	if dt <= 0.0:
+		_facing_root.rotation = Vector3(0.0, _facing_yaw, 0.0)
+		return
+	var prev: float = _facing_yaw
+	var k: float = 1.0 - exp(-FACING_TURN_SPEED * dt)
+	_facing_yaw = wrapf(lerp_angle(_facing_yaw, _facing_target_yaw, k), -PI, PI)
+	if absf(angle_difference(_facing_yaw, _facing_target_yaw)) < 0.0006:
+		_facing_yaw = _facing_target_yaw
+	_facing_root.rotation = Vector3(0.0, _facing_yaw, 0.0)
+	_facing_turn_vel = lerpf(_facing_turn_vel, angle_difference(prev, _facing_yaw) / dt, 1.0 - exp(-12.0 * dt))
 
 
 func process_input(delta: float, arena_half: float) -> void:
@@ -479,33 +1038,63 @@ func _process(delta: float) -> void:
 		moving_amount = 0.0
 		firing_slow_active = false
 
+	# Characters always face the current aim direction (clamped to the forward aim cone).
+	_update_facing(delta)
+
 	# tiny invulnerability blink
 	if invuln > 0.0 and not _flash_on:
 		_pivot.visible = fmod(invuln, 0.14) > 0.045
 	else:
 		_pivot.visible = true
 
-	# movement animation (leans in both X and Z now that the Warden roams freely)
+	# movement animation: bob / cast squash + lean expressed in the model's local frame
 	var moving_now: bool = moving_amount > 0.06
 	_walk_phase += delta * (10.0 if moving_now else 2.4)
-	_lean_z = lerpf(_lean_z, clampf(-move_input.x * 9.0, -9.0, 9.0), 1.0 - exp(-13.0 * delta))
-	_lean_x = lerpf(_lean_x, clampf(move_input.y * 6.0, -6.0, 6.0), 1.0 - exp(-13.0 * delta))
+	var fc: float = cos(_facing_yaw)
+	var fs: float = sin(_facing_yaw)
+	var local_mv := Vector2(move_input.x * fc - move_input.y * fs, move_input.x * fs + move_input.y * fc)
+	_lean_z = lerpf(_lean_z, clampf(-local_mv.x * 9.0, -9.0, 9.0), 1.0 - exp(-13.0 * delta))
+	_lean_x = lerpf(_lean_x, clampf(local_mv.y * 6.0, -6.0, 6.0), 1.0 - exp(-13.0 * delta))
 	var bob: float = absf(sin(_walk_phase)) * 0.1 if moving_now else sin(_walk_phase) * 0.035
 	var cast_boost: float = clampf(_nova_anim / 0.38, 0.0, 1.0)
 	var fire_boost: float = 1.0 if firing_slow_active else 0.0
 	_pivot.position.y = bob + cast_boost * 0.1
 	_pivot.rotation_degrees = Vector3((-4.0 * clampf(moving_amount, 0.0, 1.0) if moving_now else 0.0) + _lean_x, 0.0, _lean_z)
-	_pivot.scale = Vector3(1.0 + cast_boost * 0.07, 1.0 - cast_boost * 0.05 + sin(_walk_phase * 2.0) * 0.012, 1.0 + cast_boost * 0.07) * 1.08
+	_pivot.scale = Vector3(1.0 + cast_boost * 0.07, 1.0 - cast_boost * 0.05 + sin(_walk_phase * 2.0) * 0.012, 1.0 + cast_boost * 0.07) * BASE_PIVOT_SCALE
+
+	# Vesper secondary motion: bat wings, long hair inertia, back ribbon
+	if _wing_r != null and _wing_l != null:
+		var wing_energy: float = 0.55 if moving_now else 0.0
+		var flap: float = sin(_t * 2.4) * 2.6 + sin(_t * 5.9) * 0.9 + wing_energy * 1.6 + fire_boost * 1.2 + cast_boost * 5.0
+		var sweep: float = sin(_t * 1.7 + 0.6) * 2.0
+		var wing_x: float = 32.0 + sin(_t * 2.4 + 0.4) * 1.8
+		_wing_r.rotation_degrees = Vector3(wing_x, -sweep, 8.0 + flap)
+		_wing_l.rotation_degrees = Vector3(wing_x, sweep, -8.0 - flap)
+	if _is_vesper_model() and _hair_pivot != null:
+		var hair_sway: float = sin(_t * 1.9) * 1.5 + clampf(_facing_turn_vel * 0.7, -5.0, 5.0)
+		var hair_lift: float = _lean_x * 0.45 - (1.8 if moving_now else 0.0)
+		var hair_twist: float = clampf(-_facing_turn_vel * 2.0, -12.0, 12.0)
+		_hair_pivot.rotation_degrees = Vector3(clampf(hair_lift, -5.0, 5.0), hair_twist, clampf(hair_sway, -7.0, 7.0))
+	if _is_vesper_model() and _ribbon_pivot != null:
+		_ribbon_pivot.rotation_degrees = Vector3(
+			-1.5 + sin(_t * 2.6 + 0.8) * 2.0 + clampf(_lean_x * 0.25, -2.0, 2.0),
+			0.0,
+			sin(_t * 2.1 + 0.3) * 2.2 + clampf(-_facing_turn_vel * 1.2, -4.0, 4.0)
+		)
 
 	var st: float = 1.0 + 0.08 * sin(_t * 4.3) + cast_boost * 0.55 + fire_boost * 0.16
-	_staff_orb.scale = Vector3.ONE * (0.86 * st)
-	_staff_orb.position.y = 2.78 + sin(_t * 3.4) * 0.025
-	_staff_light.light_energy = 0.58 + 0.11 * sin(_t * 5.1) + cast_boost * 2.0 + fire_boost * 0.25
-	_staff_glow_mat.albedo_color = Color(0.42, 0.96, 0.9, 0.25 + 0.05 * sin(_t * 4.1) + cast_boost * 0.28 + fire_boost * 0.08)
-	_lantern_light.light_energy = 0.96 + 0.08 * sin(_t * 9.7) + 0.04 * sin(_t * 17.0)
+	_staff_orb.scale = Vector3.ONE * (_staff_orb_pulse * st)
+	_staff_orb.position.y = _staff_orb_home.y + sin(_t * 3.4) * 0.025
+	_staff_light.light_energy = _staff_light_base_energy + 0.11 * sin(_t * 5.1) + cast_boost * 2.0 + fire_boost * 0.25
+	_staff_glow_mat.albedo_color = Color(_staff_glow_color.r, _staff_glow_color.g, _staff_glow_color.b, _staff_glow_base_alpha + 0.05 * sin(_t * 4.1) + cast_boost * 0.28 + fire_boost * 0.08)
+	_lantern_light.light_energy = _lantern_light_base_energy + 0.08 * sin(_t * 9.7) + 0.04 * sin(_t * 17.0)
 
 	# catch ring reflects live catch radius (Magnet Core / Vacuum Runner in later phases)
 	var pulse: float = 1.0 + 0.028 * sin(_t * 3.6) + cast_boost * 0.14 + fire_boost * 0.04
 	var rs2: float = catch_radius * 1.15 * pulse
 	_catch_ring.scale = Vector3(rs2, rs2, rs2)
-	_catch_mat.albedo_color = Color(TEAL.r, TEAL.g, TEAL.b, 0.40 + 0.12 * sin(_t * 3.6) + cast_boost * 0.35)
+	_catch_mat.albedo_color = Color(_accent.r, _accent.g, _accent.b, 0.40 + 0.12 * sin(_t * 3.6) + cast_boost * 0.35)
+
+
+func _is_vesper_model() -> bool:
+	return model_id == MODEL_VESPER

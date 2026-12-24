@@ -362,10 +362,11 @@ const STAT_BASE_SMALL_RELOAD := 0.35
 const CHARACTER_DEFS := {
 	"wanderer": {
 		"id": "wanderer",
-		"display_name": "WANDERER",
-		"tagline": "THE BALANCED RELAY",
+		"display_name": "VESPER",
+		"tagline": "TWILIGHT HEXER",
 		"rules_text": "No special rules. Even attributes all round and a reliable Serrated starter.",
-		"color": Color("#5cf5e6"),
+		"color": Color("#c46bff"),
+		"model_id": "vesper",
 		"starting_ball_id": "serrated",
 		"endurance": 5, "strength": 5, "leadership": 5, "speed": 5, "dexterity": 5, "intelligence": 5,
 	},
