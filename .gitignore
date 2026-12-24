@@ -1,0 +1,13 @@
+# Godot 4+ cache / imported files (regenerated automatically on open)
+.godot/
+/android/
+
+# Build / export artifacts
+build/
+*.tmp
+*.translation
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+*.swp
