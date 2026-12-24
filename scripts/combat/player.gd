@@ -279,6 +279,10 @@ func _process(delta: float) -> void:
 		if space_down and not _prev_space:
 			cast_nova()
 		_prev_space = space_down
+		# Web-only virtual joystick (analog horizontal axis). Keyboard still works when idle/centred.
+		var joy_axis: float = float(combat.get_move_axis())
+		if absf(joy_axis) > 0.001:
+			axis = clampf(joy_axis, -1.0, 1.0)
 
 	if axis != 0.0:
 		position.x = clamp(position.x + axis * move_speed * delta, -LANE_LIMIT, LANE_LIMIT)

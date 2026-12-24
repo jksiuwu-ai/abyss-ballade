@@ -4,8 +4,18 @@
 
 ### **https://jksiuwu-ai.github.io/lantern-below/**
 
-> 用桌面版 Chrome / Edge / Firefox / Safari（支援 WebGL 2）打開上面條 link 即可遊玩，無需安裝。撳一下畫面 focus 後：`A / D` 移動、`Space` Nova Ward、`P / Esc` 暫停、`R` 重開。  
-> Web build 由 Godot 4.8 以 Compatibility renderer、single-threaded 模式匯出，部署喺 GitHub Pages（`gh-pages` branch）。
+> 用桌面或手機瀏覽器（Chrome / Edge / Firefox / Safari，支援 WebGL 2）打開上面條 link 即可遊玩，無需安裝。  
+> **Web 版左下角新增咗原創 pixel 虛擬操控桿**：用手指拖（支援觸控）或者滑鼠按住拖動嚟左右移動角色；鍵盤 `A / D` 仍然有效。`Space` Nova Ward、`P / Esc` 暫停、`R` 重開（流動裝置暫時用操控桿移動，Nova / 暫停仍需鍵盤）。
+
+### Web 虛擬操控桿（左下角）
+
+![Web virtual joystick](docs/preview_web_joystick.png)
+
+- 只會喺 Web build 出現（`OS.has_feature("web")`）；原生 Godot 版本維持鍵盤操作，唔會阻住 HUD。
+- 位置：左下角、Nova Ward 卡片正上方；4px pixel disc 風格，金色符文外圈 + 青色菱形 knob。
+- 操作：按住圓盤／左右箭咀範圍（半徑 82px）拖動；X 軸映射成 `[-1, 1]` analog 移動（14% deadzone、38px 最大行程），玩家速度按推桿幅度比例變化。
+- 支援 **觸控**（`InputEventScreenTouch` / `ScreenDrag`，以 pointer index 追蹤，唔怕第二隻手指干擾）同 **滑鼠拖拽**（`InputEventMouseButton` / `MouseMotion`）。
+- 放手、暫停、Game Over / Victory、視窗失焦都會自動歸零；Push 到左右邊界時角色會 clamp 喺 lane 內（x = ±3.65）。
 
 原創 Godot 4.8（GDScript、Compatibility renderer）prototype：玩法平面係 2D，但場景、角色、波、特效全部用真 3D low-poly 幾何 + 程式生成 pixel 貼圖製作。
 本項目冇下載任何外部素材、冇 addon、冇 plugin、冇 C#；所有模型、貼圖、UI 字型、音效都係專案內原創生成。
@@ -38,9 +48,10 @@ $godot = "D:\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe"
 
 ### 操作
 
-| 按鍵 | 功能 |
+| 按鍵 / 控制 | 功能 |
 | --- | --- |
-| `A` / `D` 或 `←` / `→` | 左右移動 Orbwarden |
+| **左下角虛擬操控桿**（Web 限定，觸控 / 滑鼠拖） | 左右移動 Orbwarden（analog，有 deadzone） |
+| `A` / `D` 或 `←` / `→` | 左右移動 Orbwarden（鍵盤，所有版本） |
 | `Space` | Nova Ward：圓形衝擊波，範圍傷害 + 擊退 + 打斷敵人攻擊（冷卻 7 秒） |
 | `P` / `Esc` | 暫停 / 繼續 |
 | `R` | 暫停時重新開始；Game Over / Victory 畫面重新開始 |
@@ -156,11 +167,12 @@ $proj  = "C:\Users\user\lantern-below"
 - `RESTART_TEST ok=true`；`PAUSE_RESTART_TEST paused=true ok=true`。
 - 全部 rendered 測試用 Godot 4.8 Compatibility / OpenGL 3.3 (NVIDIA) 截圖確認；headless `--import` 無 parse error。
 - Web build 已部署到 GitHub Pages 並用 headless Chromium（WebGL 2 / SwiftShader）實測：`https://jksiuwu-ai.github.io/lantern-below/` 成功載入 1280×720 canvas、無 console / page error；以真實鍵盤事件 `KeyD` 移動同 `Space` 觸發 Nova Ward 成功。
+- **Web 操控桿實測**：Playwright 以真實滑鼠按住 joystick 拖去右邊 / 左邊，角色分別移到 lane 最右（~x 795px）同最左（~x 485px），放手後即停；再以 CDP `Input.dispatchTouchEvent` 模擬觸控拖動，角色同樣移到右邊、knob 跟手、放手歸中，無 console / page error。
 - 測試後已清除 `user://lantern_below.cfg`，第一次打開會由 BEST 000000 / WAVE 01 開始。
 
 ## 目前限制 / 之後可以加
 
 - 一局 6 波、約 2 分鐘；未有局內升級選球 / meta progression / 多角色。
-- 只支援鍵盤（A/D、Space、P/Esc、R），未有手掣或觸控；renderer 同解像度設定已為之後 Web / Mobile / Steam 匯出做好準備。
+- 只支援鍵盤 + Web 左下虛擬操控桿（移動）；未有手掣、觸控 Nova / 暫停按鈕或陀螺儀控制；renderer 同解像度設定已為之後 Web / Mobile / Steam 匯出做好準備。
 - 音效係即時合成 placeholder，冇背景音樂。
 - 全部美術係原創 placeholder，並冇複製任何原作素材、角色、名稱或 logo。

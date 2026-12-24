@@ -29,9 +29,24 @@ const C_BAR_BG := Color("#171b38")
 const KEY_GOLD := Color("#ffd06a")
 const KEY_TEXT := Color("#c5cdf2")
 
+# Web-only virtual joystick, sitting at the lower-left just above the Nova Ward card.
+const JOY_CENTER := Vector2(104.0, 560.0)
+const JOY_OUTER_R := 62.0
+const JOY_INNER_R := 55.0
+const JOY_TRAVEL := 38.0
+const JOY_KNOB_R := 24.0
+const JOY_HIT_R := 82.0
+const JOY_DEADZONE := 0.14
+
 var combat
 var camera: Camera3D
 var _vignette_mat: ShaderMaterial
+
+var _joystick_enabled: bool = false
+var _joy_active: bool = false
+var _joy_pointer: int = -1  # -2 = mouse drag, >= 0 = touch index
+var _joy_offset: Vector2 = Vector2.ZERO
+var _joy_axis: float = 0.0
 
 var _floats: Array[Dictionary] = []
 var _banner: Dictionary = {}
@@ -46,6 +61,8 @@ func _ready() -> void:
 	set_process(true)
 	set_process_unhandled_input(true)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# The on-screen stick is for the browser build (touch + mouse drag); desktop builds keep A/D.
+	_joystick_enabled = OS.has_feature("web")
 	var v := get_node_or_null("../Vignette")
 	if v != null and v is ColorRect:
 		var mat = v.material
@@ -59,6 +76,16 @@ func bind(combat_ref, camera_ref: Camera3D) -> void:
 	_last_state = str(combat.state) if combat != null else "playing"
 	_overlay_t = 0.0
 	_floats.clear()
+	_release_joystick()
+
+
+# Horizontal movement requested by the web joystick, in [-1, 1]. Read by Player each frame.
+func get_move_axis() -> float:
+	if not _joystick_enabled or not _joy_active:
+		return 0.0
+	if combat == null or str(combat.state) != "playing" or get_tree().paused:
+		return 0.0
+	return _joy_axis
 
 
 # ---------------------------------------------------------------------------
@@ -94,6 +121,8 @@ func on_victory() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if combat == null:
 		return
+	if _joystick_enabled and _handle_joystick_pointer(event):
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key: int = event.keycode
 		if key == 0:
@@ -110,11 +139,94 @@ func _unhandled_input(event: InputEvent) -> void:
 				accept_event()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_release_joystick()
+
+
+# ---------------------------------------------------------------------------
+# Web virtual joystick input (touch + mouse drag, multi-touch safe)
+# ---------------------------------------------------------------------------
+func _is_on_joystick(pos: Vector2) -> bool:
+	return pos.distance_to(JOY_CENTER) <= JOY_HIT_R
+
+
+func _begin_joystick(pointer_id: int, pos: Vector2) -> void:
+	_joy_active = true
+	_joy_pointer = pointer_id
+	_drag_joystick(pos)
+
+
+func _drag_joystick(pos: Vector2) -> void:
+	var d: Vector2 = pos - JOY_CENTER
+	var l: float = d.length()
+	if l > JOY_TRAVEL:
+		d = d * (JOY_TRAVEL / l)
+	_joy_offset = d
+	var ax: float = d.x / JOY_TRAVEL
+	var aa: float = absf(ax)
+	if aa < JOY_DEADZONE:
+		_joy_axis = 0.0
+	else:
+		_joy_axis = signf(ax) * clampf((aa - JOY_DEADZONE) / (1.0 - JOY_DEADZONE), 0.0, 1.0)
+
+
+func _release_joystick() -> void:
+	_joy_active = false
+	_joy_pointer = -1
+	_joy_offset = Vector2.ZERO
+	_joy_axis = 0.0
+
+
+func _handle_joystick_pointer(event: InputEvent) -> bool:
+	if str(combat.state) != "playing" or get_tree().paused:
+		if _joy_active:
+			_release_joystick()
+		return false
+	if event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		if st.pressed:
+			if not _joy_active and _is_on_joystick(st.position):
+				_begin_joystick(st.index, st.position)
+				get_viewport().set_input_as_handled()
+				return true
+		elif _joy_active and _joy_pointer == st.index:
+			_release_joystick()
+			get_viewport().set_input_as_handled()
+			return true
+	elif event is InputEventScreenDrag:
+		var sd := event as InputEventScreenDrag
+		if _joy_active and _joy_pointer == sd.index:
+			_drag_joystick(sd.position)
+			get_viewport().set_input_as_handled()
+			return true
+	elif event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				if not _joy_active and _is_on_joystick(mb.position):
+					_begin_joystick(-2, mb.position)
+					get_viewport().set_input_as_handled()
+					return true
+			elif _joy_active and _joy_pointer == -2:
+				_release_joystick()
+				get_viewport().set_input_as_handled()
+				return true
+	elif event is InputEventMouseMotion:
+		if _joy_active and _joy_pointer == -2:
+			_drag_joystick((event as InputEventMouseMotion).position)
+			get_viewport().set_input_as_handled()
+			return true
+	return false
+
+
 func _process(delta: float) -> void:
 	_t += delta
 	if combat == null:
 		return
 	var paused: bool = get_tree().paused
+	if _joy_active and (paused or str(combat.state) != "playing"):
+		_release_joystick()
 	if not paused:
 		# floats
 		for i in range(_floats.size() - 1, -1, -1):
@@ -284,6 +396,79 @@ func _fmt_time(sec: float) -> String:
 
 
 # ---------------------------------------------------------------------------
+# Web joystick paint: chunky 4px pixel discs, original rune-stick styling
+# ---------------------------------------------------------------------------
+func _pixel_disc(center: Vector2, radius: float, color: Color, step: float = 4.0) -> void:
+	if color.a <= 0.001 or radius <= 0.0:
+		return
+	var n: int = int(floor(radius / step))
+	var r2: float = radius * radius
+	for iy in range(-n, n + 1):
+		var py: float = float(iy) * step
+		var rem: float = r2 - py * py
+		if rem <= 0.0:
+			continue
+		var hw: float = floorf(sqrt(rem) / step) * step
+		if hw <= 0.0:
+			continue
+		draw_rect(Rect2(center.x - hw, center.y + py - step * 0.5, hw * 2.0, step), color)
+
+
+func _draw_chevron(center: Vector2, dir: float, color: Color) -> void:
+	if color.a <= 0.001:
+		return
+	for i in 3:
+		var h: float = 20.0 - float(i) * 8.0
+		var dx: float = (float(i) * 4.0) if dir > 0.0 else (-4.0 - float(i) * 4.0)
+		draw_rect(Rect2(center.x + dx, center.y - h * 0.5, 4.0, h), color)
+
+
+func _draw_joystick() -> void:
+	if not _joystick_enabled or combat == null:
+		return
+	var playing: bool = str(combat.state) == "playing" and not get_tree().paused
+	var a: float = 1.0 if playing else 0.45
+	var c: Vector2 = JOY_CENTER
+
+	# left / right directional chevrons just outside the base ring
+	var idle_pulse: float = 0.5 + 0.5 * sin(_t * 3.4)
+	var hint_boost: float = 1.0 if _joy_active else 0.5 + 0.3 * idle_pulse
+	var moving_left: bool = _joy_active and _joy_axis < -0.05
+	var moving_right: bool = _joy_active and _joy_axis > 0.05
+	var lcol: Color = C_TEAL.lightened(0.3) if moving_left else _fade(C_GOLD, hint_boost * a)
+	var rcol: Color = C_TEAL.lightened(0.3) if moving_right else _fade(C_GOLD, hint_boost * a)
+	_draw_chevron(c + Vector2(-68.0, 0.0), -1.0, lcol)
+	_draw_chevron(c + Vector2(68.0, 0.0), 1.0, rcol)
+
+	# shadow + pixelated rune base
+	_pixel_disc(c + Vector2(3.0, 4.0), JOY_OUTER_R, Color(0.0, 0.0, 0.0, 0.38 * a))
+	_pixel_disc(c, JOY_OUTER_R, _fade(C_GOLD if _joy_active else C_BORDER_HI, a))
+	_pixel_disc(c, JOY_INNER_R, _fade(Color("#0b0f25"), 0.94 * a))
+	_pixel_disc(c, JOY_INNER_R - 8.0, _fade(Color("#111834"), 0.88 * a))
+	# cardinal guide ticks (only horizontal movement actually drives the Warden)
+	var ticks: Array[Vector2] = [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]
+	for dir in ticks:
+		var tc: Color = _fade(C_TEAL, 0.85 * a) if (dir.x < 0.0 and moving_left) or (dir.x > 0.0 and moving_right) else _fade(C_BORDER_HI, 0.6 * a)
+		draw_rect(Rect2(c.x + dir.x * 44.0 - 2.0, c.y + dir.y * 44.0 - 2.0, 4.0, 4.0), tc)
+
+	# snap the knob to a 2px grid so its pixel discs stay crisp while dragging
+	var kc: Vector2 = c + Vector2(round(_joy_offset.x * 0.5) * 2.0, round(_joy_offset.y * 0.5) * 2.0)
+	_pixel_disc(kc + Vector2(2.0, 3.0), JOY_KNOB_R, Color(0.0, 0.0, 0.0, 0.42 * a))
+	_pixel_disc(kc, JOY_KNOB_R, _fade(C_GOLD if _joy_active else C_BORDER_HI, a))
+	_pixel_disc(kc, JOY_KNOB_R - 4.0, _fade(Color("#1b8d98") if _joy_active else Color("#1d3358"), a))
+	_pixel_disc(kc, JOY_KNOB_R - 9.0, _fade(Color("#27aab0") if _joy_active else Color("#22436b"), a))
+	# chunky top-left highlight pixels
+	draw_rect(Rect2(kc.x - 13.0, kc.y - 15.0, 12.0, 4.0), _fade(C_TEAL.lightened(0.35), 0.55 * a))
+	draw_rect(Rect2(kc.x - 15.0, kc.y - 11.0, 4.0, 8.0), _fade(C_TEAL.lightened(0.35), 0.45 * a))
+	# diamond sigil on the knob
+	_draw_small_diamond(kc, 8.0, _fade(C_GOLD_HI if _joy_active else C_TEAL, a))
+	_draw_small_diamond(kc, 3.0, _fade(Color("#5a3b12") if _joy_active else C_INK, a * 0.9))
+
+	# caption
+	_text("MOVE", Vector2(c.x, 625.0), 1, _fade(C_GOLD_HI if _joy_active else C_MUTED, (1.0 if _joy_active else 0.85) * a), 1, Color(0.0, 0.0, 0.0, 0.6 * a))
+
+
+# ---------------------------------------------------------------------------
 # Main paint pass
 # ---------------------------------------------------------------------------
 func _draw() -> void:
@@ -293,6 +478,7 @@ func _draw() -> void:
 	_draw_floats()
 	_draw_top_hud()
 	_draw_bottom_hud()
+	_draw_joystick()
 	_draw_banner()
 
 	if get_tree().paused:
@@ -517,7 +703,10 @@ func _draw_bottom_hud() -> void:
 
 	# ---- bottom-right: controls ----
 	_panel(Rect2(1024, 640, 232, 68), C_BORDER, C_PANEL, 5.0)
-	_control_row(1038, 648, "A / D", "MOVE IN LANE")
+	if _joystick_enabled:
+		_control_row(1038, 648, "STICK", "MOVE (A / D TOO)")
+	else:
+		_control_row(1038, 648, "A / D", "MOVE IN LANE")
 	_control_row(1038, 663, "SPACE", "NOVA WARD")
 	_control_row(1038, 678, "P / ESC", "PAUSE")
 	_control_row(1038, 693, "R", "RESTART (PAUSED)")

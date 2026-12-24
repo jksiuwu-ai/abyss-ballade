@@ -450,6 +450,13 @@ func get_enemies() -> Array:
 	return enemies
 
 
+## Horizontal movement from the HUD's web joystick, in [-1, 1].
+func get_move_axis() -> float:
+	if hud != null and hud.has_method("get_move_axis"):
+		return float(hud.get_move_axis())
+	return 0.0
+
+
 func _prune_enemies() -> void:
 	for i in range(enemies.size() - 1, -1, -1):
 		var e = enemies[i]
