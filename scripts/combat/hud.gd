@@ -46,7 +46,7 @@ var _joystick_enabled: bool = false
 var _joy_active: bool = false
 var _joy_pointer: int = -1  # -2 = mouse drag, >= 0 = touch index
 var _joy_offset: Vector2 = Vector2.ZERO
-var _joy_axis: float = 0.0
+var _joy_vec: Vector2 = Vector2.ZERO
 
 var _floats: Array[Dictionary] = []
 var _banner: Dictionary = {}
@@ -79,13 +79,22 @@ func bind(combat_ref, camera_ref: Camera3D) -> void:
 	_release_joystick()
 
 
-# Horizontal movement requested by the web joystick, in [-1, 1]. Read by Player each frame.
-func get_move_axis() -> float:
+# 2D movement requested by the web joystick (x = lane, y = depth). Read by Player each frame.
+func get_move_vector() -> Vector2:
 	if not _joystick_enabled or not _joy_active:
-		return 0.0
+		return Vector2.ZERO
 	if combat == null or str(combat.state) != "playing" or get_tree().paused:
-		return 0.0
-	return _joy_axis
+		return Vector2.ZERO
+	return _joy_vec
+
+
+func get_joystick_vector() -> Vector2:
+	return get_move_vector()
+
+
+# Kept for compatibility with older tools/tests: horizontal component.
+func get_move_axis() -> float:
+	return get_move_vector().x
 
 
 # ---------------------------------------------------------------------------
@@ -163,19 +172,20 @@ func _drag_joystick(pos: Vector2) -> void:
 	if l > JOY_TRAVEL:
 		d = d * (JOY_TRAVEL / l)
 	_joy_offset = d
-	var ax: float = d.x / JOY_TRAVEL
-	var aa: float = absf(ax)
-	if aa < JOY_DEADZONE:
-		_joy_axis = 0.0
+	var n: float = d.length() / JOY_TRAVEL
+	if n < JOY_DEADZONE:
+		_joy_vec = Vector2.ZERO
 	else:
-		_joy_axis = signf(ax) * clampf((aa - JOY_DEADZONE) / (1.0 - JOY_DEADZONE), 0.0, 1.0)
+		_joy_vec = d / JOY_TRAVEL * clampf((n - JOY_DEADZONE) / (n * (1.0 - JOY_DEADZONE)), 0.0, 1.0)
+		if _joy_vec.length() > 1.0:
+			_joy_vec = _joy_vec.normalized()
 
 
 func _release_joystick() -> void:
 	_joy_active = false
 	_joy_pointer = -1
 	_joy_offset = Vector2.ZERO
-	_joy_axis = 0.0
+	_joy_vec = Vector2.ZERO
 
 
 func _handle_joystick_pointer(event: InputEvent) -> bool:
@@ -433,22 +443,32 @@ func _draw_joystick() -> void:
 	# left / right directional chevrons just outside the base ring
 	var idle_pulse: float = 0.5 + 0.5 * sin(_t * 3.4)
 	var hint_boost: float = 1.0 if _joy_active else 0.5 + 0.3 * idle_pulse
-	var moving_left: bool = _joy_active and _joy_axis < -0.05
-	var moving_right: bool = _joy_active and _joy_axis > 0.05
+	var moving_left: bool = _joy_active and _joy_vec.x < -0.05
+	var moving_right: bool = _joy_active and _joy_vec.x > 0.05
+	var moving_up: bool = _joy_active and _joy_vec.y < -0.05
+	var moving_down: bool = _joy_active and _joy_vec.y > 0.05
 	var lcol: Color = C_TEAL.lightened(0.3) if moving_left else _fade(C_GOLD, hint_boost * a)
 	var rcol: Color = C_TEAL.lightened(0.3) if moving_right else _fade(C_GOLD, hint_boost * a)
 	_draw_chevron(c + Vector2(-68.0, 0.0), -1.0, lcol)
 	_draw_chevron(c + Vector2(68.0, 0.0), 1.0, rcol)
+	# compact up/down arrows inside the ring (the Warden now roams the lower zone in 2D)
+	var ucol: Color = C_TEAL.lightened(0.3) if moving_up else _fade(C_BORDER_HI, 0.95 * a)
+	var dcol: Color = C_TEAL.lightened(0.3) if moving_down else _fade(C_BORDER_HI, 0.95 * a)
+	draw_rect(Rect2(c.x - 2.0, c.y - 43.0, 4.0, 4.0), ucol)
+	draw_rect(Rect2(c.x - 6.0, c.y - 39.0, 12.0, 3.0), ucol)
+	draw_rect(Rect2(c.x - 2.0, c.y + 39.0, 4.0, 4.0), dcol)
+	draw_rect(Rect2(c.x - 6.0, c.y + 36.0, 12.0, 3.0), dcol)
 
 	# shadow + pixelated rune base
 	_pixel_disc(c + Vector2(3.0, 4.0), JOY_OUTER_R, Color(0.0, 0.0, 0.0, 0.38 * a))
 	_pixel_disc(c, JOY_OUTER_R, _fade(C_GOLD if _joy_active else C_BORDER_HI, a))
 	_pixel_disc(c, JOY_INNER_R, _fade(Color("#0b0f25"), 0.94 * a))
 	_pixel_disc(c, JOY_INNER_R - 8.0, _fade(Color("#111834"), 0.88 * a))
-	# cardinal guide ticks (only horizontal movement actually drives the Warden)
+	# cardinal guide ticks (2D analog movement)
 	var ticks: Array[Vector2] = [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]
 	for dir in ticks:
-		var tc: Color = _fade(C_TEAL, 0.85 * a) if (dir.x < 0.0 and moving_left) or (dir.x > 0.0 and moving_right) else _fade(C_BORDER_HI, 0.6 * a)
+		var lit: bool = (dir.x < 0.0 and moving_left) or (dir.x > 0.0 and moving_right) or (dir.y < 0.0 and moving_up) or (dir.y > 0.0 and moving_down)
+		var tc: Color = _fade(C_TEAL, 0.85 * a) if lit else _fade(C_BORDER_HI, 0.6 * a)
 		draw_rect(Rect2(c.x + dir.x * 44.0 - 2.0, c.y + dir.y * 44.0 - 2.0, 4.0, 4.0), tc)
 
 	# snap the knob to a 2px grid so its pixel discs stay crisp while dragging
@@ -474,6 +494,7 @@ func _draw_joystick() -> void:
 func _draw() -> void:
 	if combat == null or camera == null:
 		return
+	_draw_aim_preview()
 	_draw_enemy_bars()
 	_draw_floats()
 	_draw_top_hud()
@@ -485,6 +506,43 @@ func _draw() -> void:
 		_draw_pause_overlay()
 	elif str(combat.state) != "playing":
 		_draw_end_overlay()
+
+
+## Dashed aim preview: first segment + one wall/top bounce segment, driven by BallPool.
+func _draw_aim_preview() -> void:
+	if combat == null or camera == null:
+		return
+	if str(combat.state) != "playing" or combat.player == null or not bool(combat.player.alive):
+		return
+	var pts: PackedVector2Array = combat.player.get_aim_preview_points()
+	if pts.size() < 2:
+		return
+	var screen_pts: Array[Vector2] = []
+	for p in pts:
+		screen_pts.append(camera.unproject_position(Vector3(p.x, 0.07, p.y)))
+	for i in range(screen_pts.size() - 1):
+		var a: Vector2 = screen_pts[i]
+		var b: Vector2 = screen_pts[i + 1]
+		var length: float = a.distance_to(b)
+		if length < 3.0:
+			continue
+		var col: Color = C_GOLD if i == 0 else C_TEAL
+		var alpha: float = 0.95 if i == 0 else 0.72
+		var dir: Vector2 = (b - a) / length
+		var t: float = 0.0
+		var dash: float = 11.0
+		var gap: float = 8.0
+		while t < length:
+			var t2: float = minf(length, t + dash)
+			draw_line(a + dir * t, a + dir * t2, Color(col.r, col.g, col.b, alpha), 2.0)
+			t += dash + gap
+		draw_rect(Rect2(round(b.x) - 2.0, round(b.y) - 2.0, 4.0, 4.0), Color(col.r, col.g, col.b, alpha))
+	# bounce point rune diamond
+	for i in range(1, screen_pts.size() - 1):
+		var c: Vector2 = screen_pts[i]
+		draw_rect(Rect2(round(c.x) - 5.0, round(c.y) - 5.0, 10.0, 10.0), Color(0.03, 0.03, 0.08, 0.75))
+		_draw_small_diamond(c, 4.5, C_GOLD_HI)
+		_draw_small_diamond(c, 1.8, C_INK)
 
 
 func _draw_enemy_bars() -> void:
@@ -567,8 +625,8 @@ func _draw_top_hud() -> void:
 	var max_hp: float = float(p.max_hp)
 	_panel(Rect2(24, 16, 312, 64), C_BORDER, C_PANEL, 5.0, C_TEAL)
 	_draw_sigil(Vector2(36, 28), 4.0)
-	_text("LANTERN BELOW", Vector2(86, 22), 2, C_GOLD_HI, 0, Color(0.02, 0.02, 0.06, 0.7))
-	_text("SUNKEN LANE ORBWARDEN", Vector2(86, 38), 1, C_MUTED)
+	_text("ABYSS BALLADE", Vector2(86, 22), 2, C_GOLD_HI, 0, Color(0.02, 0.02, 0.06, 0.7))
+	_text("SUNKEN LANE  //  AUTOFIRE %s" % ("ON" if bool(p.autofire_enabled) else "OFF"), Vector2(86, 38), 1, C_TEAL.lightened(0.15) if bool(p.autofire_enabled) else C_MUTED)
 	var ratio: float = clampf(hp / max_hp, 0.0, 1.0)
 	var hp_col: Color = C_TEAL
 	if ratio <= 0.35:
@@ -649,20 +707,19 @@ func _draw_bottom_hud() -> void:
 	var nratio: float = 1.0 if ready_nova else (0.0 if str(combat.state) != "playing" else clampf(1.0 - nova_cd / nova_max, 0.0, 1.0))
 	_bar(Rect2(82, 684, 160, 11), nratio, C_TEAL if ready_nova else C_TEAL_D.lerp(C_TEAL, 0.35), 8, 1.0)
 
-	# ---- bottom-centre: relay orb rack ----
+	# ---- bottom-centre: special-slot rack ----
 	_panel(Rect2(268, 640, 744, 68), C_BORDER, C_PANEL, 5.0)
 	var playing_now: bool = str(combat.state) == "playing"
-	for i in combat.ball_slots.size():
-		var slot: Dictionary = combat.ball_slots[i]
+	var slots: Array = combat.ball_pool.get_hud_slots()
+	for i in slots.size():
+		var s: Dictionary = slots[i]
 		var cx: float = 276.0 + i * 182.0
 		var cy: float = 648.0
-		var data: Dictionary = slot.data
-		var col: Color = data.color
-		var active: bool = bool(slot.active) and playing_now
-		var cd: float = float(slot.cooldown) if playing_now else 99.0
-		var flash: float = float(slot.flash) if playing_now else 0.0
-		var dim: bool = (not playing_now) or ((not active) and cd > 0.45)
-		# cell background when active / just caught
+		var col: Color = s.color
+		var active: bool = bool(s.active) and playing_now
+		var empty: bool = bool(s.empty)
+		var flash: float = float(s.flash) if playing_now else 0.0
+		var dim: bool = (not playing_now) or empty or (not active and flash <= 0.0 and str(s.state) != "ready")
 		if active:
 			_cut_rect(Rect2(cx - 2, cy - 2, 178, 54), 3.0, _fade(col.darkened(0.75), 0.55))
 			draw_rect(Rect2(cx + 4, cy - 2, 164, 1), _fade(col, 0.7))
@@ -673,50 +730,52 @@ func _draw_bottom_hud() -> void:
 			draw_rect(Rect2(cx - 8, cy + 4, 1, 42), _fade(C_BORDER, 0.5))
 		var bob: float = 1.5 * sin(_t * 4.0 + i * 1.3) if active else 0.0
 		_draw_orb_icon(Vector2(cx + 10, round(cy + 11 + bob)), 3.0, col, dim)
-		_text(str(data.name), Vector2(cx + 48, cy + 10), 2, col.lightened(0.28) if not dim else C_MUTED, 0, Color(0.02, 0.02, 0.06, 0.7))
-		var state_txt: String
-		var state_col: Color = C_MUTED
-		if not playing_now:
-			state_txt = "SILENT"
-			state_col = C_DIM
-		elif active:
-			state_txt = "IN FLIGHT // " + str(data.tag)
-			state_col = col.lightened(0.25)
-		elif flash > 0.0:
-			state_txt = "CAUGHT! RELAY +5"
-			state_col = C_GOLD_HI
-		elif cd > 0.0:
-			state_txt = "RELAY %.1fS" % cd
-			state_col = C_MUTED
-		else:
-			state_txt = "LAUNCHING..."
-			state_col = C_TEAL
+		_text(str(s.name), Vector2(cx + 48, cy + 10), 2, col.lightened(0.28) if not dim else C_MUTED, 0, Color(0.02, 0.02, 0.06, 0.7))
+		var state_txt: String = "SILENT" if not playing_now else str(s.label)
+		var state_col: Color = C_DIM if not playing_now else (col.lightened(0.25) if active else (C_GOLD_HI if flash > 0.0 else (C_TEAL if str(s.state) == "ready" else C_MUTED)))
 		_text(state_txt, Vector2(cx + 48, cy + 28), 1, state_col, 0, Color(0, 0, 0, 0.45))
-		var br: float = 1.0 if active else clampf(1.0 - cd / 1.25, 0.0, 1.0)
-		if flash > 0.0:
-			br = 1.0
-		var bar_col: Color = C_GOLD if flash > 0.0 else (col if active else col.darkened(0.2))
+		var br: float = 0.0 if (not playing_now or empty) else float(s.ratio)
+		var bar_col: Color = C_GOLD if flash > 0.0 else (col if active or str(s.state) == "ready" else col.darkened(0.2))
+		if empty:
+			bar_col = C_DIM.darkened(0.4)
 		_bar(Rect2(cx + 10, cy + 45, 156, 9), br, bar_col, 4, 1.0)
-		# tiny status LED
-		var led: Color = C_LIME if (active or flash > 0.0) else (C_GOLD if cd <= 0.25 else C_DIM)
+		var led: Color = C_DIM if (empty or not playing_now) else (C_LIME if active else (C_GOLD if flash > 0.0 or str(s.state) == "ready" else C_TEAL_D))
 		draw_rect(Rect2(cx + 168, cy + 12, 3, 3), led)
 
-	# ---- bottom-right: controls ----
-	_panel(Rect2(1024, 640, 232, 68), C_BORDER, C_PANEL, 5.0)
+	# small-ball pool status header just above the rack
+	var sm: Dictionary = combat.ball_pool.get_hud_small()
+	var small_col: Color = sm.color
+	var pip_total: int = int(sm.total)
+	var pips_w: float = float(pip_total) * 12.0
+	var small_label_w: float = PF.text_width("SMALLS", 1)
+	var total_w: float = small_label_w + 8.0 + pips_w - 4.0
+	var sx0: float = round(640.0 - total_w * 0.5)
+	_text("SMALLS", Vector2(sx0, 629), 1, C_MUTED, 0, Color(0.02, 0.02, 0.06, 0.7))
+	for i in pip_total:
+		var st: String = str(sm.states[i])
+		var pcol: Color = C_DIM
+		if playing_now:
+			pcol = small_col if st == "ready" else (C_TEAL if st == "in_flight" else C_ORANGE)
+		draw_rect(Rect2(sx0 + small_label_w + 8.0 + i * 12.0, 630, 8, 6), pcol)
+		draw_rect(Rect2(sx0 + small_label_w + 8.0 + i * 12.0, 630, 8, 1), pcol.lightened(0.35))
+
+	# ---- bottom-right: controls (5 compact rows; autofire is dynamic) ----
+	_panel(Rect2(1024, 624, 232, 84), C_BORDER, C_PANEL, 5.0)
 	if _joystick_enabled:
-		_control_row(1038, 648, "STICK", "MOVE (A / D TOO)")
+		_control_row(1038, 630, "STICK", "MOVE (2D)")
 	else:
-		_control_row(1038, 648, "A / D", "MOVE IN LANE")
-	_control_row(1038, 663, "SPACE", "NOVA WARD")
-	_control_row(1038, 678, "P / ESC", "PAUSE")
-	_control_row(1038, 693, "R", "RESTART (PAUSED)")
+		_control_row(1038, 630, "WASD", "MOVE (2D)")
+	_control_row(1038, 645, "MOUSE", "AIM (R-STICK)")
+	var af_on: bool = bool(p.autofire_enabled)
+	_control_row(1038, 660, "F", "AUTOFIRE ON" if af_on else "AUTOFIRE OFF", C_TEAL.lightened(0.2) if af_on else C_GOLD)
+	_control_row(1038, 675, "SPACE", "NOVA WARD")
+	_control_row(1038, 690, "P / R", "PAUSE / RESTART")
 
 
-func _control_row(x: float, y: float, key: String, action: String) -> void:
+func _control_row(x: float, y: float, key: String, action: String, action_color: Color = KEY_TEXT) -> void:
 	_text(key, Vector2(x, y), 1, KEY_GOLD, 0, Color(0, 0, 0, 0.5))
 	var kw: float = PF.text_width(key, 1)
-	_text(action, Vector2(x + maxf(kw + 12.0, 60.0), y), 1, KEY_TEXT, 0, Color(0, 0, 0, 0.5))
-
+	_text(action, Vector2(x + maxf(kw + 12.0, 60.0), y), 1, action_color, 0, Color(0, 0, 0, 0.5))
 
 func _draw_banner() -> void:
 	if _banner.is_empty() or float(_banner.delay) > 0.0:
@@ -768,7 +827,7 @@ func _draw_pause_overlay() -> void:
 	_text("[P]  RESUME RUN", Vector2(640, 350), 2, C_TEAL.lightened(0.2), 1, Color(0, 0, 0, 0.7))
 	_text("[R]  RESTART RUN", Vector2(640, 378), 2, C_GOLD_HI, 1, Color(0, 0, 0, 0.7))
 	draw_rect(Rect2(460, 406, 360, 1), C_BORDER)
-	_text("A / D  MOVE     SPACE  NOVA WARD     R  RELOAD", Vector2(640, 430), 1, C_MUTED, 1)
+	_text("WASD MOVE  MOUSE AIM  F AUTOFIRE  SPACE NOVA", Vector2(640, 430), 1, C_MUTED, 1)
 	draw_rect(Rect2(560, 456, 160, 2), _fade(C_GOLD, 0.6 + 0.4 * sin(_t * 4.0)))
 
 

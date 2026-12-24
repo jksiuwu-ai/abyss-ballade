@@ -1,178 +1,138 @@
-# LANTERN BELOW — 2.5D 地牢戰鬥 Prototype
+# ABYSS BALLADE — 2.5D 反彈波 Roguelite Prototype
 
-## ▶ 立即試玩（Browser Web Build）
+Godot 4.8、100% GDScript、Compatibility renderer。原創 low-poly 3D 美術 + 程式生成 pixel 貼圖；
+**目前進度：Phase 1（核心操作、瞄準、波池同波循環）**，原有 Boss 波 / Nova / 結算等臨時內容沿用自舊 prototype，Phase 2–5 未開始。
 
-### **https://jksiuwu-ai.github.io/lantern-below/**
+> 呢個工作樹喺獨立 Git worktree / branch `phase-1-fork`（`C:\Users\user\abyss-ballade-phase1`）。
+> 未 commit、未 push、未重新部署 GitHub Pages；GitHub 上嘅 Pages 仍然係舊版本。
 
-> 用桌面或手機瀏覽器（Chrome / Edge / Firefox / Safari，支援 WebGL 2）打開上面條 link 即可遊玩，無需安裝。  
-> **Web 版左下角新增咗原創 pixel 虛擬操控桿**：用手指拖（支援觸控）或者滑鼠按住拖動嚟左右移動角色；鍵盤 `A / D` 仍然有效。`Space` Nova Ward、`P / Esc` 暫停、`R` 重開（流動裝置暫時用操控桿移動，Nova / 暫停仍需鍵盤）。
+![Combat](docs/preview_combat.png)
 
-### Web 虛擬操控桿（左下角）
+## 執行
 
-![Web virtual joystick](docs/preview_web_joystick.png)
-
-- 只會喺 Web build 出現（`OS.has_feature("web")`）；原生 Godot 版本維持鍵盤操作，唔會阻住 HUD。
-- 位置：左下角、Nova Ward 卡片正上方；4px pixel disc 風格，金色符文外圈 + 青色菱形 knob。
-- 操作：按住圓盤／左右箭咀範圍（半徑 82px）拖動；X 軸映射成 `[-1, 1]` analog 移動（14% deadzone、38px 最大行程），玩家速度按推桿幅度比例變化。
-- 支援 **觸控**（`InputEventScreenTouch` / `ScreenDrag`，以 pointer index 追蹤，唔怕第二隻手指干擾）同 **滑鼠拖拽**（`InputEventMouseButton` / `MouseMotion`）。
-- 放手、暫停、Game Over / Victory、視窗失焦都會自動歸零；Push 到左右邊界時角色會 clamp 喺 lane 內（x = ±3.65）。
-
-原創 Godot 4.8（GDScript、Compatibility renderer）prototype：玩法平面係 2D，但場景、角色、波、特效全部用真 3D low-poly 幾何 + 程式生成 pixel 貼圖製作。
-本項目冇下載任何外部素材、冇 addon、冇 plugin、冇 C#；所有模型、貼圖、UI 字型、音效都係專案內原創生成。
-
-![Wave 01 banner](docs/preview_banner.png)
-
-| 真實戰鬥 | Boss 波 |
-| --- | --- |
-| ![Combat](docs/preview_combat.png) | ![Boss](docs/preview_boss.png) |
-| **Nova Ward** | **Victory 結算** |
-| ![Nova](docs/preview_nova.png) | ![Victory](docs/preview_victory.png) |
-
-> 以上全部係專案實際運行時擷取嘅 1280×720 畫面（無後製、無外部素材）。
-
-## 快速開始
-
-- **直接玩**：https://jksiuwu-ai.github.io/lantern-below/
-- **GitHub repo**：https://github.com/jksiuwu-ai/lantern-below
-- 用 Godot 4.8 開啟 `C:\Users\user\lantern-below\project.godot`
-- 或者命令列：`Godot_v4.8-stable_win64.exe --path C:\Users\user\lantern-below`
-- 主場景：`res://scenes/combat/combat_scene.tscn`
-
-### 重新匯出 Web build
-
-```powershell
-$godot = "D:\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe"
-& $godot --headless --path "C:\Users\user\lantern-below" --export-release "Web" "build/web/index.html"
-# 然後將 build/web/* 同 .nojekyll 推上 gh-pages branch（GitHub Pages: gh-pages / root）
-```
+- 用 Godot 4.8 開啟 `project.godot`（主場景 `res://scenes/combat/combat_scene.tscn`）
+- 或：`Godot_v4.8-stable_win64.exe --path .`
 
 ### 操作
 
-| 按鍵 / 控制 | 功能 |
+| 輸入 | 功能 |
 | --- | --- |
-| **左下角虛擬操控桿**（Web 限定，觸控 / 滑鼠拖） | 左右移動 Orbwarden（analog，有 deadzone） |
-| `A` / `D` 或 `←` / `→` | 左右移動 Orbwarden（鍵盤，所有版本） |
-| `Space` | Nova Ward：圓形衝擊波，範圍傷害 + 擊退 + 打斷敵人攻擊（冷卻 7 秒） |
+| `W A S D` / 方向鍵 / 手掣左搖桿 / Web 左下虛擬操控桿 | 喺下方戰鬥區自由 2D 移動（X = 通道左右，Z = 1.2–5.0） |
+| 滑鼠 / 手掣右搖桿 | 瞄準（限制喺前方 ±72° 錐形，永遠唔會向後） |
+| `F` | 開關 Autofire（預設 ON）；關閉時按住滑鼠左鍵 / 手掣 A 或 RT 才發射 |
+| `Space` | Nova Ward（沿用舊 prototype 圓形衝擊波） |
 | `P` / `Esc` | 暫停 / 繼續 |
-| `R` | 暫停時重新開始；Game Over / Victory 畫面重新開始 |
+| `R` | 暫停或結算畫面時重新開始 |
 
-## 玩法一覽
+### 已實作（Phase 1）
 
-- **接波（Relay）**：4 粒法球（Sunstone / Frostpearl / Cinderball / Stormglass）會自動由玩家位置射向最接近防線的敵人，撞牆、撞頂閘、撞敵人後反彈。
-- 法球由上方回落越過防線時，只要玩家企喺法球嘅落點（腳下青色符文圈半徑 1.32 units，實際判定 +0.06 容錯）就可以**接住**，0.2 秒後再發射；接唔到就要等 1.25 秒。接住會 +5 分同觸發「CAUGHT!」提示。
-- 敵人由 `z = -13.5` 嘅裂隙閘出現，行向 `z = +4.5` 嘅玩家；埋身後會企定、顯示地面紅色攻擊圈並蓄力，然後造成傷害。
-- **6 個手砌波次**（約 2 分鐘一局）：
-  1. Mireling Scouts — 8 × Mireling
-  2. Skitter Swarm — 8 × Skitter + 5 × Mireling
-  3. Stonebrute March — 2 × Stonebrute + 6 × Skitter + 6 × Mireling
-  4. Twin Tides — 8 × Mireling + 8 × Skitter + 3 × Stonebrute
-  5. The Crimson Press — 4 × Stonebrute + 10 × Skitter + 8 × Mireling
-  6. **Gravemaw** — Boss（490 HP）+ 6 × Mireling + 2 × Stonebrute
-- 每清一波：+100 × 波次分數、玩家回復 8 HP；第 6 波後進入 Victory 結算，並有分數獎勵。
-- 最佳分數 / 最佳波次會儲存在 `user://lantern_below.cfg`。
+- 玩家由固定 `z=4.5` 改為自由 X/Z 移動；支援 WASD、方向鍵、左搖桿 actions 同 Web 2D 虛擬操控桿。
+- Runtime InputMap（`scripts/combat/combat_input.gd`）：`move_*`、`fire`、`toggle_autofire`、`nova`、pause/restart 及 F1–F5 debug actions 已預留。
+- 瞄準：滑鼠 ray 投影到 XZ 平面 / 右搖桿方向，統一 clamp 到前方 ±72°；HUD 畫**虛線瞄準預覽**，顯示第一段及撞牆／頂閘反彈後第二段，bounce 點有菱形 marker。
+- Autofire 預設 ON，`F` 可切換；關閉時需按住 fire。
+- 實際射擊後 0.28s 內移動速度 ×0.65（−35%）；`PlayerStats.ignore_fire_penalty` 可取消（留畀之後 Swift Boots / Rapidist）。
+- `BallDefinition` + `CombatData` 集中數值：8 種特殊波（Serrated / Ember / Frost / Venom / Spark / Heavy / Brood / Bomb）＋ small ball；各有原創 palette、外形參數、傷害倍率、速度倍率、冷卻、擊退。
+- `BallPool` 波池：
+  - 小波池 3 粒（由 `PlayerStats.small_ball_count` 控制）；特殊欄 4 格。
+  - 每次發射：先揀 `ready_since` 最耐嘅 ready 特殊波；冇就揀最耐 ready 小波；全部未 ready 就唔發射。
+  - 波離開 catch radius 後先 arm；入返 catch radius 即 ready（`on_ball_caught`）。
+  - 接唔到出底部：特殊波 reload 1.4s；小波 reload 0.35s（`on_ball_expired`）。
+  - Bomb 第一次命中即消耗，進入獨立 3.0s cooldown（並做基礎 AoE 爆炸）；之後才 ready。
+  - 每粒波對每個敵人 0.22s hit cooldown。
+- `ball.gd` 已移除舊 `TYPES` / 屬性 if-else；只做 XZ 物理、牆／頂反彈、敵人碰撞回呼及由 definition 讀取視覺；視覺沿用原本 3D 球體、軌道符文環、studs、spikes、halo、地面光暈、粒子拖尾、OmniLight。
+- `CombatEvents`（`class_name CombatEvents`）已建立：`on_ball_fired`、`on_ball_hit_enemy`、`on_ball_bounce_wall`、`on_ball_caught`、`on_ball_expired`、`on_enemy_killed`（pre-wired event list）、`on_player_damaged`、`on_level_up`；`make_damage()` 產生統一 **DamageInfo**（source、base_damage、multiplier、is_critical、tags、status_effects、aoe_radius、knockback 等）。
+- `Enemy.take_damage_info(info)` 已成為敵人統一傷害入口（暴擊 ×1.5、knockback、死亡）；舊 numeric `take_damage()` 只係 wrapper。
+- HUD 更新：
+  - 左上顯示角色標題、HP、`AUTOFIRE ON/OFF`；
+  - 中央 4 格特殊欄顯示實際名字／狀態（READY / IN FLIGHT / RELOAD x.xS / COOLDOWN x.xS / CAUGHT!）／進度條；
+  - 法球欄上方顯示 SMALLS 狀態燈；
+  - 右下控制提示更新為 2D 移動、滑鼠／右搖桿瞄準、F、Space、P/R。
+- 敵人命中閃光改為短暫擠壓／回彈（唔再用全白 material override），避免多波同時命中時成個敵人變白色光團。
+- 臨時：現有 6 個舊 WAVES、敵人 AI 同舊元素效果（tide slow / ember splash / volt chain 等）已停用，等 Phase 2/3 用新資料重做；Nova Ward 仍然暫時用舊 wrapper 運作。
 
-### 法球
+### Phase 1 主要數值（全部集中喺 `scripts/combat/combat_data.gd`）
 
-| 法球 | 傷害 | 速度 | 特性 |
-| --- | --- | --- | --- |
-| **Sunstone**（金黃） | 20 | 11.2 | 穩定單體，擊退較強 |
-| **Frostpearl**（冰藍） | 14 | 12.1 | 命中令敵人減速 45%，持續 2.25 秒（Boss 只減 18%） |
-| **Cinderball**（橙紅） | 16 | 10.7 | 命中產生半徑 1.85 濺射，周圍敵人受 50% 傷害 |
-| **Stormglass**（青檸） | 12 | 12.9 | 命中後閃電連鎖 2 個額外目標（65% / 49% 遞減） |
+| 常數 | 預設 |
+| --- | --- |
+| `BASE_DAMAGE` | 18.0 |
+| `BASE_FIRE_INTERVAL` | 0.58s |
+| `BASE_BALL_SPEED` | 11.2 units/s |
+| `BASE_MOVE_SPEED` | 7.2 units/s |
+| `BASE_SMALL_BALL_COUNT` | 3 |
+| `BASE_CATCH_RADIUS` | 1.32 |
+| `SMALL_RELOAD_TIME` / `SPECIAL_RELOAD_TIME` | 0.35s / 1.4s |
+| `HIT_COOLDOWN` | 0.22s |
+| `BASE_CRIT_CHANCE` / `CRIT_MULTIPLIER` | 0.05 / 1.5 |
+| `FIRE_MOVE_MULT` / `FIRE_STATE_HOLD` | 0.65 / 0.28s |
+| `AIM_MAX_ANGLE_DEG` | 72° |
+| `PLAYER_ZONE_MIN_Z` / `PLAYER_ZONE_MAX_Z` | 1.2 / 5.0 |
+| `PLAYER_WALL_MARGIN` | 0.85 |
+| `STARTER_SPECIAL_IDS`（Phase 1 臨時） | serrated, ember, frost, bomb |
 
-### 敵人
+特殊波定義都在 `BALL_DEFS`；新增波：加一個 row（id、名字、damage/speed/size、reload、consume/cooldown/AoE、palette、`texture_id`、`visual_rings/studs/spikes`），喺 `pixel_art.gd` `_make_orb()` 加對應 palette，加入 starter/掉落即可，唔需要改 `ball.gd`。
 
-| 敵人 | HP | 速度 | 近戰傷害 | 特徵 |
-| --- | --- | --- | --- | --- |
-| **Mireling**（綠） | 34 | 1.12 | 6 | 基礎沼澤小怪，跳跳下 |
-| **Skitter**（桃紅） | 22 | 1.85 | 5 | 極快，血薄，成群衝鋒 |
-| **Stonebrute**（紫藍 + 橙核） | 108 | 0.78 | 13 | 重甲石魔，擊退抗性 50%，蓄力較長 |
-| **Gravemaw**（Boss，紫紅） | 490 | 0.68 | 20 | 巨型角骨魔像，中央熔核，蓄力重擊 |
-
-## 場景與美術（全部原創 placeholder）
-
-- **真 3D 場景**：XZ 戰鬥平面、Y 高度；9 units 闊中央石板通道（X = −4.5 … +4.5，Z = −19.5 … +12.5），左右係 3 層鋸齒狀 low-poly 岩石懸崖（SurfaceTool 即時生成、非均勻柱體、苔蘚山頂、碎石）。
-- **自訂 pixel 貼圖**：全部由 `scripts/combat/pixel_art.gd` 即時生成（32×32 石板 / 中央石板 / 岩石 / 16×16 石磚 / 法球漩渦 / 火焰 / 符文圈 / 光暈 / 粒子 / 旗幟等），3D 用 nearest + mipmap，Canvas 用 nearest。
-- **燈光**：冷色月光 DirectionalLight3D（實時陰影）+ 6 個閃爍暖色火盆 OmniLight + 青/紫水晶光 + 裂隙閘紫光 + 法球/角色動態光；Environment 內建 Filmic tonemap、Glow、Fog、對比/飽和調整。
-- **原創角色**：Orbwarden（斗篷、金肩甲、背部提燈、青焰法杖）、4 種敵人、4 種法球（帶軌道符文環 + 晶刺）；全部用 primitive / 自砌材質係 `_ready()` 內組裝。
-- **場景道具**：裂隙閘（Rift Eye 中央漂浮旋轉紫晶、兩支符文柱、生成法陣）、火盆、破柱、旗幟、青/紫水晶簇、浮塵、餘燼、法球拖尾、衝擊波圈、連鎖閃電、傷害數字、粒子爆裂。
-- **HUD**：完全用 `Control._draw()` + 原創 5×7 pixel font（`pixel_font.gd`）绘制，無外部字型/圖片；包含 HP、分數/最佳、波次、Boss 血條、Nova 冷卻、4 格法球 relay 狀態、操作提示、波次橫幅、Pause / Game Over / Victory 結算畫面。Vignette / 受擊紅屏 / 低血脈衝由 `shaders/vignette.gdshader` 處理。
-- **音效**：`scripts/combat/sfx.gd` 即時合成 16-bit PCM 晶片音效（命中、反彈、接球、Nova、受傷、擊殺、Boss 咆哮、波次開始/完成、勝利/失敗）；無任何音訊檔。
-
-### 鏡頭
-
-- Camera3D 位置固定 `(0, 17, 11)`，rotation 固定 `(-52.3°, 0, 0)`，**唔會旋轉**；只會喺命中 / Nova 時加極輕微位置 offset 震動（最多約 0.08 world units，1.9/s 衰減），唔影響瞄準。
-- 為咗同時清楚看到 `z = +4.5` 玩家、整條 9 units 通道、`z = −13.5` 出生點同頂部裂隙閘，實際用 **FOV 52°、望向 (0, 0, ≈ −2.15)**；如果照字面用 FOV 35° + 望向 (0, 0, −3.5)，玩家會跌出畫面下方（投影 NDC y ≈ −1.1），所以按「玩家、通道、出生位置都要睇得清楚」嘅原則調整。
-- 16:9 下安全區：玩家基地約 y = 583px、出生點約 y = 127px；底部 HUD 由 y = 640px 開始。
-
-## 專案結構
+## 專案結構（Phase 1 新增／修改）
 
 ```text
-project.godot                              Compatibility, 1280x720, canvas_items, keep
-export_presets.cfg                        Web 匯出預設（single-threaded，無需 COOP/COEP header）
-icon.svg                                   原創 lantern-diamond app icon / favicon
-scenes/combat/combat_scene.tscn            主場景（節點結構跟足要求）
-scenes/combat/player.tscn
-scenes/combat/enemy.tscn
-scenes/combat/ball.tscn
-scripts/combat/combat_scene.gd             波次、法球發射/命中、元素效果、分數、鏡頭震動
-scripts/combat/arena_builder.gd            程式生成地板、懸崖、裂隙閘、火盆、廢墟、旗幟、水晶、氣氛粒子
-scripts/combat/player.gd                   Orbwarden 模型、移動、接球圈、Nova、受傷/死亡
-scripts/combat/enemy.gd                    4 種敵人模型 + 行為 + 蓄力攻擊 + 減速/擊退
-scripts/combat/ball.gd                     4 種法球模型、XZ 物理反彈、碰撞、接球判定、拖尾
-scripts/combat/hud.gd                      pixel HUD、世界血條/傷害字、橫幅、Pause/結算、按鍵
-scripts/combat/pixel_art.gd                即時生成 pixel 貼圖 / 材質 / 網格 helper
-scripts/combat/pixel_font.gd               原創 5×7 pixel 字型繪製
-scripts/combat/fx.gd                       粒子爆裂、衝擊波圈、閃電、光暈、傳送門
-scripts/combat/sfx.gd                      即時合成音效 bank + 播放池
-shaders/vignette.gdshader                  邊緣暗角 / 受擊紅屏 / 低血警告
-tools/                                     QA 自動化測試（唔影響遊戲運行）
-docs/                                      README 截圖（`.gdignore` 防止被 Godot 匯入）
+scripts/combat/
+  combat_data.gd          [新] 所有 Phase 1 數值、8 特殊波 + small 定義、caps
+  ball_definition.gd      [新] class_name BallDefinition
+  ball_instance.gd        [新] class_name BallInstance（level/fused/evolved/effects 預留）
+  player_stats.gd         [新] class_name PlayerStats（Phase 1 baseline；Phase 2 由角色/被動重算）
+  combat_events.gd        [新] class_name CombatEvents + DamageInfo factory
+  combat_input.gd         [新] runtime InputMap actions（WASD/方向鍵/手掣/fire/F/Space/F1-F5）
+  ball_pool.gd            [新] class_name BallPool（小波池/特殊欄、launch priority、catch/reload、Bomb CD、HUD view）
+  ball.gd                 [改] 只做 XZ 物理 + 視覺 + callbacks（唔再硬寫屬性效果）
+  player.gd               [改] 2D X/Z 移動、滑鼠/右搖桿瞄準、±72° clamp、虛線預覽資料、F/manual fire、射擊減速
+  enemy.gd                [改] take_damage_info(DamageInfo) + 舊 wrapper；命中改為擠壓回彈，移除白色 flash
+  combat_scene.gd         [改] 建立 events/stats/ball_pool；_process 呼叫 ball_pool.update；舊 orb slots 移除
+  hud.gd                  [改] 虛線瞄準預覽、新 orb rack/small status/controls、AUTOFIRE 狀態、2D 虛擬操控桿
+  pixel_art.gd            [改] 新 orb_* palettes + texture dispatch
+tools/
+  test_phase1.gd          [新] Phase 1 針對性 gate test（46 checks）
+  input_melee_test.gd     [改] 停用 pool 後測鍵盤/近戰
+  playtest.gd             [改] Phase 1 輕量 autoplay smoke（唔再係舊 bot）
+  capture.gd, states.gd   [改] 改名後路徑；states 仍可測 Boss/Nova/GameOver/restart
+docs/                     README 截圖（WIP）
 ```
 
-主場景節點：`CombatScene (Node3D)` → `WorldEnvironment`、`DirectionalLight3D`、`Camera3D`、`Arena (Node3D)`、`Player`、`Enemies (Node3D)`、`Balls (Node3D)`、`Effects (Node3D)`、`HUD (CanvasLayer)`（內含 `Vignette`、`HudView`）。
+主場景結構不變：`CombatScene → WorldEnvironment / DirectionalLight3D / Camera3D / Arena / Player / Enemies / Balls / Effects / HUD (CanvasLayer)`。
 
-## 設定
-
-- Renderer：`gl_compatibility`（desktop / mobile / web 都係）
-- Viewport：1280×720；window override 1280×720
-- Stretch：`canvas_items`；Aspect：`keep`
-- 語言：100% GDScript
-- 無 autoload、無 addon、無 plugin、無外部依賴
-
-## QA / 測試工具
-
-`tools/` 內嘅 SceneTree script 可以直接用 Godot 執行（只供測試，唔係遊戲必需）：
+## 驗證（實際跑過）
 
 ```powershell
 $godot = "D:\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe"
-$proj  = "C:\Users\user\lantern-below"
 
-# 1) 真實 rendered 截圖（0.45s / 1.6s / 3.4s / 6.2s / 9.5s）
-& $godot --path $proj --resolution 1280x720 --script res://tools/capture.gd -- C:\temp\shots
+# Phase 1 gate（headless；46 checks，包括 2D 移動/夾位、aim clamp、preview 反彈、launch priority、
+# catch/reload、Bomb cooldown、DamageInfo 欄位、hit cooldown、Autofire F、manual fire、35% penalty）
+& $godot --headless --path . --script res://tools/test_phase1.gd
 
-# 2) 自動操作 bot 打完整 6 波（接球、Nova、Boss）＋截圖
-& $godot --path $proj --resolution 1280x720 --script res://tools/playtest.gd -- --out=C:\temp\playtest --speed=3.0
+# 輕量 autoplay smoke（8s game time，非完整通關 bot）
+& $godot --headless --path . --script res://tools/playtest.gd -- --duration=8 --speed=2
 
-# 3) 直接跳去 Boss 波 / Nova / Game Over / R 重開 / Pause+R 重開 測試
-& $godot --path $proj --resolution 1280x720 --script res://tools/states.gd -- C:\temp\states
+# 鍵盤 + 自然近戰（rendered window）
+& $godot --path . --resolution 1280x720 --script res://tools/input_melee_test.gd
 
-# 4) 鍵盤輸入 polling（A/D/Space）＋自然近戰受傷測試
-& $godot --path $proj --resolution 1280x720 --script res://tools/input_melee_test.gd
+# 真實 rendered 截圖（0.45/1.6/3.4/6.2/9.5s）
+& $godot --path . --resolution 1280x720 --script res://tools/capture.gd -- C:\temp\shots
 ```
 
-最近一次測試結果：
-- 自動 bot 完整通關：`state=victory wave=6 score=5059 kills=85 catches=157 misses=37 hp=100 elapsed=124.7s`（3× 速度模擬，全部 6 波 + Boss + pause 測試通過）。
-- `INPUT_TEST moved_right=true moved_left=true nova_ok=true`；`MELEE_TEST hp_before=100 hp_after=94 took_damage=true`。
-- `RESTART_TEST ok=true`；`PAUSE_RESTART_TEST paused=true ok=true`。
-- 全部 rendered 測試用 Godot 4.8 Compatibility / OpenGL 3.3 (NVIDIA) 截圖確認；headless `--import` 無 parse error。
-- Web build 已部署到 GitHub Pages 並用 headless Chromium（WebGL 2 / SwiftShader）實測：`https://jksiuwu-ai.github.io/lantern-below/` 成功載入 1280×720 canvas、無 console / page error；以真實鍵盤事件 `KeyD` 移動同 `Space` 觸發 Nova Ward 成功。
-- **Web 操控桿實測**：Playwright 以真實滑鼠按住 joystick 拖去右邊 / 左邊，角色分別移到 lane 最右（~x 795px）同最左（~x 485px），放手後即停；再以 CDP `Input.dispatchTouchEvent` 模擬觸控拖動，角色同樣移到右邊、knob 跟手、放手歸中，無 console / page error。
-- 測試後已清除 `user://lantern_below.cfg`，第一次打開會由 BEST 000000 / WAVE 01 開始。
+已觀察結果：
+- `tools/test_phase1.gd`：**PASS 46 / FAIL 0**（包括 launch 次序 `serrated, ember, frost, bomb, small, small, small`；7 粒全數空中接返；special reload 1.40s；small reload ~0.35s；Bomb 命中後 cooldown 3.0s 再 ready；hit cooldown 擋重複傷害；F toggle；手動 fire 一次；射擊減速 ratio 0.65；`ignore_fire_penalty` ratio 1.00）。
+- `tools/input_melee_test.gd`：`INPUT_TEST moved_right=true moved_left=true nova_ok=true`；`MELEE_TEST hp 100 -> 94 took_damage=true`。
+- `tools/states.gd`：Boss wave / Nova / Game Over / `R` 重開 / Pause+R 重開全部完成；`RESTART_TEST ok=true`、`PAUSE_RESTART_TEST ok=true`。
+- `tools/playtest.gd --duration=8 --speed=2`：正常跑 8s，`fired=12, kills=3, misses=6, catches=1`（smoke，只證明 loop 無 error）。
+- Headless `--import` 無 parse error；rendered capture 無 script error。
+- 本地 Web export（`build/web`）用 Playwright/Chromium 實測：滑鼠移去右上 → 虛線第一段 + 反彈；滑鼠移去玩家後方 → aim 仍然向前 clamp；`W+D` 可 2D 移動；`F` 關 Autofire 後 HUD 顯示 OFF，按住左鍵可手動發射；Web 2D 操控桿拖向左上可同時移動 X/Z；console 無 error。
+- 未做完整 6 分鐘/全波自動 bot 通關（依你要求唔每次跑）；`tools/playtest.gd` 已改為輕量 smoke。
 
-## 目前限制 / 之後可以加
+## 未完成 / 已知限制（Phase 2–5）
 
-- 一局 6 波、約 2 分鐘；未有局內升級選球 / meta progression / 多角色。
-- 只支援鍵盤 + Web 左下虛擬操控桿（移動）；未有手掣、觸控 Nova / 暫停按鈕或陀螺儀控制；renderer 同解像度設定已為之後 Web / Mobile / Steam 匯出做好準備。
-- 音效係即時合成 placeholder，冇背景音樂。
-- 全部美術係原創 placeholder，並冇複製任何原作素材、角色、名稱或 logo。
+- 未有角色選擇 / 3 個角色 / 6 屬性 / 經驗寶石 / 升級三選一 / reroll-banish-skip / 8 波 10 被動效果。
+- 未有 FormationSpawner、Archer/Splitter/Spawner、Boss 三階段、arena 擴闊、鏡頭 framing 切換、Boss 血條/進度條。
+- 未有 Fusion Reactor / Fission / Fusion / Evolution / 6 配方。
+- 未有掉落金幣/材料/回血、`profile.json`、結算、F1–F5 debug 行為（actions 已預留，未接）。
+- 現有敵人仍然係舊款 4 種 + 舊數值，舊 waves 係 Phase 1 臨時壓力來源；舊元素效果已停用。
+- `Nova Ward`、敵人舊 attack 仍經舊 wrapper；Phase 2/3 會統一去 CombatEvents / DamageInfo。
+- Web 操控桿只負責移動，未有觸控瞄準/觸控 fire 按鈕。
+- 截圖 docs 未全部更新到 Phase 1 外觀；README 主要用目前 `preview_combat.png`。

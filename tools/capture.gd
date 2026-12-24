@@ -2,7 +2,7 @@ extends SceneTree
 ## QA helper: runs the real combat scene (not the editor) and saves timed viewport grabs.
 ## Usage: godot --path . --script res://tools/capture.gd -- <output_dir>
 
-var _out_dir: String = "C:/Users/user/AppData/Local/Temp/opencode/lantern_shots"
+var _out_dir: String = "C:/Users/user/AppData/Local/Temp/opencode/abyss_ballade_shots"
 
 
 func _initialize() -> void:

@@ -1,24 +1,35 @@
 extends Node3D
-## The Lamplighter / Orbwarden. Moves along the bottom of the lane, catches returning orbs
-## with the rune ring at its feet and can release a Nova Ward pulse.
+## ABYSS BALLADE - Orbwarden. Moves freely in the lower battle zone (X/Z), aims with
+## mouse or right stick inside a forward cone, toggles autofire, catches returning balls
+## with the rune ring and can release the original Nova Ward pulse.
 
 const PixelArt = preload("res://scripts/combat/pixel_art.gd")
+const Data = preload("res://scripts/combat/combat_data.gd")
 
-const PLAYER_Z := 4.5
-const LANE_LIMIT := 3.65
 const TEAL := Color("#5cf5e6")
 const GOLD := Color("#ffc857")
+const NOVA_COOLDOWN := 7.0
+const NOVA_DAMAGE := 26.0
+const NOVA_RADIUS := 4.8
+const INVULN_TIME := 0.62
 
 var combat: Node = null
 
 var max_hp: float = 100.0
 var hp: float = 100.0
-var move_speed: float = 7.4
 var catch_radius: float = 1.32
-var nova_cd_max: float = 7.0
+var nova_cd_max: float = NOVA_COOLDOWN
 var nova_cd: float = 0.0
 var invuln: float = 0.0
 var alive: bool = true
+
+# Phase 1 controls state
+var autofire_enabled: bool = true
+var aim_dir: Vector2 = Vector2(0.0, -1.0)
+var aim_preview_points: PackedVector2Array = PackedVector2Array()
+var move_input: Vector2 = Vector2.ZERO
+var moving_amount: float = 0.0
+var firing_slow_active: bool = false
 
 var _pivot: Node3D
 var _staff_orb: MeshInstance3D
@@ -33,9 +44,10 @@ var _flash_parts: Array[MeshInstance3D] = []
 var _flash_left: float = 0.0
 var _flash_on: bool = false
 var _walk_phase: float = 0.0
-var _lean: float = 0.0
+var _lean_z: float = 0.0
+var _lean_x: float = 0.0
 var _nova_anim: float = 0.0
-var _prev_space: bool = false
+var _fire_state_timer: float = 0.0
 var _t: float = 0.0
 
 
@@ -195,19 +207,32 @@ func _build_model() -> void:
 
 
 # ---------------------------------------------------------------------------
-# Health / actions
+# Health / active ability (kept from the original prototype)
 # ---------------------------------------------------------------------------
+func _sync_stats() -> void:
+	if combat == null or combat.stats == null:
+		return
+	var stats = combat.stats
+	var old_max: float = max_hp
+	max_hp = float(stats.max_hp)
+	if old_max != max_hp and hp > max_hp:
+		hp = max_hp
+	catch_radius = float(stats.catch_radius)
+
+
 func apply_damage(amount: float) -> bool:
 	if not alive or invuln > 0.0:
 		return false
-	hp = max(0.0, hp - amount)
-	invuln = 0.62
+	hp = maxf(0.0, hp - amount)
+	invuln = INVULN_TIME
 	_flash_left = 0.16
 	if not _flash_on:
 		_flash_on = true
 		for mi in _flash_parts:
 			if is_instance_valid(mi):
 				mi.material_override = _flash_mat
+	if combat != null:
+		combat.events.trigger("on_player_damaged", {"amount": amount, "hp": hp})
 	if hp <= 0.0:
 		play_death()
 	return true
@@ -216,11 +241,11 @@ func apply_damage(amount: float) -> bool:
 func heal(amount: float) -> void:
 	if not alive:
 		return
-	hp = min(max_hp, hp + amount)
+	hp = minf(max_hp, hp + amount)
 
 
 func cast_nova() -> bool:
-	if combat == null or combat.state != "playing":
+	if combat == null or str(combat.state) != "playing":
 		return false
 	if nova_cd > 0.0 or not alive:
 		return false
@@ -245,16 +270,125 @@ func play_death() -> void:
 
 
 func on_caught_ball() -> void:
-	# tiny joyful hop / pulse when an orb is caught
-	_nova_anim = max(_nova_anim, 0.14)
+	_nova_anim = maxf(_nova_anim, 0.12)
+
+
+# ---------------------------------------------------------------------------
+# Phase 1 public API used by CombatScene / BallPool / HUD
+# ---------------------------------------------------------------------------
+func wants_to_fire() -> bool:
+	if not alive or combat == null or str(combat.state) != "playing":
+		return false
+	if autofire_enabled:
+		return true
+	return Input.is_action_pressed("fire")
+
+
+func notify_fired() -> void:
+	_fire_state_timer = float(combat.stats.fire_state_hold) if combat != null and combat.stats != null else Data.FIRE_STATE_HOLD
+
+
+func get_aim_origin() -> Vector2:
+	return Vector2(position.x, position.z)
+
+
+func get_aim_direction() -> Vector2:
+	return aim_dir
+
+
+func get_aim_preview_points() -> PackedVector2Array:
+	return aim_preview_points
+
+
+## Clamp any XZ direction vector into the forward cone (max +/- AIM_MAX_ANGLE_DEG from -Z).
+## A vector pointing behind the player is always folded into a forward diagonal.
+func clamp_aim_direction(dir: Vector2) -> Vector2:
+	if dir.length_squared() < 0.000001:
+		return aim_dir if aim_dir.length_squared() > 0.000001 else Vector2(0.0, -1.0)
+	var angle: float = atan2(dir.x, -dir.y)  # 0 = forward (-Z), +right
+	var limit: float = deg_to_rad(float(Data.AIM_MAX_ANGLE_DEG))
+	angle = clampf(angle, -limit, limit)
+	return Vector2(sin(angle), -cos(angle)).normalized()
+
+
+func _read_aim_vector() -> Vector2:
+	# Gamepad right stick has priority when pushed past deadzone.
+	var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+	if stick.length() > float(Data.RIGHT_STICK_DEADZONE):
+		return stick
+	# Otherwise project the OS mouse cursor into the XZ aim plane.
+	if combat != null and combat.camera != null:
+		var mouse_pos: Vector2 = get_viewport().get_mouse_position()
+		var ray_origin: Vector3 = combat.camera.project_ray_origin(mouse_pos)
+		var ray_dir: Vector3 = combat.camera.project_ray_normal(mouse_pos)
+		if absf(ray_dir.y) > 0.0001:
+			var t: float = (0.3 - ray_origin.y) / ray_dir.y
+			if t > 0.0:
+				var hit: Vector3 = ray_origin + ray_dir * t
+				var v := Vector2(hit.x - position.x, hit.z - position.z)
+				if v.length() >= float(Data.AIM_MIN_TARGET_DIST):
+					return v
+	return Vector2.ZERO
+
+
+func _update_aim(_delta: float) -> void:
+	var raw: Vector2 = _read_aim_vector()
+	if raw.length_squared() > 0.000001:
+		aim_dir = clamp_aim_direction(raw)
+	if combat != null and combat.ball_pool != null and combat.camera != null:
+		var origin := get_aim_origin()
+		aim_preview_points = combat.ball_pool.build_aim_preview(origin, aim_dir, float(Data.AIM_PREVIEW_RADIUS), int(Data.AIM_PREVIEW_BOUNCES))
+
+
+func process_input(delta: float, arena_half: float) -> void:
+	if not alive or combat == null:
+		return
+	var stats = combat.stats
+	if stats == null:
+		return
+
+	# Movement: WASD / arrows / left stick via InputMap, plus the web touch stick.
+	var mv: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down", float(Data.JOY_MOVE_DEADZONE))
+	if combat.has_method("get_joystick_vector"):
+		var jv: Vector2 = combat.get_joystick_vector()
+		if jv.length() > 0.08:
+			mv = jv
+	if mv.length() > 1.0:
+		mv = mv.normalized()
+	move_input = mv
+	firing_slow_active = _fire_state_timer > 0.0
+	var speed: float = float(stats.move_speed)
+	if firing_slow_active and not bool(stats.ignore_fire_penalty):
+		speed *= float(stats.fire_move_multiplier)
+	var half_x: float = maxf(1.0, arena_half - float(Data.PLAYER_WALL_MARGIN))
+	var np: Vector2 = Vector2(position.x, position.z) + mv * speed * delta
+	np.x = clampf(np.x, -half_x, half_x)
+	np.y = clampf(np.y, float(Data.PLAYER_ZONE_MIN_Z), float(Data.PLAYER_ZONE_MAX_Z))
+	position.x = np.x
+	position.z = np.y
+	moving_amount = mv.length()
+
+	# F toggles autofire (default ON). Rapidist restrictions arrive in Phase 2.
+	if Input.is_action_just_pressed("toggle_autofire"):
+		autofire_enabled = not autofire_enabled
+		combat._sfx("launch", 1.25 if autofire_enabled else 0.8)
+	if Input.is_action_just_pressed("nova"):
+		cast_nova()
+
+	_update_aim(delta)
 
 
 func _process(delta: float) -> void:
+	_t += delta
 	if combat == null:
 		return
-	_t += delta
-	nova_cd = max(0.0, nova_cd - delta)
-	invuln = max(0.0, invuln - delta)
+	_sync_stats()
+	invuln = maxf(0.0, invuln - delta)
+	nova_cd = maxf(0.0, nova_cd - delta)
+	_nova_anim = maxf(0.0, _nova_anim - delta)
+	_fire_state_timer = maxf(0.0, _fire_state_timer - delta)
+	if _fire_state_timer <= 0.0:
+		firing_slow_active = false
 	if _flash_left > 0.0:
 		_flash_left -= delta
 		if _flash_left <= 0.0 and _flash_on:
@@ -265,51 +399,41 @@ func _process(delta: float) -> void:
 	if not alive:
 		return
 
-	var playing: bool = combat.state == "playing"
-	if not playing:
-		# release Space edge so the next run starts clean
-		_prev_space = Input.is_key_pressed(KEY_SPACE)
-
-	var axis: float = 0.0
+	var playing: bool = str(combat.state) == "playing"
 	if playing:
-		var left: bool = Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
-		var right: bool = Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
-		axis = (1.0 if right else 0.0) - (1.0 if left else 0.0)
-		var space_down: bool = Input.is_key_pressed(KEY_SPACE)
-		if space_down and not _prev_space:
-			cast_nova()
-		_prev_space = space_down
-		# Web-only virtual joystick (analog horizontal axis). Keyboard still works when idle/centred.
-		var joy_axis: float = float(combat.get_move_axis())
-		if absf(joy_axis) > 0.001:
-			axis = clampf(joy_axis, -1.0, 1.0)
+		process_input(delta, float(combat.LANE_HALF_WIDTH))
+	else:
+		move_input = Vector2.ZERO
+		moving_amount = 0.0
+		firing_slow_active = false
 
-	if axis != 0.0:
-		position.x = clamp(position.x + axis * move_speed * delta, -LANE_LIMIT, LANE_LIMIT)
-	position.z = PLAYER_Z
-	_nova_anim = max(0.0, _nova_anim - delta)
+	# tiny invulnerability blink
+	if invuln > 0.0 and not _flash_on:
+		_pivot.visible = fmod(invuln, 0.14) > 0.045
+	else:
+		_pivot.visible = true
 
-	# movement animation
-	var moving: bool = abs(axis) > 0.01
-	_walk_phase += delta * (10.0 if moving else 2.4)
-	var target_lean: float = -axis * 8.0
-	_lean = lerp(_lean, target_lean, 1.0 - exp(-13.0 * delta))
-	var bob: float = abs(sin(_walk_phase)) * 0.11 if moving else sin(_walk_phase) * 0.035
-	var cast_boost: float = clamp(_nova_anim / 0.38, 0.0, 1.0)
+	# movement animation (leans in both X and Z now that the Warden roams freely)
+	var moving_now: bool = moving_amount > 0.06
+	_walk_phase += delta * (10.0 if moving_now else 2.4)
+	_lean_z = lerpf(_lean_z, clampf(-move_input.x * 9.0, -9.0, 9.0), 1.0 - exp(-13.0 * delta))
+	_lean_x = lerpf(_lean_x, clampf(move_input.y * 6.0, -6.0, 6.0), 1.0 - exp(-13.0 * delta))
+	var bob: float = absf(sin(_walk_phase)) * 0.1 if moving_now else sin(_walk_phase) * 0.035
+	var cast_boost: float = clampf(_nova_anim / 0.38, 0.0, 1.0)
+	var fire_boost: float = 1.0 if firing_slow_active else 0.0
 	_pivot.position.y = bob + cast_boost * 0.1
-	_pivot.rotation_degrees = Vector3(-4.0 if moving else 0.0, 0.0, _lean + (sin(_walk_phase) * 2.0 if moving else 0.0))
+	_pivot.rotation_degrees = Vector3((-4.0 * clampf(moving_amount, 0.0, 1.0) if moving_now else 0.0) + _lean_x, 0.0, _lean_z)
 	_pivot.scale = Vector3(1.0 + cast_boost * 0.07, 1.0 - cast_boost * 0.05 + sin(_walk_phase * 2.0) * 0.012, 1.0 + cast_boost * 0.07) * 1.08
 
-	# glow + light pulses
-	var st: float = 1.0 + 0.08 * sin(_t * 4.3) + cast_boost * 0.55
+	var st: float = 1.0 + 0.08 * sin(_t * 4.3) + cast_boost * 0.55 + fire_boost * 0.16
 	_staff_orb.scale = Vector3.ONE * (0.86 * st)
 	_staff_orb.position.y = 2.78 + sin(_t * 3.4) * 0.025
-	_staff_light.light_energy = 0.58 + 0.11 * sin(_t * 5.1) + cast_boost * 2.0
-	_staff_glow_mat.albedo_color = Color(0.42, 0.96, 0.9, 0.25 + 0.05 * sin(_t * 4.1) + cast_boost * 0.28)
+	_staff_light.light_energy = 0.58 + 0.11 * sin(_t * 5.1) + cast_boost * 2.0 + fire_boost * 0.25
+	_staff_glow_mat.albedo_color = Color(0.42, 0.96, 0.9, 0.25 + 0.05 * sin(_t * 4.1) + cast_boost * 0.28 + fire_boost * 0.08)
 	_lantern_light.light_energy = 0.96 + 0.08 * sin(_t * 9.7) + 0.04 * sin(_t * 17.0)
 
-	# catch ring at the feet
-	var pulse: float = 1.0 + 0.028 * sin(_t * 3.6) + cast_boost * 0.14
-	var rs: float = catch_radius * 1.15 * pulse
-	_catch_ring.scale = Vector3(rs, rs, rs)
+	# catch ring reflects live catch radius (Magnet Core / Vacuum Runner in later phases)
+	var pulse: float = 1.0 + 0.028 * sin(_t * 3.6) + cast_boost * 0.14 + fire_boost * 0.04
+	var rs2: float = catch_radius * 1.15 * pulse
+	_catch_ring.scale = Vector3(rs2, rs2, rs2)
 	_catch_mat.albedo_color = Color(TEAL.r, TEAL.g, TEAL.b, 0.40 + 0.12 * sin(_t * 3.6) + cast_boost * 0.35)

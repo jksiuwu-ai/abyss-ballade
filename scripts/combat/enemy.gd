@@ -3,6 +3,7 @@ extends Node3D
 ## pixel-speckled materials and emissive accents. Gameplay runs on the XZ plane.
 
 const PixelArt = preload("res://scripts/combat/pixel_art.gd")
+const CombatData = preload("res://scripts/combat/combat_data.gd")
 
 signal died(enemy)
 
@@ -61,6 +62,7 @@ var _anim_t: float = 0.0
 var _spawn_t: float = 0.0
 var _spawn_dur: float = 0.42
 var _lunge_left: float = 0.0
+var _hit_punch: float = 0.0
 var _pivot: Node3D
 var _shadow: MeshInstance3D
 var _ring: MeshInstance3D
@@ -148,7 +150,7 @@ func _arm_node(parent: Node, name_str: String, pos: Vector3) -> Node3D:
 
 
 func _build_common() -> void:
-	_flash_mat = PixelArt.material(Color(1, 1, 0.95), {"unshaded": true})
+	_flash_mat = PixelArt.material(Color(1.0, 0.68, 0.38), {"unshaded": true})
 	_pivot = Node3D.new()
 	_pivot.name = "ModelPivot"
 	add_child(_pivot)
@@ -418,28 +420,44 @@ func stagger(seconds: float) -> void:
 		_ring.visible = false
 
 
-func take_damage(amount: float, _source: String = "", dir: Vector2 = Vector2.ZERO, kb_force: float = 0.0) -> float:
+func take_damage_info(damage_info: Dictionary) -> float:
+	## Unified DamageInfo entry (source, base_damage, multiplier, is_critical, tags,
+	## status_effects, aoe_radius, knockback). Phase 2 adds status components here.
 	if is_dead:
 		return 0.0
-	var applied: float = amount
-	hp = max(0.0, hp - amount)
+	var base: float = float(damage_info.get("base_damage", 0.0))
+	var mult: float = float(damage_info.get("multiplier", 1.0))
+	var applied: float = maxf(0.0, base * mult)
+	if bool(damage_info.get("is_critical", false)):
+		applied *= float(CombatData.CRIT_MULTIPLIER)
+	hp = maxf(0.0, hp - applied)
 	_trigger_flash()
-	if kb_force > 0.0 and dir.length_squared() > 0.0001:
-		apply_knockback(dir, kb_force)
+	var kb = damage_info.get("knockback", Vector2.ZERO)
+	if kb is Vector2 and kb.length_squared() > 0.0001:
+		apply_knockback(kb.normalized(), kb.length())
 	if hp <= 0.0:
 		_die()
 	return applied
 
 
+## Legacy numeric wrapper (Nova Ward / older tools). Converts to DamageInfo.
+func take_damage(amount: float, _source: String = "", dir: Vector2 = Vector2.ZERO, kb_force: float = 0.0) -> float:
+	var kb := Vector2.ZERO
+	if kb_force > 0.0 and dir.length_squared() > 0.0001:
+		kb = dir.normalized() * kb_force
+	return take_damage_info({
+		"source": _source, "base_damage": amount, "multiplier": 1.0, "is_critical": false,
+		"tags": [], "status_effects": [], "aoe_radius": 0.0, "knockback": kb,
+	})
+
+
 func _trigger_flash() -> void:
 	if is_dead:
 		return
-	hit_flash_left = 0.085
-	if not _flash_on:
-		_flash_on = true
-		for mi in _flash_parts:
-			if is_instance_valid(mi):
-				mi.material_override = _flash_mat
+	hit_flash_left = 0.045
+	_hit_punch = 1.0
+	# No full-material white overlay: keeps enemies readable when many balls hit at once.
+	# _flash_on / _flash_mat stay for future buffs/status tints.
 
 
 func _clear_flash() -> void:
@@ -474,6 +492,7 @@ func _process(delta: float) -> void:
 	if combat == null or not is_instance_valid(combat):
 		return
 	_anim_t += delta
+	_hit_punch = maxf(0.0, _hit_punch - delta * 12.0)
 	if hit_flash_left > 0.0:
 		hit_flash_left -= delta
 		if hit_flash_left <= 0.0:
@@ -633,6 +652,10 @@ func _update_visual(delta: float, moving: float, speed_mult: float, idle_only: b
 		if is_boss:
 			z_off += 0.25 * l
 
+	if _hit_punch > 0.0:
+		sy *= 1.0 - 0.10 * _hit_punch
+		sx *= 1.0 + 0.07 * _hit_punch
+		sz *= 1.0 + 0.07 * _hit_punch
 	_pivot.position = Vector3(0, y_off, z_off)
 	_pivot.rotation_degrees = Vector3(rx, ry, rz)
 	_pivot.scale = Vector3(sx, sy, sz) * base_scale * appear_s

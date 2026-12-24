@@ -2,7 +2,7 @@ extends SceneTree
 ## QA helper: jumps straight to notable states (boss wave, Nova Ward, game over, R restart)
 ## and saves screenshots + checks results. Not part of the shipped gameplay.
 
-var _out_dir: String = "C:/Users/user/AppData/Local/Temp/opencode/lantern_states"
+var _out_dir: String = "C:/Users/user/AppData/Local/Temp/opencode/abyss_ballade_states"
 var _scene
 
 
@@ -38,7 +38,7 @@ func _key(keycode: int) -> void:
 
 
 func _run() -> void:
-	var cfg_path := "user://lantern_below.cfg"
+	var cfg_path := "user://abyss_ballade.cfg"
 	if FileAccess.file_exists(cfg_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(cfg_path))
 	_scene = load("res://scenes/combat/combat_scene.tscn").instantiate()

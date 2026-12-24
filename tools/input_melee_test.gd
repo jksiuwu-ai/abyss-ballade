@@ -25,13 +25,9 @@ func _run() -> void:
 	await process_frame
 	var combat = _scene
 	var player = combat.player
-	# stop automatic orb launches so nothing interferes with the melee test
-	for slot in combat.ball_slots:
-		if slot.ball != null and is_instance_valid(slot.ball):
-			slot.ball.queue_free()
-		slot.ball = null
-		slot.active = false
-		slot.cooldown = 99.0
+	# stop automatic ball launches so nothing interferes with the melee test
+	if combat.ball_pool != null:
+		combat.ball_pool.set_enabled(false)
 	var start_x: float = float(player.position.x)
 	_send_key(KEY_D, true)
 	await create_timer(0.5).timeout

@@ -10,8 +10,8 @@ config_version=5
 
 [application]
 
-config/name="Lantern Below"
-config/description="LANTERN BELOW - an original 2.5D lane-defense combat prototype."
+config/name="ABYSS BALLADE"
+config/description="ABYSS BALLADE - an original 2.5D lane-defense combat prototype."
 run/main_scene="res://scenes/combat/combat_scene.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://icon.svg"

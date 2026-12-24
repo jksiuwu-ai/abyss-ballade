@@ -52,7 +52,7 @@ static func tex(name: String) -> ImageTexture:
 			img = _make_shadow()
 		"flame":
 			img = _make_flame()
-		"orb_amber", "orb_tide", "orb_ember", "orb_volt":
+		"orb_amber", "orb_tide", "orb_ember", "orb_volt", "orb_small", "orb_serrated", "orb_frost", "orb_venom", "orb_spark", "orb_heavy", "orb_brood", "orb_bomb":
 			img = _make_orb(name)
 		"banner":
 			img = _make_banner()
@@ -294,13 +294,22 @@ static func _make_flame() -> Image:
 
 
 static func _make_orb(name: String) -> Image:
+	var amber_pal := [Color("#9c4c14"), Color("#e88922"), Color("#ffbf3f"), Color("#ffe680"), Color("#fff8d6")]
 	var palettes := {
-		"orb_amber": [Color("#9c4c14"), Color("#e88922"), Color("#ffbf3f"), Color("#ffe680"), Color("#fff8d6")],
+		"orb_amber": amber_pal,
+		"orb_small": amber_pal,
 		"orb_tide": [Color("#0f4d88"), Color("#1a8fc4"), Color("#35cdf0"), Color("#93efff"), Color("#effdff")],
+		"orb_frost": [Color("#0f4d88"), Color("#1a8fc4"), Color("#35cdf0"), Color("#93efff"), Color("#effdff")],
 		"orb_ember": [Color("#7c1d21"), Color("#c93524"), Color("#ff5a36"), Color("#ff9c4d"), Color("#fff2ba")],
 		"orb_volt": [Color("#3d721c"), Color("#6fa82a"), Color("#b7e63e"), Color("#e8ff7a"), Color("#fdffe0")],
+		"orb_serrated": [Color("#1b5e20"), Color("#3c9a3a"), Color("#7fe04d"), Color("#c8ff7a"), Color("#f4ffd9")],
+		"orb_venom": [Color("#3b145a"), Color("#7b2bb5"), Color("#b64be0"), Color("#df8bff"), Color("#f7e6ff")],
+		"orb_spark": [Color("#7a5a0a"), Color("#c6961a"), Color("#ffe24a"), Color("#fff59a"), Color("#ffffff")],
+		"orb_heavy": [Color("#3a2a25"), Color("#6f4a34"), Color("#b9793d"), Color("#e9b36a"), Color("#fff1d0")],
+		"orb_brood": [Color("#5a1550"), Color("#a82a7e"), Color("#f056b0"), Color("#ff93d0"), Color("#ffe2f5")],
+		"orb_bomb": [Color("#2b0c12"), Color("#7c1720"), Color("#d9302b"), Color("#ff6a3d"), Color("#ffe2a6")],
 	}
-	var pal: Array = palettes.get(name, palettes["orb_amber"])
+	var pal: Array = palettes.get(name, amber_pal)
 	var img := _new_img(16, 16)
 	for y in 16:
 		for x in 16:

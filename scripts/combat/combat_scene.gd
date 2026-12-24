@@ -1,5 +1,5 @@
 extends Node3D
-## LANTERN BELOW - combat director.
+## ABYSS BALLADE - combat director.
 ## Runs the fixed-camera lane defense: spawns vivid waves, launches relay orbs,
 ## resolves elemental hits, tracks score/waves and keeps the camera locked off.
 
@@ -8,16 +8,17 @@ const PLAYER_Z := 4.5
 const SPAWN_Z := -13.5
 const BALL_TOP_Z := -14.3
 const BALL_MISS_Z := 6.3
-const RELAY_MISS_COOLDOWN := 1.25
-const SAVE_PATH := "user://lantern_below.cfg"
+const SAVE_PATH := "user://abyss_ballade.cfg"
 
 const EnemyScene = preload("res://scenes/combat/enemy.tscn")
-const BallScene = preload("res://scenes/combat/ball.tscn")
-const EnemyScript = preload("res://scripts/combat/enemy.gd")
-const BallScript = preload("res://scripts/combat/ball.gd")
 const PixelArt = preload("res://scripts/combat/pixel_art.gd")
 const Fx = preload("res://scripts/combat/fx.gd")
 const SfxScript = preload("res://scripts/combat/sfx.gd")
+const Data = preload("res://scripts/combat/combat_data.gd")
+const PlayerStatsScript = preload("res://scripts/combat/player_stats.gd")
+const CombatEventsScript = preload("res://scripts/combat/combat_events.gd")
+const BallPoolScript = preload("res://scripts/combat/ball_pool.gd")
+const CombatInputScript = preload("res://scripts/combat/combat_input.gd")
 
 const TEAL := Color("#5cf5e6")
 const GOLD := Color("#ffc857")
@@ -87,7 +88,11 @@ var _spawn_pattern_i: int = 0
 
 var enemies: Array = []
 var boss_enemy = null
-var ball_slots: Array[Dictionary] = []
+
+# Phase 1 systems (thin coordinator facade; later phases extend these managers)
+var events
+var stats
+var ball_pool
 
 var score: int = 0
 var best_score: int = 0
@@ -118,6 +123,7 @@ var _end_saved: bool = false
 
 
 func _ready() -> void:
+	CombatInputScript.ensure_actions()
 	player = $Player
 	camera = $Camera3D
 	arena = $Arena
@@ -127,8 +133,16 @@ func _ready() -> void:
 	hud = $HUD/HudView
 	_rng.seed = 424242
 
+	events = CombatEventsScript.new()
+	stats = PlayerStatsScript.new()
 	player.combat = self
-	player.position = Vector3(0, 0, PLAYER_Z)
+	player.position = Vector3(Data.PLAYER_START_POS.x, 0.0, Data.PLAYER_START_POS.y)
+	player.hp = stats.max_hp
+	player.max_hp = stats.max_hp
+
+	ball_pool = BallPoolScript.new()
+	ball_pool.setup(self, events, Data.starter_special_ids())
+
 	_base_cam_pos = camera.position
 	_base_cam_rot = camera.rotation
 
@@ -139,21 +153,7 @@ func _ready() -> void:
 	add_child(audio)
 
 	_load_best()
-	_setup_ball_slots()
 	_start_wave(0)
-
-
-func _setup_ball_slots() -> void:
-	ball_slots.clear()
-	var kinds := ["amber", "tide", "ember", "volt"]
-	for i in kinds.size():
-		var k: String = kinds[i]
-		var d: Dictionary = BallScript.TYPES[k]
-		ball_slots.append({
-			"kind": k, "data": d, "ball": null, "active": false,
-			"cooldown": 0.55 + i * 0.3, "flash": 0.0, "catches": 0, "misses": 0,
-			"slot_index": i,
-		})
 
 
 func _load_best() -> void:
@@ -194,21 +194,11 @@ func _process(delta: float) -> void:
 		return
 
 	elapsed += delta
-	for slot in ball_slots:
-		slot.flash = max(0.0, float(slot.flash) - delta)
 
-	# relay orb rack: respawn / relaunch countdowns
-	for i in ball_slots.size():
-		var slot: Dictionary = ball_slots[i]
-		if slot.ball != null and not is_instance_valid(slot.ball):
-			slot.ball = null
-			slot.active = false
-		if slot.ball == null:
-			slot.cooldown = max(0.0, float(slot.cooldown) - delta)
-			if float(slot.cooldown) <= 0.0:
-				_launch_ball(i)
+	# Phase 1 firing loop: pool ticks timers, catches/returns, then launches with priority.
+	ball_pool.update(delta, player.wants_to_fire(), player.get_aim_direction(), player.get_aim_origin())
 
-	# wave spawning
+	# wave spawning (temporary Phase 1 pressure until StageDirector arrives in Phase 3)
 	if wave_active:
 		wave_time += delta
 		while spawn_cursor < spawn_queue.size() and float(spawn_queue[spawn_cursor].t) <= wave_time:
@@ -378,15 +368,8 @@ func _trigger_game_over() -> void:
 
 
 func _clear_orbs_for_end() -> void:
-	for i in ball_slots.size():
-		var slot: Dictionary = ball_slots[i]
-		if slot.ball != null and is_instance_valid(slot.ball):
-			var b = slot.ball
-			Fx.burst(effects_root, Vector3(b.position.x, 0.8, b.position.z), b.data.color, 10, 2.4, 0.3, 0.5, -2.0, "spark")
-			b.queue_free()
-		slot.ball = null
-		slot.active = false
-		slot.cooldown = 99.0
+	if ball_pool != null:
+		ball_pool.clear_active()
 
 
 func _spawn_victory_fx(i: int) -> void:
@@ -405,56 +388,32 @@ func enemies_remaining() -> int:
 
 
 # ---------------------------------------------------------------------------
-# Orbs
+# Phase 1 pool bridge + queries
 # ---------------------------------------------------------------------------
-func _launch_ball(slot_i: int) -> void:
-	var slot: Dictionary = ball_slots[slot_i]
-	var kind: String = slot.kind
-	var data: Dictionary = slot.data
-	var ball = BallScene.instantiate()
-	ball.setup(slot_i, kind, self)
-	balls_root.add_child(ball)
-	slot.ball = ball
-	slot.active = true
-	slot.flash = 0.0
-	var start := Vector2(clampf(player.position.x, -LANE_HALF_WIDTH + 0.5, LANE_HALF_WIDTH - 0.5), player.position.z - 0.45)
-	var target = _pick_aim_target(slot_i, start)
-	var dir: Vector2
-	if target != null:
-		dir = Vector2(float(target.position.x) - start.x, float(target.position.z) - start.y)
-		dir = dir.normalized()
-	else:
-		dir = Vector2(0.0, -1.0).rotated(deg_to_rad([-4.0, 3.0, -2.0, 5.0][slot_i % 4]))
-	ball.launch(start, dir)
-	var col: Color = data.color
-	Fx.glow_flash(effects_root, Vector3(start.x, 1.25, start.y), col, 1.15, 0.2, 0.36, 1.0, true)
-	Fx.burst(effects_root, Vector3(start.x, 1.25, start.y), col, 6, 2.0, 0.26, 0.32, -2.0, "spark")
-	_sfx("launch", [0.92, 1.0, 0.84, 1.1][slot_i % 4])
-
-
-func _pick_aim_target(slot_i: int, start: Vector2):
-	var candidates: Array = []
-	for e in enemies:
-		if e == null or not is_instance_valid(e) or e.is_dead:
-			continue
-		if float(e.position.z) < start.y - 1.0:
-			candidates.append(e)
-	if candidates.is_empty():
-		return null
-	# focus the threat closest to the ward line; launched orbs fan out only through timing
-	candidates.sort_custom(func(a, b): return float(a.position.z) > float(b.position.z))
-	return candidates[0]
-
-
 func get_enemies() -> Array:
 	return enemies
 
 
-## Horizontal movement from the HUD's web joystick, in [-1, 1].
+func get_move_vector() -> Vector2:
+	if hud != null and hud.has_method("get_joystick_vector"):
+		return hud.get_joystick_vector()
+	return Vector2.ZERO
+
+
+func get_joystick_vector() -> Vector2:
+	if hud != null and hud.has_method("get_joystick_vector"):
+		return hud.get_joystick_vector()
+	return Vector2.ZERO
+
+
+## Kept for compatibility with older tools/tests; horizontal component of the web stick.
 func get_move_axis() -> float:
-	if hud != null and hud.has_method("get_move_axis"):
-		return float(hud.get_move_axis())
-	return 0.0
+	return get_move_vector().x
+
+
+func _float(world_pos: Vector3, text: String, color: Color, scale: int = 2, duration: float = 0.7) -> void:
+	if hud != null:
+		hud.add_float_text(world_pos, text, color, scale, duration)
 
 
 func _prune_enemies() -> void:
@@ -470,6 +429,9 @@ func _separate_enemies() -> void:
 	var n: int = enemies.size()
 	if n < 2:
 		return
+	var half_x: float = LANE_HALF_WIDTH - 0.68
+	var z_top: float = SPAWN_Z - 0.8
+	var z_bottom: float = (float(player.position.z) if player != null else 4.5) - 0.62
 	for i in n:
 		var a = enemies[i]
 		if a == null or not is_instance_valid(a) or a.is_dead:
@@ -490,167 +452,10 @@ func _separate_enemies() -> void:
 			var nz: float = dz / d
 			var a_share: float = 0.2 if a.is_boss else (0.8 if b.is_boss else 0.5)
 			var b_share: float = 1.0 - a_share
-			a.position.x = clampf(float(a.position.x) - nx * overlap * a_share, -3.82, 3.82)
-			a.position.z = clampf(float(a.position.z) - nz * overlap * a_share, SPAWN_Z - 0.8, PLAYER_Z - 0.62)
-			b.position.x = clampf(float(b.position.x) + nx * overlap * b_share, -3.82, 3.82)
-			b.position.z = clampf(float(b.position.z) + nz * overlap * b_share, SPAWN_Z - 0.8, PLAYER_Z - 0.62)
-
-
-func on_ball_bounce(world_pos: Vector3, normal: Vector2, ball) -> void:
-	var col: Color = ball.data.ring
-	Fx.burst(effects_root, world_pos, col, 5, 1.9, 0.24, 0.28, -2.2, "spark")
-	if world_pos.y > 0.01:
-		# y is the hover height; ground spark uses xz
-		pass
-	Fx.ring_pulse(effects_root, Vector3(world_pos.x, 0.055, world_pos.z), col, 0.62, 0.26, 0.35, 0.55)
-	_sfx("bounce", 0.85 + _rng.randf() * 0.25)
-
-
-func on_ball_missed(ball, pos2: Vector2) -> void:
-	if ball == null:
-		return
-	Fx.ring_pulse(effects_root, Vector3(pos2.x, 0.055, pos2.y), Color("#6570a8"), 1.25, 0.34, 0.3, 0.65)
-	Fx.burst(effects_root, Vector3(pos2.x, 0.7, pos2.y), Color("#6570a8"), 6, 2.0, 0.28, 0.34, -2.0, "spark")
-	_float(Vector3(pos2.x, 2.35, pos2.y), "MISSED", Color("#ff8296"), 2, 0.62)
-	_sfx("miss")
-
-
-func on_ball_finished(ball, caught: bool, pos2: Vector2) -> void:
-	var slot_i: int = ball.slot_index
-	if slot_i >= 0 and slot_i < ball_slots.size():
-		var slot: Dictionary = ball_slots[slot_i]
-		if slot.ball == ball:
-			slot.ball = null
-			slot.active = false
-			slot.cooldown = 0.2 if caught else RELAY_MISS_COOLDOWN
-			slot.flash = 0.38 if caught else 0.0
-			if caught:
-				slot.catches = int(slot.catches) + 1
-			else:
-				slot.misses = int(slot.misses) + 1
-	var col: Color = ball.data.color
-	if caught:
-		catches += 1
-		var pp := Vector3(player.position.x, 0.0, player.position.z)
-		Fx.ring_pulse(effects_root, Vector3(pp.x, 0.06, pp.z), col, 1.45, 0.38, 0.25, 0.95)
-		Fx.ring_pulse(effects_root, Vector3(pp.x, 0.06, pp.z), Color("#fff1b8"), 0.9, 0.32, 0.2, 0.8, 0.04)
-		Fx.burst(effects_root, Vector3(pp.x, 1.4, pp.z - 0.2), col.lightened(0.2), 10, 2.7, 0.32, 0.45, -2.4, "spark")
-		Fx.glow_flash(effects_root, Vector3(pp.x, 1.45, pp.z - 0.1), col, 1.4, 0.24, 0.38, 1.0, true)
-		player.on_caught_ball()
-		add_score(5)
-		_float(Vector3(pp.x, 2.95, pp.z), "CAUGHT +5", col.lightened(0.25), 2, 0.65)
-		_sfx("catch", [1.0, 1.12, 0.9, 1.24][slot_i % 4])
-	else:
-		misses += 1
-		Fx.ring_pulse(effects_root, Vector3(pos2.x, 0.055, pos2.y), ball.data.color.darkened(0.35), 0.8, 0.3, 0.3, 0.45)
-	ball.queue_free()
-
-
-func _float(world_pos: Vector3, text: String, color: Color, scale: int = 2, duration: float = 0.7) -> void:
-	if hud != null:
-		hud.add_float_text(world_pos, text, color, scale, duration)
-
-
-# ---------------------------------------------------------------------------
-# Ball hit resolution + elemental riders
-# ---------------------------------------------------------------------------
-func apply_ball_hit(ball, enemy, hit_pos: Vector3, _normal: Vector2) -> void:
-	if state != "playing" or enemy == null or not is_instance_valid(enemy) or enemy.is_dead:
-		return
-	var kind: String = ball.kind
-	var dmg: float = float(ball.data.damage)
-	var col: Color = ball.data.color
-	var epos: Vector3 = Vector3(enemy.position.x, 0.0, enemy.position.z)
-	var dir := Vector2(ball.vel.x, ball.vel.y)
-	if dir.length_squared() < 0.001:
-		dir = Vector2(0, -1)
-	dir = dir.normalized()
-	var kb_force: float = 2.4
-	if kind == "tide":
-		kb_force = 1.7
-	elif kind == "ember":
-		kb_force = 2.2
-	elif kind == "volt":
-		kb_force = 1.2
-
-	var applied: float = enemy.take_damage(dmg, kind, dir, kb_force)
-	_float(Vector3(epos.x, float(enemy.bar_height) * 0.9 + 0.15, epos.z), str(int(round(applied))), _damage_text_color(kind), 2, 0.62)
-	Fx.hit_spark(effects_root, hit_pos, col, 8, kind == "amber")
-	add_shake(0.055 if kind != "ember" else 0.075)
-	_sfx("hit", [0.95, 1.08, 0.85, 1.15][["amber", "tide", "ember", "volt"].find(kind)])
-
-	if kind == "tide":
-		if is_instance_valid(enemy) and not enemy.is_dead:
-			enemy.apply_slow(0.55, 2.25)
-		Fx.burst(effects_root, hit_pos, Color("#bdf5ff"), 6, 1.7, 0.3, 0.45, -1.2, "spark")
-		Fx.ring_pulse(effects_root, Vector3(epos.x, 0.06, epos.z), Color("#7fe8ff"), 1.2, 0.35, 0.25, 0.65)
-	elif kind == "ember":
-		var splash_r: float = 1.85
-		Fx.ring_pulse(effects_root, Vector3(epos.x, 0.06, epos.z), Color("#ff9b4a"), splash_r, 0.36, 0.18, 0.9)
-		Fx.glow_flash(effects_root, Vector3(epos.x, 0.9, epos.z), col, 1.8, 0.22, 0.38, 1.0, true)
-		Fx.light_flash(effects_root, epos, Color("#ff8a3d"), 2.6, 5.2, 0.28)
-		var origin := Vector2(epos.x, epos.z)
-		for other in enemies.duplicate():
-			if other == enemy or other == null or not is_instance_valid(other) or other.is_dead:
-				continue
-			var op := Vector2(other.position.x, other.position.z)
-			if op.distance_to(origin) <= splash_r:
-				var odir: Vector2 = (op - origin).normalized() if op.distance_to(origin) > 0.01 else Vector2(0, -1)
-				var sdmg: float = other.take_damage(dmg * 0.5, "ember_splash", odir, 1.3)
-				_float(Vector3(op.x, float(other.bar_height) * 0.75 + 0.15, op.y), str(int(round(sdmg))), Color("#ffb06a"), 2, 0.5)
-				Fx.burst(effects_root, Vector3(op.x, 0.85, op.y), col, 5, 2.2, 0.26, 0.35, -2.0, "spark")
-	elif kind == "volt":
-		var used: Array = [enemy]
-		var current := Vector2(epos.x, epos.z)
-		var src_pos := Vector3(epos.x, 1.25, epos.z)
-		var mult: float = 0.65
-		for n in 2:
-			var target = _nearest_enemy_to(current, enemies, 3.7, used)
-			if target == null:
-				break
-			used.append(target)
-			var tp := Vector2(target.position.x, target.position.z)
-			var tpos := Vector3(tp.x, 0.0, tp.y)
-			Fx.lightning(effects_root, src_pos, Vector3(tp.x, 1.35, tp.y), col, 0.12 if n == 0 else 0.09, 0.22)
-			var cdir: Vector2 = (tp - current).normalized() if tp.distance_to(current) > 0.01 else Vector2(0, -1)
-			var cdmg: float = target.take_damage(dmg * mult, "volt_chain", cdir, 0.9)
-			_float(Vector3(tp.x, float(target.bar_height) * 0.8 + 0.15, tp.y), str(int(round(cdmg))), Color("#e8ff7a"), 2, 0.5)
-			Fx.hit_spark(effects_root, Vector3(tp.x, 0.85, tp.y), col, 5, false)
-			Fx.light_flash(effects_root, tpos, col, 1.8, 4.2, 0.2)
-			current = tp
-			src_pos = Vector3(tp.x, 1.35, tp.y)
-			mult *= 0.75
-	# amber: solid single-target strike with heavier stagger
-	elif kind == "amber":
-		if is_instance_valid(enemy) and not enemy.is_dead:
-			enemy.apply_knockback(dir, 0.9)
-
-
-func _damage_text_color(kind: String) -> Color:
-	match kind:
-		"amber":
-			return Color("#ffe06a")
-		"tide":
-			return Color("#86ecff")
-		"ember":
-			return Color("#ff9b5c")
-		"volt":
-			return Color("#e6ff73")
-	return Color("#fff1c2")
-
-
-func _nearest_enemy_to(from_xz: Vector2, candidates: Array, max_range: float, excluded: Array):
-	var best = null
-	var best_d: float = max_range
-	for e in candidates:
-		if e == null or not is_instance_valid(e) or e.is_dead or excluded.has(e):
-			continue
-		var p := Vector2(e.position.x, e.position.z)
-		var d: float = p.distance_to(from_xz)
-		if d < best_d:
-			best_d = d
-			best = e
-	return best
+			a.position.x = clampf(float(a.position.x) - nx * overlap * a_share, -half_x, half_x)
+			a.position.z = clampf(float(a.position.z) - nz * overlap * a_share, z_top, z_bottom)
+			b.position.x = clampf(float(b.position.x) + nx * overlap * b_share, -half_x, half_x)
+			b.position.z = clampf(float(b.position.z) + nz * overlap * b_share, z_top, z_bottom)
 
 
 # ---------------------------------------------------------------------------
