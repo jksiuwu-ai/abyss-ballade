@@ -30,8 +30,9 @@ const C_BAR_BG := Color("#171b38")
 const KEY_GOLD := Color("#ffd06a")
 const KEY_TEXT := Color("#c5cdf2")
 
-# Web-only virtual joystick, sitting at the lower-left just above the Nova Ward card.
+# Web-only virtual joysticks: left = movement, right = aim / fire direction.
 const JOY_CENTER := Vector2(104.0, 560.0)
+const AIM_JOY_CENTER := Vector2(1176.0, 560.0)
 const JOY_OUTER_R := 62.0
 const JOY_INNER_R := 55.0
 const JOY_TRAVEL := 38.0
@@ -48,6 +49,14 @@ var _joy_active: bool = false
 var _joy_pointer: int = -1  # -2 = mouse drag, >= 0 = touch index
 var _joy_offset: Vector2 = Vector2.ZERO
 var _joy_vec: Vector2 = Vector2.ZERO
+
+# Web right virtual joystick (aim / fire direction).
+var _aim_joy_active: bool = false
+var _aim_joy_pointer: int = -1
+var _aim_joy_offset: Vector2 = Vector2.ZERO
+var _aim_joy_vec: Vector2 = Vector2.ZERO
+var _aim_touch_mode: bool = false
+var _aim_last_dir: Vector2 = Vector2.ZERO
 
 var _floats: Array[Dictionary] = []
 var _banner: Dictionary = {}
@@ -91,6 +100,33 @@ func bind(combat_ref, camera_ref: Camera3D) -> void:
 	_overlay_t = 0.0
 	_floats.clear()
 	_release_joystick()
+	_release_aim_joystick()
+	_aim_touch_mode = false
+	_aim_last_dir = Vector2.ZERO
+
+
+# Right-stick aim direction for the web build. Returns a non-zero vector while
+# dragging; on touch devices it also holds the last aimed direction after release
+# so emulated mouse coordinates don't snap the aim backwards.
+func get_aim_vector() -> Vector2:
+	if not _joystick_enabled:
+		return Vector2.ZERO
+	if combat == null or str(combat.state) != "playing" or get_tree().paused:
+		return Vector2.ZERO
+	if _aim_joy_active and _aim_joy_vec.length() > 0.05:
+		return _aim_joy_vec
+	if _aim_touch_mode and _aim_last_dir.length() > 0.05:
+		return _aim_last_dir
+	return Vector2.ZERO
+
+
+func is_aim_joystick_active() -> bool:
+	return _joystick_enabled and _aim_joy_active and _aim_joy_vec.length() > 0.05 and combat != null and str(combat.state) == "playing" and not get_tree().paused
+
+
+func _release_all_joysticks() -> void:
+	_release_joystick()
+	_release_aim_joystick()
 
 
 # 2D movement requested by the web joystick (x = lane, y = depth). Read by Player each frame.
@@ -157,14 +193,16 @@ func reset_for_run() -> void:
 	_heal_flash = 0.0
 	_last_state = str(combat.state) if combat != null else "playing"
 	_low_hp_smooth = 0.0
-	_release_joystick()
+	_release_all_joysticks()
+	_aim_touch_mode = false
+	_aim_last_dir = Vector2.ZERO
 
 
 func on_reactor_opened() -> void:
 	_reactor_flash = 0.0
 	_reactor_message = ""
 	_reactor_message_t = 0.0
-	_release_joystick()
+	_release_all_joysticks()
 
 
 func on_reactor_action(_action: String, text: String) -> void:
@@ -180,7 +218,7 @@ func on_reactor_closed() -> void:
 
 func on_draft_opened() -> void:
 	_banish_mode = false
-	_release_joystick()
+	_release_all_joysticks()
 
 
 func on_draft_closed() -> void:
@@ -704,7 +742,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		_release_joystick()
+		_release_all_joysticks()
 
 
 # ---------------------------------------------------------------------------
@@ -742,10 +780,45 @@ func _release_joystick() -> void:
 	_joy_vec = Vector2.ZERO
 
 
+func _is_on_aim_joystick(pos: Vector2) -> bool:
+	return pos.distance_to(AIM_JOY_CENTER) <= JOY_HIT_R
+
+
+func _begin_aim_joystick(pointer_id: int, pos: Vector2) -> void:
+	_aim_joy_active = true
+	_aim_joy_pointer = pointer_id
+	# Touch aims stay locked after release (no mouse cursor on phones); mouse drags
+	# fall back to normal cursor aim once released.
+	_aim_touch_mode = pointer_id >= 0
+	_drag_aim_joystick(pos)
+
+
+func _drag_aim_joystick(pos: Vector2) -> void:
+	var d: Vector2 = pos - AIM_JOY_CENTER
+	var l: float = d.length()
+	if l > JOY_TRAVEL:
+		d = d * (JOY_TRAVEL / l)
+	_aim_joy_offset = d
+	var n: float = d.length() / JOY_TRAVEL
+	if n < JOY_DEADZONE:
+		_aim_joy_vec = Vector2.ZERO
+	else:
+		_aim_joy_vec = d / JOY_TRAVEL * clampf((n - JOY_DEADZONE) / (n * (1.0 - JOY_DEADZONE)), 0.0, 1.0)
+		if _aim_joy_vec.length() > 0.08:
+			_aim_last_dir = _aim_joy_vec.normalized()
+
+
+func _release_aim_joystick() -> void:
+	_aim_joy_active = false
+	_aim_joy_pointer = -1
+	_aim_joy_offset = Vector2.ZERO
+	_aim_joy_vec = Vector2.ZERO
+
+
 func _handle_joystick_pointer(event: InputEvent) -> bool:
 	if str(combat.state) != "playing" or get_tree().paused:
-		if _joy_active:
-			_release_joystick()
+		if _joy_active or _aim_joy_active:
+			_release_all_joysticks()
 		return false
 	if event is InputEventScreenTouch:
 		var st := event as InputEventScreenTouch
@@ -754,8 +827,16 @@ func _handle_joystick_pointer(event: InputEvent) -> bool:
 				_begin_joystick(st.index, st.position)
 				get_viewport().set_input_as_handled()
 				return true
+			if not _aim_joy_active and _is_on_aim_joystick(st.position):
+				_begin_aim_joystick(st.index, st.position)
+				get_viewport().set_input_as_handled()
+				return true
 		elif _joy_active and _joy_pointer == st.index:
 			_release_joystick()
+			get_viewport().set_input_as_handled()
+			return true
+		elif _aim_joy_active and _aim_joy_pointer == st.index:
+			_release_aim_joystick()
 			get_viewport().set_input_as_handled()
 			return true
 	elif event is InputEventScreenDrag:
@@ -764,21 +845,38 @@ func _handle_joystick_pointer(event: InputEvent) -> bool:
 			_drag_joystick(sd.position)
 			get_viewport().set_input_as_handled()
 			return true
+		if _aim_joy_active and _aim_joy_pointer == sd.index:
+			_drag_aim_joystick(sd.position)
+			get_viewport().set_input_as_handled()
+			return true
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
-				if not _joy_active and _is_on_joystick(mb.position):
-					_begin_joystick(-2, mb.position)
-					get_viewport().set_input_as_handled()
-					return true
+				if not _joy_active and not _aim_joy_active:
+					if _is_on_joystick(mb.position):
+						_begin_joystick(-2, mb.position)
+						get_viewport().set_input_as_handled()
+						return true
+					if _is_on_aim_joystick(mb.position):
+						_begin_aim_joystick(-2, mb.position)
+						get_viewport().set_input_as_handled()
+						return true
 			elif _joy_active and _joy_pointer == -2:
 				_release_joystick()
+				get_viewport().set_input_as_handled()
+				return true
+			elif _aim_joy_active and _aim_joy_pointer == -2:
+				_release_aim_joystick()
 				get_viewport().set_input_as_handled()
 				return true
 	elif event is InputEventMouseMotion:
 		if _joy_active and _joy_pointer == -2:
 			_drag_joystick((event as InputEventMouseMotion).position)
+			get_viewport().set_input_as_handled()
+			return true
+		if _aim_joy_active and _aim_joy_pointer == -2:
+			_drag_aim_joystick((event as InputEventMouseMotion).position)
 			get_viewport().set_input_as_handled()
 			return true
 	return false
@@ -789,8 +887,8 @@ func _process(delta: float) -> void:
 	if combat == null:
 		return
 	var paused: bool = get_tree().paused
-	if _joy_active and (paused or str(combat.state) != "playing"):
-		_release_joystick()
+	if (_joy_active or _aim_joy_active) and (paused or str(combat.state) != "playing"):
+		_release_all_joysticks()
 	if not paused:
 		# floats
 		for i in range(_floats.size() - 1, -1, -1):
@@ -1057,6 +1155,61 @@ func _draw_joystick() -> void:
 	_text("MOVE", Vector2(c.x, 625.0), 1, _fade(C_GOLD_HI if _joy_active else C_MUTED, (1.0 if _joy_active else 0.85) * a), 1, Color(0.0, 0.0, 0.0, 0.6 * a))
 
 
+func _draw_aim_joystick() -> void:
+	if not _joystick_enabled or combat == null:
+		return
+	var playing: bool = str(combat.state) == "playing" and not get_tree().paused
+	var a: float = 1.0 if playing else 0.45
+	var c: Vector2 = AIM_JOY_CENTER
+	var active_here: bool = _aim_joy_active and _aim_joy_vec.length() > 0.05
+	var idle_pulse: float = 0.5 + 0.5 * sin(_t * 3.1 + 1.2)
+	var hint_boost: float = 1.0 if active_here else 0.5 + 0.3 * idle_pulse
+	var aiming_left: bool = active_here and _aim_joy_vec.x < -0.05
+	var aiming_right: bool = active_here and _aim_joy_vec.x > 0.05
+	var aiming_up: bool = active_here and _aim_joy_vec.y < -0.05
+	var aiming_down: bool = active_here and _aim_joy_vec.y > 0.05
+	var lcol: Color = C_ORANGE.lightened(0.3) if aiming_left else _fade(C_GOLD, hint_boost * a)
+	var rcol: Color = C_ORANGE.lightened(0.3) if aiming_right else _fade(C_GOLD, hint_boost * a)
+	_draw_chevron(c + Vector2(-68.0, 0.0), -1.0, lcol)
+	_draw_chevron(c + Vector2(68.0, 0.0), 1.0, rcol)
+	var ucol: Color = C_ORANGE.lightened(0.3) if aiming_up else _fade(C_BORDER_HI, 0.95 * a)
+	var dcol: Color = C_ORANGE.lightened(0.3) if aiming_down else _fade(C_BORDER_HI, 0.95 * a)
+	draw_rect(Rect2(c.x - 2.0, c.y - 43.0, 4.0, 4.0), ucol)
+	draw_rect(Rect2(c.x - 6.0, c.y - 39.0, 12.0, 3.0), ucol)
+	draw_rect(Rect2(c.x - 2.0, c.y + 39.0, 4.0, 4.0), dcol)
+	draw_rect(Rect2(c.x - 6.0, c.y + 36.0, 12.0, 3.0), dcol)
+
+	# shadow + pixelated rune base (warm rim distinguishes aim from movement)
+	_pixel_disc(c + Vector2(3.0, 4.0), JOY_OUTER_R, Color(0.0, 0.0, 0.0, 0.38 * a))
+	_pixel_disc(c, JOY_OUTER_R, _fade(C_GOLD_HI if active_here else C_BORDER_HI, a))
+	_pixel_disc(c, JOY_INNER_R, _fade(Color("#140f24"), 0.94 * a))
+	_pixel_disc(c, JOY_INNER_R - 8.0, _fade(Color("#1a1533"), 0.88 * a))
+	# cardinal guide ticks (4-way aim)
+	var ticks: Array[Vector2] = [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]
+	for dir in ticks:
+		var lit: bool = (dir.x < 0.0 and aiming_left) or (dir.x > 0.0 and aiming_right) or (dir.y < 0.0 and aiming_up) or (dir.y > 0.0 and aiming_down)
+		var tc: Color = _fade(C_ORANGE.lightened(0.2), 0.9 * a) if lit else _fade(C_BORDER_HI, 0.6 * a)
+		draw_rect(Rect2(c.x + dir.x * 44.0 - 2.0, c.y + dir.y * 44.0 - 2.0, 4.0, 4.0), tc)
+	# tiny reticule marks at center
+	draw_rect(Rect2(c.x - 10.0, c.y - 1.0, 20.0, 2.0), _fade(C_ORANGE.darkened(0.25), 0.7 * a))
+	draw_rect(Rect2(c.x - 1.0, c.y - 10.0, 2.0, 20.0), _fade(C_ORANGE.darkened(0.25), 0.7 * a))
+	draw_rect(Rect2(c.x - 3.0, c.y - 3.0, 6.0, 6.0), _fade(C_GOLD_HI if active_here else C_ORANGE, (0.95 if active_here else 0.7) * a))
+
+	# knob
+	var kc: Vector2 = c + Vector2(round(_aim_joy_offset.x * 0.5) * 2.0, round(_aim_joy_offset.y * 0.5) * 2.0)
+	_pixel_disc(kc + Vector2(2.0, 3.0), JOY_KNOB_R, Color(0.0, 0.0, 0.0, 0.42 * a))
+	_pixel_disc(kc, JOY_KNOB_R, _fade(C_GOLD_HI if active_here else C_BORDER_HI, a))
+	_pixel_disc(kc, JOY_KNOB_R - 4.0, _fade(Color("#a64b22") if active_here else Color("#3a2438"), a))
+	_pixel_disc(kc, JOY_KNOB_R - 9.0, _fade(Color("#ff9a3d") if active_here else Color("#4a3048"), a))
+	draw_rect(Rect2(kc.x - 13.0, kc.y - 15.0, 12.0, 4.0), _fade(Color("#ffd9a8"), 0.55 * a))
+	draw_rect(Rect2(kc.x - 15.0, kc.y - 11.0, 4.0, 8.0), _fade(Color("#ffd9a8"), 0.45 * a))
+	_draw_small_diamond(kc, 8.0, _fade(C_GOLD_HI if active_here else C_TEAL, a))
+	_draw_small_diamond(kc, 3.0, _fade(Color("#4f250f") if active_here else C_INK, a * 0.9))
+
+	# caption
+	_text("AIM / FIRE", Vector2(c.x, 625.0), 1, _fade(C_GOLD_HI if active_here else C_ORANGE.lightened(0.15), (1.0 if active_here else 0.9) * a), 1, Color(0.0, 0.0, 0.0, 0.6 * a))
+
+
 # ---------------------------------------------------------------------------
 # Main paint pass
 # ---------------------------------------------------------------------------
@@ -1075,6 +1228,7 @@ func _draw() -> void:
 	_draw_bottom_hud()
 	_draw_passive_panel()
 	_draw_joystick()
+	_draw_aim_joystick()
 	_draw_banner()
 
 	var reactor_open: bool = combat.fusion_manager != null and bool(combat.fusion_manager.reactor_open)
@@ -1425,29 +1579,43 @@ func _draw_bottom_hud() -> void:
 		draw_rect(Rect2(sx0 + small_label_w + 8.0 + i * 12.0, 630, 8, 1), pcol.lightened(0.35))
 
 	# ---- bottom-right: controls (6 compact rows; autofire is dynamic) ----
-	_panel(Rect2(1024, 616, 232, 92), C_BORDER, C_PANEL, 5.0)
+	var ctrl_rect: Rect2 = _controls_panel_rect()
+	_panel(ctrl_rect, C_BORDER, C_PANEL, 5.0)
+	var ry: float = ctrl_rect.position.y + 6.0
 	if _joystick_enabled:
-		_control_row(1038, 622, "STICK", "MOVE (2D)")
+		_control_row(1038, ry, "L-STICK", "MOVE (2D)")
+		_control_row(1038, ry + 14.0, "R-STICK", "AIM / FIRE")
 	else:
-		_control_row(1038, 622, "WASD", "MOVE (2D)")
-	_control_row(1038, 636, "MOUSE", "AIM (R-STICK)")
+		_control_row(1038, ry, "WASD", "MOVE (2D)")
+		_control_row(1038, ry + 14.0, "MOUSE", "AIM (R-STICK)")
 	var af_on: bool = bool(p.autofire_enabled)
-	_control_row(1038, 650, "F", "AUTOFIRE ON" if af_on else "AUTOFIRE OFF", C_TEAL.lightened(0.2) if af_on else C_GOLD)
+	_control_row(1038, ry + 28.0, "F", "AUTOFIRE ON" if af_on else "AUTOFIRE OFF", C_TEAL.lightened(0.2) if af_on else C_GOLD)
 	var fm = combat.fusion_manager
 	var reactor_ready: bool = fm != null and bool(fm.has_any_action())
-	_control_row(1038, 664, "G", "REACTOR READY" if reactor_ready else "FUSION REACTOR", C_GOLD if reactor_ready else KEY_TEXT)
-	_control_row(1038, 678, "SPACE", "NOVA WARD")
-	_control_row(1038, 692, "P / R", "PAUSE / RESTART")
+	_control_row(1038, ry + 42.0, "G", "REACTOR READY" if reactor_ready else "FUSION REACTOR", C_GOLD if reactor_ready else KEY_TEXT)
+	_control_row(1038, ry + 56.0, "SPACE", "NOVA WARD")
+	_control_row(1038, ry + 70.0, "P / R", "PAUSE / RESTART")
+
+
+## Web layout moves the right-side panels up so the bottom-right aim stick has room.
+func _controls_panel_rect() -> Rect2:
+	return Rect2(1024.0, 110.0 if _joystick_enabled else 616.0, 232.0, 92.0)
+
+
+func _passive_panel_rect() -> Rect2:
+	return Rect2(1024.0, 300.0 if _joystick_enabled else 456.0, 232.0, 156.0)
 
 
 func _draw_passive_panel() -> void:
-	_panel(Rect2(1024, 456, 232, 156), C_BORDER, C_PANEL, 5.0, C_PURPLE)
-	_text("RELICS", Vector2(1038, 463), 1, C_MUTED)
-	_text("PASSIVES", Vector2(1242, 463), 1, C_DIM, 2)
+	var pr: Rect2 = _passive_panel_rect()
+	_panel(pr, C_BORDER, C_PANEL, 5.0, C_PURPLE)
+	var top: float = pr.position.y
+	_text("RELICS", Vector2(1038, top + 7.0), 1, C_MUTED)
+	_text("PASSIVES", Vector2(1242, top + 7.0), 1, C_DIM, 2)
 	var um = combat.upgrade_manager
 	var slots: Array = um.passive_slots if um != null else []
 	for i in Data.PASSIVE_SLOT_COUNT:
-		var y: float = 478.0 + float(i) * 30.0
+		var y: float = top + 22.0 + float(i) * 30.0
 		_cut_rect(Rect2(1032, y, 216, 25), 2.0, Color(0.03, 0.04, 0.10, 0.72))
 		var inst = slots[i] if i < slots.size() else null
 		if inst == null or inst.definition == null:

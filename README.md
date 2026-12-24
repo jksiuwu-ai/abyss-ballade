@@ -22,7 +22,7 @@ Godot 4.8、100% GDScript、Compatibility renderer。原創 low-poly 3D 美術 +
 | 輸入 | 功能 |
 | --- | --- |
 | `W A S D` / 方向鍵 / 手掣左搖桿 / Web 左下虛擬操控桿 | 喺下方戰鬥區自由 2D 移動（X = 通道左右，Z = 1.2–5.0） |
-| 滑鼠 / 手掣右搖桿 | 瞄準（限制喺前方 ±72° 錐形，永遠唔會向後） |
+| 滑鼠 / 手掣右搖桿 / Web 右下 **AIM / FIRE** 虛擬操控桿 | 瞄準（限制喺前方 ±72° 錐形，永遠唔會向後）；Web 右桿拖動方向即係射擊方向 |
 | `F` | 開關 Autofire（預設 ON）；關閉時按住滑鼠左鍵 / 手掣 A 或 RT 才發射。Rapidist 強制 LOCKED ON，`F` 無效 |
 | `1` `2` `3` / 點擊卡片 | 角色選擇畫面揀 WANDERER / RAPIDIST / PIERCER；升級 draft 時揀卡 |
 | `R`（draft 中） | Reroll 當前 3 張卡（每局首 2 次免費，之後 15 / 30 / 45… gold） |
@@ -37,6 +37,14 @@ Godot 4.8、100% GDScript、Compatibility renderer。原創 low-poly 3D 美術 +
 | `R`（暫停 / 結算畫面） | 用同一角色重新開始 |
 | `T`（角色選擇 / 結算畫面） | 開 / 關 **Forge Workshop**（永續升級）；`1`–`6` 或點擊卡片 / `BUY` 按鈕購買，`T` / `Esc` 或 `CLOSE` 關閉；角色選擇畫面右下角 Workshop 面板亦可點擊 |
 | `F1`–`F5`（只限戰鬥中、未暫停） | Debug：`F1` 立即升一級開 draft、`F2` 開 Fusion Reactor、`F3` 清空當前波（照常計清場分並跳去下一波）、`F4` 無敵開關、`F5` 召喚強化 mini-boss |
+
+### Web 雙虛擬操控桿（Web build）
+
+- 左下 **MOVE** 桿控制 2D 移動（同原本一樣）；右下新增 **AIM / FIRE** 桿控制瞄準 / 射擊方向。
+- 右桿拖動方向直接映射 X/Z 瞄準向量（上 = 正前方、左右 = 斜前），再由現有前方 ±72° 錐形 clamp 限制；HUD 虛線瞄準預覽即時跟隨。
+- 支援真正多點觸控：左手按住 MOVE 同時右手拖 AIM / FIRE，兩個 pointer 獨立；觸控放手後保留最後瞄準方向（避免手機瀏覽器 emulated mouse 令瞄準跳位），重新拖動先會更新。桌面 Web 亦可用滑鼠按住拖動右桿。
+- 按住右桿時即使 Autofire OFF 都會強制射擊（放開即停）；`F` / 手掣 / 滑鼠原本操作不變，非 Web build 唔會顯示或啟用呢兩支桿。
+- Web HUD layout 自動調整：控制提示移到右上 Score 面板下方（`y=110`），Relic panel 移到 `y=300`，兩者都避開右下桿 hit area；右下控制提示顯示 `L-STICK MOVE (2D)` / `R-STICK AIM / FIRE`。
 
 ### 已實作（Phase 5）
 
@@ -315,6 +323,8 @@ tools/
   qa_phase3_ui.gd             [新] rendered QA 截圖工具（Thorncast Ridge / Sporevent Garden / Gloamjelly split / Boss Phase II-III / Crimson Press）
   qa_phase4_ui.gd             [新] rendered QA 截圖工具（Fusion Reactor / APEX / Siegebreaker fuse / fission / 融合 + APEX 波 live HUD）
   qa_phase5_ui.gd             [新] rendered QA 截圖工具（角色選擇 profile strip / Workshop overlay / 購買後 / drops live / victory 同 game over 結算 / 結算開 Workshop / F4 + F5 debug；用輸出資料夾內獨立 qa_profile.json）
+  test_web_joystick.gd        [新] Web 雙虛擬操控桿 gate（43 checks：右下 AIM / FIRE 桿、多點觸控、touch 放手鎖定方向、滑鼠拖桿、Autofire OFF 按住射擊、錐形 clamp、Web HUD 避位 layout）
+  qa_web_aim_joystick.gd      [新] rendered QA 截圖工具（Web 雙桿 idle / 同時拖動 / 左移動右瞄準）
   input_melee_test.gd         [改] 停用 pool 後測鍵盤 / 近戰
   playtest.gd                 [改] 輕量 autoplay smoke
   capture.gd, states.gd       [改] 舊截圖 / 狀態（Boss、Nova、Game Over、restart）工具
@@ -343,6 +353,9 @@ $godot = "D:\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe"
 # Phase 5 gate（headless；217 checks；--script 模式下 profile 係 in-memory sandbox，唔會掂真實 user://abyss_profile.json）
 & $godot --headless --path . --script res://tools/test_phase5.gd
 
+# Web 雙虛擬操控桿 gate（headless；43 checks）
+& $godot --headless --path . --script res://tools/test_web_joystick.gd
+
 # 輕量 autoplay smoke（16s game time，非完整通關 bot）
 & $godot --headless --path . --script res://tools/playtest.gd -- --duration=16 --speed=2
 
@@ -361,6 +374,9 @@ $godot = "D:\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe"
 
 # Phase 5 rendered 截圖（profile strip、Forge Workshop、購買後、drops live、victory / game over 結算、結算開 Workshop、F4 + F5）
 & $godot --path . --script res://tools/qa_phase5_ui.gd -- C:\temp\qa_phase5
+
+# Web 雙操控桿 rendered 截圖（idle、雙手同時拖動、左移動右瞄準）
+& $godot --path . --script res://tools/qa_web_aim_joystick.gd -- C:\temp\qa_web_aim_joystick
 
 # 正常啟動（唔用 --script）仍然會停喺角色選擇畫面；可用 -- --profile=<path> 指定 profile JSON
 ```
@@ -422,7 +438,8 @@ $godot = "D:\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe"
   - `06_workshop_from_settlement.png`：結算後銀行變 EMBER 11 / FROST 7 / VOID 4 / AETHER 5，多張卡可買。
   - `07_settlement_game_over.png`：DEFEAT // RUN SETTLED、FINAL SCORE 002180、BEST SCORE 014250、Rapidist、+1 / +0 / +2 EMBER / FROST / VOID、+2 AETHER（UNSPENT GOLD 11）、`[R] RELIGHT THE LANTERN` + `[T] FORGE WORKSHOP`。
   - `08_debug_miniboss_invincible.png`：`INVINCIBLE ON` 浮字 + 前方 `DEBUG MINI-BOSS` 強化 Brute（HP 259）已召喚。
-- Headless `--import` 無 parse error；Phase 5 改動後 `test_phase1..4` 重跑仍然 **46 / 166 / 116 / 130 全過**。
+- **Web 右下 AIM / FIRE 操控桿**：`tools/test_web_joystick.gd` → **PASS 43 / FAIL 0**（Web layout 避位、左右桿多點觸控獨立、touch 放手保留方向、player 瞄準 / preview / ±72° clamp、滑鼠拖桿、Autofire OFF 按住右桿射擊、deadzone、pause / start_run reset）；`tools/qa_web_aim_joystick.gd` rendered 3 張圖（idle / 同時拖動 / 左移動右瞄準）已目視檢查；本地 Web export 後用瀏覽器 mouse drag 右桿實測，knob 移動 + 虛線瞄準方向即時跟隨，放開回中，無 console error。
+- Headless `--import` 無 parse error；Phase 5 改動後 `test_phase1..4` 重跑仍然 **46 / 166 / 116 / 130 全過**；Web 操控桿改動後 `test_phase1..5`、`test_web_joystick`、`input_melee_test` 全部重跑通過。
 - 未做完整 6 分鐘 / 全波自動 bot 通關（依照要求只用 targeted tests + 輕量 smoke）。
 
 ## 未完成 / 已知限制（Phase 5 之後）
@@ -434,4 +451,4 @@ $godot = "D:\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe"
 - Workshop 冇退款 / 重置 / 確認步驟：一買即扣款、升級、儲存並 emit `on_meta_purchased`。`history` 只保留最近 12 局；lifetime 數字只累加唔會倒扣。
 - 舊 `user://abyss_ballade.cfg` 仍然會喺正常模式寫入（只係 legacy best；刪咗佢唔會清 JSON profile best）。
 - `Enemy.take_damage(amount, ...)` / `CombatScene.damage_player(amount, ...)` 只保留作舊工具向後兼容 wrapper；實際戰鬥（敵人近戰、投射物、Nova Ward、Phase 5 測試）已全部經 `DamageInfo` + `CombatEvents`。
-- Web 操控桿只負責移動，未有觸控瞄準 / 觸控 fire 按鈕；角色選擇、Workshop、draft、結算頁已支援觸控點擊，但 `T` / `R` / `F1`–`F5` 係鍵盤快捷鍵（Web 上 Workshop 可用點擊打開，結算 `R` 重開需要鍵盤）。
+- Web 右下 AIM / FIRE 操控桿已完成本地實作、headless gate（43/43）、rendered QA 同本地 Web export 瀏覽器實測；**未 commit / 未 push / 未重新部署**，live Pages 仍然係上一個 Phase 5 build（`gh-pages` `1308cad`）。觸控放手後會保留最後瞄準方向；未有用戶自訂 joystick 大小 / 位置 / 靈敏度設定。角色選擇、Workshop、draft、結算頁已支援觸控點擊，但 `T` / `R` / `F1`–`F5` 係鍵盤快捷鍵（Web 上 Workshop 可用點擊打開，結算 `R` 重開需要鍵盤）。

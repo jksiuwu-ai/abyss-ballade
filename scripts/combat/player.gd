@@ -341,6 +341,8 @@ func wants_to_fire() -> bool:
 		return true
 	if autofire_enabled:
 		return true
+	if combat.hud != null and combat.hud.has_method("is_aim_joystick_active") and bool(combat.hud.is_aim_joystick_active()):
+		return true
 	return Input.is_action_pressed("fire")
 
 
@@ -376,6 +378,11 @@ func _read_aim_vector() -> Vector2:
 	var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
 	if stick.length() > float(Data.RIGHT_STICK_DEADZONE):
 		return stick
+	# Web right virtual joystick next, then OS mouse cursor projected to the aim plane.
+	if combat != null and combat.hud != null and combat.hud.has_method("get_aim_vector"):
+		var web_aim: Vector2 = combat.hud.get_aim_vector()
+		if web_aim.length() > 0.05:
+			return web_aim
 	# Otherwise project the OS mouse cursor into the XZ aim plane.
 	if combat != null and combat.camera != null:
 		var mouse_pos: Vector2 = get_viewport().get_mouse_position()
