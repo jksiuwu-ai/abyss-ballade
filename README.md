@@ -3,8 +3,12 @@
 Godot 4.8、100% GDScript、Compatibility renderer。原創 low-poly 3D 美術 + 程式生成 pixel 貼圖；
 **目前進度：Phase 1（核心操作、瞄準、波池同波循環）**，原有 Boss 波 / Nova / 結算等臨時內容沿用自舊 prototype，Phase 2–5 未開始。
 
-> 呢個工作樹喺獨立 Git worktree / branch `phase-1-fork`（`C:\Users\user\abyss-ballade-phase1`）。
-> 未 commit、未 push、未重新部署 GitHub Pages；GitHub 上嘅 Pages 仍然係舊版本。
+## 立即試玩（Web / Phase 1）
+
+### **https://jksiuwu-ai.github.io/lantern-below/**
+
+> 已更新到 Phase 1 build（`main` commit `094a609` 匯出，部署喺 `gh-pages` commit `d797b35`）。用桌面或手機瀏覽器（WebGL 2）打開即可；詳細操作見下面。  
+> 原始碼：https://github.com/jksiuwu-ai/lantern-below
 
 ![Combat](docs/preview_combat.png)
 
@@ -123,7 +127,7 @@ $godot = "D:\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe"
 - `tools/states.gd`：Boss wave / Nova / Game Over / `R` 重開 / Pause+R 重開全部完成；`RESTART_TEST ok=true`、`PAUSE_RESTART_TEST ok=true`。
 - `tools/playtest.gd --duration=8 --speed=2`：正常跑 8s，`fired=12, kills=3, misses=6, catches=1`（smoke，只證明 loop 無 error）。
 - Headless `--import` 無 parse error；rendered capture 無 script error。
-- 本地 Web export（`build/web`）用 Playwright/Chromium 實測：滑鼠移去右上 → 虛線第一段 + 反彈；滑鼠移去玩家後方 → aim 仍然向前 clamp；`W+D` 可 2D 移動；`F` 關 Autofire 後 HUD 顯示 OFF，按住左鍵可手動發射；Web 2D 操控桿拖向左上可同時移動 X/Z；console 無 error。
+- Web build 已部署到 GitHub Pages（`gh-pages` commit `d797b35`，由 `main` commit `094a609` 匯出），並用 Playwright/Chromium 對 live URL 實測：滑鼠移去右上 → 虛線第一段 + 反彈；滑鼠移去玩家後方 → aim 仍然向前 clamp；`W+D` 可 2D 移動；`F` 關 Autofire 後 HUD 顯示 OFF，按住左鍵可手動發射；Web 2D 操控桿拖向左上可同時移動 X/Z；console 無 error / warning。
 - 未做完整 6 分鐘/全波自動 bot 通關（依你要求唔每次跑）；`tools/playtest.gd` 已改為輕量 smoke。
 
 ## 未完成 / 已知限制（Phase 2–5）
