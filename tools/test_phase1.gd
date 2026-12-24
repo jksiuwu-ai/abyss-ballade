@@ -150,7 +150,7 @@ func _run() -> void:
 	_check(int(_combat.stats.small_ball_count) == 3, "initial_small_ball_count_is_3")
 	_check(_pool.special_slots.size() == 4 and _pool.small_slots.size() == 3, "pool_slots_4_special_3_small")
 	var hud_slots: Array = _pool.get_hud_slots()
-	_check(hud_slots.size() == 4 and str(hud_slots[0].name) == "SERRATED" and str(hud_slots[3].name) == "BOMB", "starter_loadout_hud_names")
+	_check(hud_slots.size() == 4 and str(hud_slots[0].name) == "SERRATED" and bool(hud_slots[1].empty) and bool(hud_slots[3].empty), "starter_loadout_single_orb_wanderer", "slot0=%s slot1_empty=%s" % [str(hud_slots[0].name), str(hud_slots[1].empty)])
 
 	# ---- 2. 2D movement: WASD real key events, 2D axis, bounds ----
 	_pool.set_enabled(false)
@@ -325,7 +325,7 @@ func _run() -> void:
 	_combat.enemies.erase(brute)
 
 	# ---- 9. autofire OFF needs manual fire; F toggles autofire ON ----
-	_on_and_prepare(Data.starter_special_ids(), Data.BASE_FIRE_INTERVAL)
+	_on_and_prepare(["serrated", "ember", "frost", "bomb"], Data.BASE_FIRE_INTERVAL)
 	_player.set_process(true)
 	_player.autofire_enabled = false
 	_events.clear()
@@ -341,7 +341,7 @@ func _run() -> void:
 	# F key toggles autofire on (and new launches resume)
 	_events.clear()
 	_player.position = Vector3(0.0, 0.0, 4.3)
-	_pool.setup(_combat, _combat.events, Data.starter_special_ids())
+	_pool.setup(_combat, _combat.events, ["serrated", "ember", "frost", "bomb"])
 	_pool.enabled = true
 	_player.autofire_enabled = false
 	_send_key(KEY_F, true)

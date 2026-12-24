@@ -1,13 +1,13 @@
 # ABYSS BALLADE — 2.5D 反彈波 Roguelite Prototype
 
 Godot 4.8、100% GDScript、Compatibility renderer。原創 low-poly 3D 美術 + 程式生成 pixel 貼圖；
-**目前進度：Phase 1（核心操作、瞄準、波池同波循環）**，原有 Boss 波 / Nova / 結算等臨時內容沿用自舊 prototype，Phase 2–5 未開始。
+**目前進度：Phase 5（金幣 / 材料碎片 / 回血掉落、`user://abyss_profile.json` 永續檔案、Forge Workshop 永續升級、正式結算頁、F1–F5 debug 鍵）— Phase 1–5 全部完成**。Phase 1 核心操作 / 波池、Phase 2 角色 / 屬性 / 升級系統、Phase 3 敵人 / 編隊 / 6 關卡 / 三階段 Boss、Phase 4 Fusion Reactor / 6 融合波 / Fission / APEX Evolution 已完成；全部只係工作目錄改動，**未 commit / 未 push / 未部署**。
 
 ## 立即試玩（Web / Phase 1）
 
 ### **https://jksiuwu-ai.github.io/abyss-ballade/**
 
-> 已更新到 Phase 1 build（`main` commit `094a609` 匯出，部署喺 `gh-pages` commit `d797b35`）。用桌面或手機瀏覽器（WebGL 2）打開即可；詳細操作見下面。  
+> 線上仍然係 Phase 1 build（`main` commit `094a609` 匯出，部署喺 `gh-pages` commit `d797b35`）；Phase 2–4 源碼已經寫好，等指示才 commit / 部署。用桌面或手機瀏覽器（WebGL 2）打開即可；詳細操作見下面。  
 > 原始碼：https://github.com/jksiuwu-ai/abyss-ballade
 
 ![Combat](docs/preview_combat.png)
@@ -23,10 +23,210 @@ Godot 4.8、100% GDScript、Compatibility renderer。原創 low-poly 3D 美術 +
 | --- | --- |
 | `W A S D` / 方向鍵 / 手掣左搖桿 / Web 左下虛擬操控桿 | 喺下方戰鬥區自由 2D 移動（X = 通道左右，Z = 1.2–5.0） |
 | 滑鼠 / 手掣右搖桿 | 瞄準（限制喺前方 ±72° 錐形，永遠唔會向後） |
-| `F` | 開關 Autofire（預設 ON）；關閉時按住滑鼠左鍵 / 手掣 A 或 RT 才發射 |
+| `F` | 開關 Autofire（預設 ON）；關閉時按住滑鼠左鍵 / 手掣 A 或 RT 才發射。Rapidist 強制 LOCKED ON，`F` 無效 |
+| `1` `2` `3` / 點擊卡片 | 角色選擇畫面揀 WANDERER / RAPIDIST / PIERCER；升級 draft 時揀卡 |
+| `R`（draft 中） | Reroll 當前 3 張卡（每局首 2 次免費，之後 15 / 30 / 45… gold） |
+| `B`（draft 中） | 進入 / 取消 Banish 模式；再點卡片或按 `1` `2` `3` 永久 ban 走該 item（每局 2 次） |
+| `S`（draft 中） | Skip 今次升級：+10 gold、回復 12% Max HP |
+| `G` | 戰鬥中開 / 關 Fusion Reactor（打開時暫停戰鬥；Pause / draft / 結算期間無效） |
+| Reactor：`1`–`6` / 點擊 recipe | 直接 Fusion 該配方（需要兩個 Lv3、非 in flight、未擁有結果） |
+| Reactor：點擊 slot / `E` / `X` | 點擊 slot 選取；`E` 將 Lv3 fusion 波 Evolution 成 APEX；`X` 將 fusion 波 Fission 還原成兩個 Lv3 組件 |
+| Reactor：`G` / `Esc` | 關閉 Fusion Reactor 返回戰鬥 |
 | `Space` | Nova Ward（沿用舊 prototype 圓形衝擊波） |
-| `P` / `Esc` | 暫停 / 繼續 |
-| `R` | 暫停或結算畫面時重新開始 |
+| `P` / `Esc` | 暫停 / 繼續；draft 中 `Esc` 可取消 Banish 模式 |
+| `R`（暫停 / 結算畫面） | 用同一角色重新開始 |
+| `T`（角色選擇 / 結算畫面） | 開 / 關 **Forge Workshop**（永續升級）；`1`–`6` 或點擊卡片 / `BUY` 按鈕購買，`T` / `Esc` 或 `CLOSE` 關閉；角色選擇畫面右下角 Workshop 面板亦可點擊 |
+| `F1`–`F5`（只限戰鬥中、未暫停） | Debug：`F1` 立即升一級開 draft、`F2` 開 Fusion Reactor、`F3` 清空當前波（照常計清場分並跳去下一波）、`F4` 無敵開關、`F5` 召喚強化 mini-boss |
+
+### 已實作（Phase 5）
+
+- **局內掉落（`DropManager` 擴充 + `CombatData` 掉落表）**：Phase 2 XP 寶石以外，敵人死亡會按 `ENEMY_DEFS[kind].drops`（由 `EnemyDefinition` 解析）掉落金幣、材料碎片、回血微粒；全部用原創程序幾何 + 發光 billboard（唔用外部素材），有拋散 / 彈跳 / 磁力吸取 / 收集上限合併（唔會漏價值）：
+  - **金幣（Gold Coin）**：金色八邊形硬幣 + 亮色內印 + 暖光暈；收集 → `upgrade_manager.gold`（受 `gold_find_mult` 加成，四捨五入最少 1），浮字 `+N G`、HUD `GOLD` 列閃動、`on_gold_collected`（value / base / total / gold / position）。
+  - **材料碎片（Material Shard）**：`ember_shard`（橙）、`frost_shard`（冰藍）、`void_ash`（紫）三色四棱水晶；收集 → `combat.materials[id]`，浮字 `+N EMBER/FROST/VOID`、HUD `MATS` 列閃動、`on_material_collected`（id / amount / total / material_total / position）。權重 `MATERIAL_WEIGHTS` 0.38 / 0.34 / 0.28。
+  - **回血微粒（Heal Mote）**：綠色光珠 + 淺色十字；收集 → `player.heal(amount)`（滿血都會被吸走但只回 0），浮字 `+N HP`、HP 數字變綠閃動、`on_heal_collected`（amount / healed / hp / total_healed / position）。
+  - 掉落表（全部集中 `ENEMY_DEFS[*].drops` + `DROP_*` 常數；`DropManager.roll_drops(def)` 純資料 + 固定 seed `DROP_RNG_SEED 90210`，每次 `start_run` 重設，可重現）：
+
+| 敵人 | gold（總值 / 金幣數） | 材料機率 / 數量 | 回血機率 / 总量（只在玩家受傷時先會掉） |
+| --- | --- | --- | --- |
+| MIRELING | 1–2 / 1 | 7% / 1 | 2.5% / 8 |
+| SKITTER | 1–2 / 1 | 8% / 1 | 2% / 8 |
+| STONEBRUTE | 4–7 / 3 | 30% / 1–2 | 10% / 14 |
+| THORNCAST | 2–4 / 2 | 16% / 1 | 4% / 8 |
+| GLOAMJELLY | 3–5 / 2 | 18% / 1 | 5% / 12 |
+| MOTEJELLY | 1–2 / 1 | 8% / 1 | 2% / 6 |
+| SPOREVENT | 4–6 / 3 | 28% / 1–2 | 10% / 14 |
+| SPORELING | 1 / 1 | 4% / 1 | 1.5% / 6 |
+| GRAVEMAW（Boss） | 24–34 / 6 | 100% / 4–6 | 100% / 30（2 粒） |
+
+  - 場上上限 `DROP_MAX_GOLD 90` / `DROP_MAX_MATERIALS 48` / `DROP_MAX_HEALS 14`（XP 寶石照舊 200）；超出時合併入最新一粒或同類碎片，唔會漏價值。磁力半徑 = `stats.pickup_radius × 2.5`（`DROP_MAGNET_MULT`），收集半徑 `DROP_COLLECT_RADIUS 0.55`。
+  - `CombatScene._on_enemy_died` 改為呼叫 `drop_manager.spawn_enemy_drops(def, pos)`（XP 寶石照 Phase 2 規則 + 新掉落）；Phase 2 嘅 `gem_count()` / `total_value()` / `total_collected` / `spawn_xp` / `on_xp_collected` 保持不變。收集計數：`total_gold_collected`、`total_gold_spawned`、`gold_coins_collected`、`total_materials_spawned/collected`、`shards_by_material`、`total_heals_spawned/collected`、`total_healed`。
+- **永續檔案 `ProfileManager`（`scripts/combat/profile_manager.gd`）**：
+  - 預設路徑 `user://abyss_profile.json`（`CombatData.PROFILE_PATH`），JSON 內容：`version`、`best_score`、`best_wave`、`last_character`、`currencies`（`ember_shard` / `frost_shard` / `void_ash` / `aether`）、`meta_levels`（6 個升級）、`lifetime`（runs / victories / kills / gold_collected / xp_collected / fusions / fissions / evolutions / play_time）、`history`（最近 `HISTORY_MAX 12` 局摘要）。
+  - 寫入：先寫 `<path>.tmp` 再 rename 換入，失敗時 fallback 直接寫；`load_profile()` 對檔案唔存在 / 壞 JSON / 非 object JSON 一律安全 fallback 預設值（`last_load_error` 記錄原因）；`sanitize()` 會 clamp 負數、超上限等級、未知貨幣 / 角色 / 升級 id。
+  - 舊 `user://abyss_ballade.cfg` 仍然保留（`_load_best` 會同 JSON profile best 取較大值；正常模式 `_save_best` 照寫 cfg，`--script` sandbox 模式唔寫）；profile best 只會喺結算 `record_run()` 入帳。
+  - **測試隔離**：用 `--script` 啟動（gate tests / QA 工具）時 `CombatScene` 會將 profile 設成 **in-memory only（`disk_enabled = false`）**，唔會讀寫玩家真實 `user://abyss_profile.json`；需要真 JSON I/O 時可加 `-- --profile=<path>`（覆蓋路徑並啟用磁碟）或呼叫 `configure_storage(path, true)`。`test_phase5.gd` 用獨立臨時檔 `user://abyss_profile_test_p5.json` 測寫入 / 重載 / 損壞復原，完結時刪除，最後再檢查真實 profile 檔案完全無被改動。
+- **永久貨幣 & Forge Workshop 永續升級（`META_UPGRADE_DEFS`）**：
+  - 結算時局內收集到嘅材料 1:1 入帳做永久貨幣；未用完嘅局內 gold 每 `AETHER_GOLD_COST 5` 轉 1 `aether`（餘數忽略）。`currencies` 四種：EMBER / FROST / VOID / AETHER。
+  - Workshop 可用 `profile.permanent_bonuses()` 直接餵入 `PlayerStats.recalculate(character, passives, permanent_bonuses)`（Phase 2 已預留嘅第 3 個參數），`CombatScene.start_run` / `refresh_stats` 每次都會套用；另 `UpgradeManager.sync_meta_rerolls()` 喺開局加免費 reroll、`skip_draft()` 金幣 × `gold_find_mult`、`DropManager` 查 `gold_find_mult` / `xp_gain_mult`：
+
+| Upgrade | 最高 Lv | 加成 key | 每級總值 | 費用（每級，累進；其餘等級見 `META_UPGRADE_DEFS`） |
+| --- | --- | --- | --- | --- |
+| WARDED SOUL | 5 | `max_hp_add` | +10 / +20 / +30 / +40 / +50 Max HP | Lv1 EMBER 2；之後 EMBER + FROST / VOID |
+| EMBER EDGE | 5 | `damage_mult` | x1.04 / x1.08 / x1.12 / x1.16 / x1.20 base damage | Lv1 EMBER 3；之後 EMBER + VOID / FROST |
+| MAGNET SIGIL | 4 | `pickup_radius_add` | +0.25 / +0.50 / +0.75 / +1.00u pickup radius | Lv1 FROST 2；之後 FROST + EMBER / VOID |
+| GILDED PACT | 4 | `gold_find_mult` | x1.10 / x1.20 / x1.30 / x1.40（金幣同 skip gold） | Lv1 EMBER 2 + FROST 2；之後加 VOID |
+| SCHOLAR LAMP | 4 | `xp_gain_mult` | x1.08 / x1.16 / x1.24 / x1.32 XP | Lv1 VOID 1 + FROST 2；之後加 EMBER |
+| FORTUNE CHARM | 2 | `reroll_free_add` | 每局 +1 / +2 次免費 draft reroll | Lv1 FROST 3 + VOID 1；Lv2 FROST 6 + VOID 3 + EMBER 4 |
+
+  - `buy_meta(id)`：即時扣款、升一級、**立即儲存**；`can_buy_meta` / `next_meta_cost` / `permanent_bonuses` / `next_meta_hint` 查詢；emit `on_meta_purchased`。
+  - 沒買任何升級時全部 key 缺席 → `PlayerStats` 行為同 Phase 4 完全一致（舊 gate 46 / 166 / 116 / 130 全部照過）。
+- **角色選擇畫面 profile strip + Workshop UI（`hud.gd`）**：
+  - 角色選擇底部新增 `WARDEN PROFILE` strip（BEST / WAVE / RUNS / VICTORIES / FOES / FUSIONS / EVOS / 四種貨幣 / LIFETIME GOLD / META LEVELS / 儲存位置）同右邊 `FORGE WORKSHOP` 按鈕面板（`[T] OPEN` + 下一個可買升級提示）；原本 3 張角色卡位置不變，`1` `2` `3` 或點卡照舊直接開始。
+  - **Forge Workshop overlay**（`T` / 點面板打開，`T` / `Esc` / `CLOSE` 關；`_workshop_open` 模態）：header 顯示四種貨幣 bank，3×2 六張升級卡（名、tagline、等級 pip、CURRENT BONUS、NEXT LV 效果、COST 每種貨幣需求同「擁有量足夠」著色、`BUY [n]` / `NEED MORE SHARDS` / `MAXED` 按鈕）；`1`–`6` 或點卡 / 按鈕購買，成功有買入訊息、金光、`buy` 音效；唔夠 / 已滿級有 `deny` 音效同訊息；底部 lifetime record strip（runs / victories / foes / gold / fusions / fissions / evolutions / best / meta levels / 儲存位置）。
+  - Workshop 可以喺角色選擇或者結算畫面打開（戰鬥中 / draft / reactor 唔開得）；打開時所有其他鍵（包括 `R`）唔會誤觸。
+- **正式結算頁（`_draw_end_overlay` 重做 + `CombatScene._settle_run`）**：
+  -  Victory / Game Over 都會叫 `_settle_run(result)`：整理 summary（角色、result、score、wave_reached、kills、time、level、gold_collected / gold_unspent、materials、xp / heals / fusions / fissions / evolutions、catches / misses）→ `ProfileManager.record_run()` 入帳材料 + 未用 gold 轉 aether、更新 best score / best wave / last_character / lifetime / history、儲存 → 放 `combat.last_settlement` 並 emit `on_run_settled`。`_end_saved` guard 確保重複呼叫 `_trigger_game_over` / `_trigger_victory` / `_settle_run` 唔會重複入帳。
+  - 結算面板（`_settlement_rect() = Rect2(170, 78, 940, 572)`）：header（VICTORY / DEFEAT // RUN SETTLED + 標題），左邊 FINAL SCORE（破紀錄有 `NEW BEST!` + `BANKED TO PROFILE`）、BEST SCORE、8 項 run stat（wave reached / foes felled / time / level / orb catches / missed orbs / run gold collected / heals picked / fusions / evolutions）同三個材料 chip；右邊 **PERMANENT REWARDS** 面板（四種貨幣 `+gain` 同 `BANK n`、`UNSPENT GOLD → AETHER`、RUN TOTALS、LIFETIME、NEXT FORGE TARGET 同貨幣 `need (HAVE x)` 費用 + `READY TO FORGE - PRESS [T]` / `KEEP DELVING` 提示、BEST SCORE / BEST WAVE）；底部 `[R]` 重開提示（沿用舊文案）+ `[T] FORGE WORKSHOP`。
+  - `R` 由結算 / 暫停重開照舊（`restart_run()` reload scene、沿用角色）；`R` / `T` 流程已用真鍵盤事件測過。
+- **F1–F5 debug 鍵（`CombatInput` 原有 actions，Phase 5 正式接線）**：`HUD._unhandled_input` 只喺 `state == "playing"` 且未暫停、唔喺 reactor / draft 模態時，將 F1–F5 交去 `CombatScene.handle_debug_action(action)`；角色選擇 / draft / reactor / 結算 / 暫停中一律無效，亦唔會影響正常流程：
+  - `F1` `debug_level_up`：加足夠 XP 即刻升一級開 draft（經正常 `UpgradeManager.add_xp` / `on_level_up`）。
+  - `F2` `debug_reactor`：開 Fusion Reactor（Reactant modal 照常暫停；header message 顯示 `DEBUG: REACTOR OPENED`）。
+  - `F3` `debug_checkpoint`：清空當前波（敵人 / spawn queue / 投射物，冇擊殺分），之後行正常 `_on_wave_cleared()`（清場分、`best_wave`、intermission、下一波自動開始；最後一波照常入 victory 流程）。
+  - `F4` `debug_invincible`：toggle `combat.debug_invincible` / `player.debug_invincible`（`Player.apply_damage` 直接擋所有傷害）；浮字 `INVINCIBLE ON/OFF`、`select` 音效；`start_run` / `reset_for_run` 會重設，唔會入 profile。
+  - `F5` `debug_miniboss`：喺玩家前方 `DEBUG_MINIBOSS_Z -4.6` 召喚 `brute` 強化版（`hp_mult 2.4`、`damage_mult 1.4`、`DEBUG_MINIBOSS_*` 常數），照正常敵人掉落 / 計分；浮字 `DEBUG MINI-BOSS`。
+- **新 SFX（`sfx.gd` 全部即時合成）**：`gold`（雙音金幣）、`material`（三音水晶琶音）、`heal`（上行治療音）、`buy`（Workshop 鍛造音）。
+- **新 events（`CombatEvents.EVENTS`）**：`on_gold_collected`、`on_material_collected`、`on_heal_collected`、`on_run_settled`、`on_meta_purchased`。
+- **QA / 測試**：`tools/test_phase5.gd`（217 checks）同 rendered `tools/qa_phase5_ui.gd`（8 張截圖：角色選擇 profile strip、Workshop overlay / 購買後、drops live、victory / game over 結算、結算開 Workshop、F4 + F5）。
+
+### 已實作（Phase 4）
+
+- **Fusion Reactor modal**（`scripts/combat/fusion_manager.gd` + HUD overlay）：
+  - 戰鬥中按 `G` 開啟（或 `Esc` / `G` 關閉），會 `get_tree().paused = true` 暫停戰鬥；菜單暫停、draft、結算期間唔可以開。
+  - 左邊 4 個 **Forge Slot** 卡片顯示目前特殊波（BASE / FUSION / APEX、等級、READY / IN FLIGHT、可否 Evolve / Fission）；中間右邊列出 **6 條 Fusion Recipes**，每條顯示兩個輸入波（名 + 等級 / MISSING / IN FLIGHT）、結果波、效果摘要、可用狀態同原因（例如 `NEEDS SERRATED Lv3`、`RESULT ALREADY OWNED`、`IN FLIGHT`）；可用配方有金色 `[n] FUSE` 按鈕。
+  - 鍵盤：`1`–`6` 直接 Fusion 對應配方；點擊 slot 選取；`E` Evolution；`X` Fission；`G` / `Esc` 關閉。滑鼠 / 觸控：點 recipe row 直接 Fusion、點 slot 選取、點底部 `EVOLVE [E]` / `FISSION [X]` / `CLOSE [G]` 按鈕。
+  - 右下控制提示新增 `G` 一行：有可用 Fusion / Evolve / Fission 時顯示金色 `REACTOR READY`。
+  - 每次動作即時 replay 音效（`upgrade` / `levelup` / `split` / `select` / `deny`）、overlay header 顯示 action message 同 flash；Banner 以外的 HUD 正常運作不受影響。
+- **6 個原創融合波**（`FUSION_BALL_DEFS` / `FUSION_RECIPES`，`BallDefinition.is_fusion = true`；`special_ids()` 仍然只係 8 個基礎波，融合波唔會喺 draft 做「新特殊波」出現）：
+
+| 配方（兩個 Lv3 基礎波） | 融合波 | Lv1 DMG mult | 效果 | 備註 |
+| --- | --- | --- | --- | --- |
+| SERRATED + EMBER | **CINDERFANG** | x1.35 | Bleed + Burn | 命中同時疊流血同燃燒 |
+| FROST + VENOM | **HOARFANG** | x1.15 | Frost + Venom | 冰凍 + 劇毒 |
+| SPARK + BROOD | **SPARKHIVE** | x1.18 | Chain + Brood | 連鎖 + 生成 temporary ball |
+| HEAVY + BOMB | **SIEGEBREAKER** | x2.45 | Bomb AoE | 首擊爆炸 2.1u → Lv2 2.4u → Lv3 2.7u，55% / 65% / 80% hit damage，消耗後 4.0s cooldown |
+| SERRATED + FROST | **RIMEBITE** | x1.12 | Bleed + Frost | 流血 + 冰凍 |
+| EMBER + VENOM | **PYREBLOOM** | x1.10 | Burn + Venom | 燃燒 + 劇毒 |
+
+  - 每個融合波有自己 `level_notes`（3 級明確數字：每級 +35% DMG 同對應效果數值）、原創 palette / `orb_*` 程序貼圖、`FusionRing` 額外環。
+  - 融合波由 Lv1 開始，可經 draft「upgrade special ball」升到 Lv3（`UpgradeManager` 對已擁有 fusion 波產生 upgrade 卡，卡面用 fusion `level_notes`；Lv3 / 已進化後唔再出升級卡）。
+- **Fusion 規則**：
+  - 需要兩個指定基礎波都擁有、都達到 **Lv3**、都唔係 `in_flight`，而且未擁有結果融合波。
+  - 成功後消耗兩個組件：結果融合波 Lv1（`fused = true`, `evolved = false`）放入第一個組件格，另一格清空成 `empty` + ready；立即 `refresh_stats` 重建效果組件、emit `on_ball_fused`；音效 / header message。
+  - 融合波可以重複取得組件後再 Fusion 另一條；同一融合波同時只可擁有一隻（`RESULT ALREADY OWNED`）。
+- **Fission**：
+  - Reactor 可將擁有嘅融合波還原成原本兩個 **Lv3** 基礎組件（第一個組件放回原本 slot，第二個放進另一空格）；`fused` 融合波消失，emit `on_ball_fissioned`。
+  - 限制：融合波唔可以 `in_flight`；兩個組件唔可以已經喺其他 slot 擁有（`COMPONENT ALREADY OWNED`）；需要至少一個空閒 slot（`NO FREE SLOT`）；每次 Fission 計入 `fissions_done`。
+- **Evolution（APEX）**：
+  - 擁有嘅融合波升到 **Lv3** 後可喺 Reactor 按 `E` / 點 `EVOLVE` 或點擊該 slot 進化（`evolved = true`）；已進化顯示 `ALREADY APEX`；`in_flight` 時不可進化。
+  - APEX 效果（constants 全部在 `CombatData`）：`EVOLVED_DAMAGE_MULT 1.30`（`BallInstance.get_damage_multiplier()`）、`EVOLVED_SPEED_MULT 1.08`（`get_speed_multiplier()`）、`EVOLVED_RELOAD_MULT 0.85`（特殊波 reload / consume cooldown 經 `BallPool`）、`EVOLVED_EFFECT_MULT 1.25`（`EffectComponent.power_scale()`：流血層數 / 上限 / 每層傷害、燃燒 / 劇毒 dps、冰凍機率 / 時間 / 增傷、連鎖傷害 / 範圍、Brood 機率、Bomb 傷害 / 半徑、Ricochet / Corpse Charge 數值）。
+  - 進化後 `BallInstance.display_name()` 加 `" APEX"`（例如 `CINDERFANG APEX`）、`is_max_level()` 為 true、唔再出 draft 升級卡；HUD 波欄顯示金色 `APEX` badge、金框同金色名、波體加金色額外環；emit `on_ball_evolved`。
+  - Reactor 統一顯示 `APEX BONUS: DMG x1.30  SPEED x1.08  RELOAD x0.85  EFFECTS +25%`。
+- **其他整合**：
+  - `CombatScene` 新增 `fusion_manager`，`start_run` reset（關閉 reactor、清零 counters、清空狀態）；`ball_pool.get_hud_slots()` 加 `evolved` / `fusion` / `display_name`；`UpgradeManager` 用 `is_max_level()` 處理融合 / 進化波；`CombatEvents` 新增 `on_ball_fused`、`on_ball_fissioned`、`on_ball_evolved`。
+  - `EffectComponent` 新增 `evolved` / `power_scale()`，由 `EffectRegistry` / `CombatScene.rebuild_effects()` 根據 `inst.evolved` 傳入；所有 9 個 effect component 已套用 scaling（Phase 2/3 基準 `power_scale = 1.0` 時數值保持不變，舊 gate tests 全部照過）。
+  - `PixelArt` 新增 6 個 `orb_*` 融合 palette：`orb_cinderfang`、`orb_hoarfang`、`orb_sparkhive`、`orb_siegebreaker`、`orb_rimebite`、`orb_pyrebloom`。
+  - `qa_phase4_ui.gd` rendered QA 截圖工具；`test_phase4.gd` gate test。
+
+### 已實作（Phase 3）
+
+- **EnemyDefinition 9 種敵人目錄**（`scripts/combat/enemy_definition.gd` + `CombatData.ENEMY_DEFS`，每種有 score / XP / AI / pattern 數據；舊 `Enemy.TYPES` 同 `ENEMY_XP_DROPS` 已移除）：
+  - 原有 4 種改由 definition 驅動：`MIRELING`、`SKITTER`、`STONEBRUTE`（brute）、`GRAVEMAW`（三階段 Boss），數值 / XP / 行為保持相容。
+  - **THORNCAST**（新，ranged）：血量 44、遠程 7.4u、windup 0.48s、每 2.65s 射一發追蹤 thorn projectile（速度 5.4）；保持距離、太近（<2.7u）會後退、中距離會輕微左右 strafe；專屬綠色蘆葦弓手原創模型。
+  - **GLOAMJELLY**（新，splitter）：血量 88，死亡分裂成 2 隻 `MOTEJELLY`（血量 ×0.70、傷害 ×0.65，child 不會再分裂）；青藍發光果凍原創模型。
+  - **MOTEJELLY**：血量 34、速度 1.38 的小果凍（split 出嚟嘅子體）。
+  - **SPOREVENT**（新，spawner）：血量 122、速度 0.42，hold 7.6u；每 2.9s（首隻 1.2s）生一隻 `SPORELING`，同時最多 4 隻存活、整場最多生 10 隻；肥大紫孢囊 + 根部 + 橙色呼吸孔原創模型。
+  - **SPORELING**：血量 18、速度 1.55 的小蘑菇孢子兵。
+- **FormationSpawner**（`formation_spawner.gd`）：7 種陣式 `line` / `v` / `arc` / `pincer` / `columns` / `scatter` / `single`；全部座標 clamp 到即時 lane 寬度，scatter 用固定 seed 可重現；產生 `{t, type, x, formation}` timed queue。
+- **StageDirector 6 個原創關卡**（`stage_director.gd` + `STAGE_DEFS`；`CombatScene._start_wave` 經 director 取關卡 / 佇列 / arena framing）：
+
+| Wave | Title / Subtitle | Arena half-width | Camera zoom | 主要編排 |
+| --- | --- | --- | --- | --- |
+| 1 | MIRELING SCOUTS / THE DEEP STIRS | 4.50 | 1.00 | line + v Mirelings |
+| 2 | THORNCAST RIDGE / ARROWS IN THE REEDS | 4.50 | 1.00 | arc Skitters、line Mirelings、columns Thorncasts |
+| 3 | GLOAMJELLY BLOOM / EVERY DROP SPLITS | 4.75 | 1.03 | pincer Skitters、v Gloamjellies（會分裂）、line Thorncasts |
+| 4 | SPOREVENT GARDEN / THE NEST BREATHES | 5.00 | 1.06 | line Sporevents、arc Gloamjellies、pincer Skitters、scatter Mirelings |
+| 5 | THE CRIMSON PRESS / HOLD THE LANE | 5.25 | 1.09 | columns Brutes、pincer Skitters、v Thorncasts、line Mirelings、scatter Gloamjellies |
+| 6 | GRAVEMAW / THE GATE OPENS ITS EYE | 5.70 | 1.13 | line Skitters、line Mirelings、single GRAVEMAW |
+
+- **競技場擴闊 + 鏡頭 framing 切換**：
+  - `CombatScene.lane_half_width` 由關卡設定（4.5 → 5.7）；玩家 X 界限、波撞牆界限、敵人 / 投射物 / 掉落物界限、敵人分離全部動態跟隨。
+  - `Arena` 依 `lane_half_width / 4.5` 橫向擴闊（程序生成地板、懸崖、火盆、符文門跟隨），令波同 Boss 有更闊走位空間。
+  - 鏡頭依關卡 `camera_zoom` 平滑拉遠（base pos × zoom、FOV 52 → 約 55），`start_run` 重置；HUD 保持 2D 固定位置。
+  - 每個關卡開始 emit `on_wave_started`（index / title / lane_half_width / queue_count / formations）。
+- **敵人 AI 資料驅動**（`enemy.gd`）：melee 保持原版貼身攻擊（lane bias + telegraph ring + lunge），新加 ranged / spawner / boss branch；所有敵人共用 Phase 2 status（凍結會停止移動、攻擊、windup、召喚、Boss 特殊攻擊；灼燒 / 毒繼續 tick）。
+- **敵人投射物系統**（`enemy_projectile_manager.gd`）：原創發光球 + 錐形尾原創幾何體；支援 `aimed` / `fan` / `ring` pattern；最多 140 粒；碰撞、壽命、出界清理；命中經統一 DamageInfo（tags `["enemy","projectile","ranged"]`）；emit `on_enemy_projectile_fired` / `on_enemy_projectile_hit`；關卡清場 / 結算 / Boss 死亡會清空。
+- **GRAVEMAW 三階段 Boss**（`boss_phases` 完全由 data 控制）：
+  - Phase I（HP > 66%）：原本近戰 + 每 4.2s 3 連扇形彈（±28°）。
+  - Phase II（≤ 66%）：speed ×1.12、attack interval ×0.88、damage ×1.10；進場召喚 2 隻 Skitter；每 3.3s 5 連扇形彈；每 9.5s 再召喚 2 隻 Skitter。
+  - Phase III（≤ 33%）：speed ×1.24、attack interval ×0.78、damage ×1.20；進場召喚 3 隻 Sporeling；每 2.6s 12 粒環形彈幕；每 7.5s 再召喚 3 隻 Sporeling。
+  - 每次轉階段核心 / 眼睛 / 燈光 / 血條顏色改變，emit `on_boss_phase_changed`；CombatScene 播放衝擊波、閃光、震動、`boss_roar`、浮字同 banner；Boss 死亡清空場上投射物。
+  - HUD Boss 血條重做：名 / 稱號 / 當前 Phase、3 個 Phase pip、Phase 顏色、8 段血條；敵人血條寬度改由半徑計算。
+- **統一敵人攻擊 / Nova Ward / 玩家受傷至 DamageInfo + CombatEvents**：
+  - 敵人近戰經 `CombatEvents.make_damage()` 建 DamageInfo（source = enemy kind、tags `["enemy","melee"]`）→ emit `on_enemy_attack` → `CombatScene.damage_player_info(info)` → `Player.take_damage_info(info)`；`on_player_damaged` payload 附上 `damage_info`。
+  - 敵人投射物同樣經 `damage_player_info(info)`；`Player.apply_damage(amount, source_info={})` 保留作內部統一套用（Plating / damage_taken_mult 照常運作）。
+  - `Nova Ward` 唔再用 legacy `e.take_damage(...)`：改為 `CombatEvents.make_damage()`（source `nova_ward`、tags `["player","nova","aoe"]`、aoe_radius 隨 Intelligence AoE mult 增加）→ `Enemy.take_damage_info(info)`。
+  - `CombatScene.damage_player(amount, enemy)` 變成向後兼容 wrapper，會先轉成 DamageInfo 再叫 `damage_player_info`。
+  - 新增 event IDs：`on_wave_started`、`on_wave_cleared`、`on_enemy_spawned`、`on_enemy_summon`、`on_enemy_split`、`on_enemy_attack`、`on_enemy_projectile_fired`、`on_enemy_projectile_hit`、`on_boss_phase_changed`。
+- 新增程序音效：`enemy_shot`、`split`；新增 QA 截圖工具 `qa_phase3_ui.gd` 及 gate test `test_phase3.gd`。
+
+### 已實作（Phase 2）
+
+- **3 個原創角色**（`CharacterDefinition`，`CHARACTER_DEFS`）：
+  - **WANDERER**：六屬性 5 / 5 / 5 / 5 / 5 / 5，平衡型，起始特殊波 **SERRATED**。
+  - **RAPIDIST**：End 4 / Str 4 / Ldr 5 / Spd 6 / Dex 5 / Int 5；起始 **EMBER**；fire interval ×0.50、damage ×0.75、Autofire 強制 ON 且 `F` 無法關閉、無視射擊移動減速、±5° 瞄準擴散。
+  - **PIERCER**：End 5 / Str 6 / Ldr 6 / Spd 5 / Dex 4 / Int 6；起始 **VENOM**；所有波穿刺敵人直到撞牆、damage ×0.85。
+- **6 屬性 → 衍生數值**（`PlayerStats.recalculate()`，全部常數在 `CombatData`）：
+  - Endurance：Max HP = 60 + End × 8（基準 5 = 100）。
+  - Strength：Base damage = 8 + Str × 2（基準 5 = 18）。
+  - Leadership：small-ball 數量 = 3 + floor(max(0, Ldr−5)/3)；small-ball 傷害每點 +4%（每 3 點多一粒）。
+  - Speed：move speed = 6.2 + Spd × 0.2；ball speed = 9.2 + Spd × 0.4。
+  - Dexterity：fire interval = 0.58 × 5 / Dex；reload 時間 ×5/Dex；crit chance = 2% + Dex × 0.6%。
+  - Intelligence：AoE radius / damage、status damage、passive damage 每點 +6% / +8% / +6%。
+- **8 款特殊波效果**，每款由 `scripts/combat/effects/` 的小型 `EffectComponent` 經 `CombatEvents` 統一掛載（`EffectRegistry` 對應 effect ID；`ball.gd` 完全冇 hardcode 效果；`BallPool` 只做通用 consume / cooldown，Bomb AoE 已搬入 `BombEffect`）：
+  - SERRATED → Bleed：命中共加 2 層（上限 8、5s）；任何波直接命中流血敵人時，每層流血額外造成 10% base damage；Lv2/3 傷害同效果逐級加強。
+  - EMBER → Burn：命中加 1 層（上限 3、3s），每秒每層 22% base damage。
+  - FROST → Frost：25% 機率冰凍 1.2s（Boss 減半）；冰凍敵人停止移動 / 攻擊 / windup，受到所有來源傷害 +20%。
+  - VENOM → Poison：每層上限 5、6s，每秒每層 14% base damage。
+  - SPARK → Chain：命中後向範圍內最近 2 個敵人跳電（3.5u），45% 傷害、每跳 ×0.8 falloff。
+  - HEAVY：純數值重型波（2.2× 傷害、0.65× 速度、高擊退）。
+  - BROOD → Brood：30% 機率生成 temporary small ball（場上上限 6 粒）。
+  - BOMB → Bomb：首次命中即 AoE 爆炸（半徑 1.85u，55% 該下傷害），之後消耗並 3.0s cooldown。
+  - 每粒特殊波每升一級：傷害 ×1.35（Lv3 ×1.70），效果參數按 `EFFECT_PARAMS` 逐級加強（例如 Bleed 層數 / 上限 / 每層傷害、Freeze 機率等）；升級卡文字直接列出目標等級數字。
+- **10 個被動**（`PassiveDefinition` / `PassiveInstance`，每局 4 格、每件上限 Lv3；數值由 `PlayerStats` 通用套用）：
+  - `RAPID TRIGGER`：fire rate +15% / +32% / +52%。
+  - `SWIFT BOOTS`：move speed ×1.12 / ×1.25 / ×1.40，並取消射擊移動減速。
+  - `MAGNET CORE`：catch radius +0.20 / +0.42 / +0.68u；XP pickup / magnet radius +0.50 / +1.00 / +1.60u。
+  - `CRIT LENS`：crit chance +6% / +13% / +22%。
+  - `LAUNCH SPRING`：ball speed ×1.12 / ×1.25 / ×1.42。
+  - `RICOCHET RUNE`（effect component）：每次撞牆疊 1 層，+12% / +16% / +20% 下一擊傷害（上限 3 / 4 / 5 層），命中後消耗全部層數。
+  - `BLAST POWDER`：AoE radius 同 damage ×1.15 / ×1.32 / ×1.55。
+  - `VITALITY`：Max HP +20 / +45 / +75，升級時即時回復增加嘅 Max HP 差額。
+  - `PLATING`：受到傷害 ×0.92 / ×0.84 / ×0.75。
+  - `CORPSE CHARGE`（effect component）：敵人死亡時爆炸，對 2.0 / 2.4 / 2.9u 內敵人造成 90% / 125% / 165% base damage。
+- **擊殺 → 經驗寶石 → 升級 draft**（`DropManager`、`UpgradeManager`）：
+  - 敵人死亡按種類掉落 XP 寶石（總值 `ENEMY_XP_DROPS`）；寶石進入 pickup radius ×2.5 磁力範圍會飛向玩家，碰到即收集（`on_xp_collected`）。
+  - XP 滿即升級（XP 曲線 `xp_to_next(level)`），暫停戰鬥並開 3 張升級卡 draft（`get_tree().paused`；LV 條、卡面效果即時更新）。
+  - 卡類：新特殊波（4 特殊格有空位才出）、升級特殊波、新被動（4 被動格有空位才出）、升級被動；物品擁有上限一件、單次 draft 不重複、已滿級物品唔出、空格滿就唔出新裝備；每張卡有明確下一級數字文字（`level_notes` / `upgrade_texts`）。
+  - 每局首 2 次 reroll 免費，之後 gold 價 15 → 30 → 45…（`R` 或點按鈕）；每局 2 次 banish，ban 走嘅 item 永久唔再出現在任何 draft（`B` 進入模式再揀卡）；skip 立即 +10 gold、回復 12% Max HP。
+  - 一次過夠 XP 升多級會排隊逐個 draft 處理；Vitality 等 Max HP 提升會即時回復增加量。
+- **Phase 2 HUD（即時 draw，沿用原創 pixel 風格）**：
+  - 左上：角色名 + Autofire 狀態（Rapidist 顯示 LOCKED）、HP 條 / 數值、XP 條、LV。
+  - 右上：Score / Best + Wave、Gold、三種材料數量（Phase 2 未有材料掉落，數值由 `combat.materials` 保持 0）。
+  - 右側：4 格被動 Relic 面板（名、等級、升級 pip）；底部特殊欄支援等級標記（L1–L3）。
+  - 敵人 HP 條：冰凍冰藍框、減速標記、流血 / 燃燒 / 毒狀態色點。
+  - 角色選擇畫面：3 張角色卡（起始波、6 屬性 bar、規則、快捷鍵 / 點擊）；升級 draft 畫面：3 張升級卡 + reroll / banish / skip 按鈕 + banish 模式提示；支援滑鼠、觸控、鍵盤 `1` `2` `3`、`R`、`B`、`S`、`Esc`。
+  - 敵人 `Enemy` 新增 status API（`add_status/get_status/has_status/status_list`），狀態逐 frame tick 經 `CombatEvents.tick_status` 派發；統一回傳 `DamageInfo` 套用冰凍增傷。
+  - 新增程序合成 SFX：`xp`、`levelup`、`upgrade`、`select`、`deny`。
 
 ### 已實作（Phase 1）
 
@@ -75,68 +275,163 @@ Godot 4.8、100% GDScript、Compatibility renderer。原創 low-poly 3D 美術 +
 
 特殊波定義都在 `BALL_DEFS`；新增波：加一個 row（id、名字、damage/speed/size、reload、consume/cooldown/AoE、palette、`texture_id`、`visual_rings/studs/spikes`），喺 `pixel_art.gd` `_make_orb()` 加對應 palette，加入 starter/掉落即可，唔需要改 `ball.gd`。
 
-## 專案結構（Phase 1 新增／修改）
+## 專案結構（Phase 1–5 新增／修改）
 
 ```text
 scripts/combat/
-  combat_data.gd          [新] 所有 Phase 1 數值、8 特殊波 + small 定義、caps
-  ball_definition.gd      [新] class_name BallDefinition
-  ball_instance.gd        [新] class_name BallInstance（level/fused/evolved/effects 預留）
-  player_stats.gd         [新] class_name PlayerStats（Phase 1 baseline；Phase 2 由角色/被動重算）
-  combat_events.gd        [新] class_name CombatEvents + DamageInfo factory
-  combat_input.gd         [新] runtime InputMap actions（WASD/方向鍵/手掣/fire/F/Space/F1-F5）
-  ball_pool.gd            [新] class_name BallPool（小波池/特殊欄、launch priority、catch/reload、Bomb CD、HUD view）
-  ball.gd                 [改] 只做 XZ 物理 + 視覺 + callbacks（唔再硬寫屬性效果）
-  player.gd               [改] 2D X/Z 移動、滑鼠/右搖桿瞄準、±72° clamp、虛線預覽資料、F/manual fire、射擊減速
-  enemy.gd                [改] take_damage_info(DamageInfo) + 舊 wrapper；命中改為擠壓回彈，移除白色 flash
-  combat_scene.gd         [改] 建立 events/stats/ball_pool；_process 呼叫 ball_pool.update；舊 orb slots 移除
-  hud.gd                  [改] 虛線瞄準預覽、新 orb rack/small status/controls、AUTOFIRE 狀態、2D 虛擬操控桿
-  pixel_art.gd            [改] 新 orb_* palettes + texture dispatch
+  combat_data.gd              [新→改] 所有數值：Phase 1 球定義、Phase 2 角色 / 6 屬性公式 / 10 被動 / EFFECT_PARAMS / draft 經濟常數、Phase 3/4 敵人 / 關卡 / 6 融合配方 / 融合波定義 / evolved 常數、Phase 5 PROFILE_PATH / CURRENCY_IDS / META_UPGRADE_DEFS / DROP_* / DEBUG_* 常數 + 9 種敵人 drops 表
+  ball_definition.gd          [新] class_name BallDefinition（effects / level_notes）
+  ball_instance.gd            [新] class_name BallInstance（fusion / evolved / APEX 傷害、速度、reload multiplier）
+  character_definition.gd     [新] class_name CharacterDefinition
+  passive_definition.gd       [新] class_name PassiveDefinition（modifiers / effects / upgrade_texts）
+  passive_instance.gd         [新] class_name PassiveInstance
+  player_stats.gd              [新→改] class_name PlayerStats.recalculate(character, passives, permanent_bonuses)；Phase 5 第 5 步套用永久加成（max_hp_add / damage_mult / pickup_radius_add / gold_find_mult / xp_gain_mult / reroll_free_add / damage_taken_mult）
+  combat_events.gd            [新→改] class_name CombatEvents + DamageInfo factory + EffectComponent 派發 / hit modifiers / status tick / RNG；Phase 5 新增 on_gold_collected / on_material_collected / on_heal_collected / on_run_settled / on_meta_purchased
+  effects/                    [新] EffectComponent + EffectRegistry + bleed / burn / frost / venom / spark(chain) / brood / bomb / ricochet / corpse_charge（Phase 4：evolved / power_scale 1.25）
+  upgrade_manager.gd          [新→改] class_name UpgradeManager（XP、draft、reroll、banish、skip、卡片套用、4 被動格；Phase 4 支援融合波升級；Phase 5 skip gold × gold_find_mult、sync_meta_rerolls()）
+  fusion_manager.gd           [新] class_name FusionManager（Reactor modal、Fusion / Fission / Evolution、配方狀態查詢）
+  profile_manager.gd          [新] class_name ProfileManager（Phase 5：user://abyss_profile.json 讀寫 / sanitise、永久貨幣、meta 升級購買 / 永久加成、record_run 結算、history / lifetime、next_meta_hint）
+  drop_manager.gd             [新→改] class_name DropManager（Phase 2 XP 寶石；Phase 5 金幣 / 三色材料碎片 / 回血微粒：程序模型、掉落表 roll_drops、磁力吸取、收集分流、上限合併、計數）
+  enemy_definition.gd         [新→改] class_name EnemyDefinition（9 種敵人 / AI / 投射 pattern / 3 階段 Boss data view；Phase 5 drops 掉落表欄位 gold_* / material_* / heal_*）
+  formation_spawner.gd        [新] class_name FormationSpawner（line / v / arc / pincer / columns / scatter / single）
+  stage_director.gd           [新] class_name StageDirector（6 關卡、佇列、arena width / camera zoom 查詢）
+  enemy_projectile_manager.gd  [新] class_name EnemyProjectileManager（敵人投射物、fan / ring / aimed、統一傷害）
+  combat_input.gd             [新] runtime InputMap actions
+  ball_pool.gd                [新] class_name BallPool（小波池 / 特殊欄、launch priority、catch/reload、通用 consume/cooldown、temporary brood balls、HUD view）
+  ball.gd                     [改] 只做 XZ 物理 + 視覺 + callbacks（無 effect hardcode）；Phase 4 fusion ring / APEX 金色環
+  player.gd                   [改] 2D X/Z 移動、瞄準、射擊減速、Rapidist autofire lock / ignore slow、apply_damage 回傳實際傷害、reset_for_run；Phase 5 debug_invincible（F4）
+  enemy.gd                    [改] Phase 3：EnemyDefinition 驅動、melee/ranged/spawner/boss AI、分裂/召喚、3 階段 Boss、新原創模型、DamageInfo + status API
+  combat_scene.gd             [改] Phase 3/4：StageDirector / projectile manager、動態 lane_half_width + arena 擴闊、鏡頭 zoom/framing、Boss phase handler、統一 damage_player_info / Nova DamageInfo、fusion_manager；Phase 5：profile_manager / _permanent_bonuses / _settle_run / last_settlement / handle_debug_action（F1–F5）/ _debug_clear_wave
+  hud.gd                      [改] Phase 2 overlays / panels + Phase 3 Boss 血條 + Phase 4 Fusion Reactor overlay、APEX / fusion badge；Phase 5：角色選擇 profile strip + Forge Workshop 按鈕、Workshop overlay、正式結算頁、gold / mats / heal pickup pulse、Workshop / F1–F5 / T 鍵 input routing
+  sfx.gd                      [改] 新增 xp / levelup / upgrade / select / deny / enemy_shot / split；Phase 5 新增 gold / material / heal / buy 程序音效
+  pixel_art.gd                [改] orb_* palettes + texture dispatch（Phase 4 新增 6 個融合 orb palette）
 tools/
-  test_phase1.gd          [新] Phase 1 針對性 gate test（46 checks）
-  input_melee_test.gd     [改] 停用 pool 後測鍵盤/近戰
-  playtest.gd             [改] Phase 1 輕量 autoplay smoke（唔再係舊 bot）
-  capture.gd, states.gd   [改] 改名後路徑；states 仍可測 Boss/Nova/GameOver/restart
-docs/                     README 截圖（WIP）
+  test_phase1.gd              [改] Phase 1 gate（46 checks；起始改為單一 Serrated）
+  test_phase2.gd              [新] Phase 2 gate（166 checks：角色/屬性/被動/效果/XP/draft/reroll/banish/skip/HUD routing）
+  test_phase3.gd              [新] Phase 3 gate（116 checks：EnemyDefinition / FormationSpawner / StageDirector / 擴闊鏡頭 / 遠程 / 分裂 / 召喚 / Boss 3 階段 / 統一 DamageInfo）
+  test_phase4.gd              [新] Phase 4 gate（130 checks：6 融合配方 / Fusion Reactor modal / Fission / Evolution APEX / evolved scaling / Siegebreaker / draft / HUD input）
+  test_phase5.gd              [新] Phase 5 gate（217 checks：掉落表 / roll 分佈 / 金幣・材料・回血生成同收集 / 上限 / profile JSON 讀寫同損壞復原 / meta 升級同永久加成 / start_run 套用 / 結算入帳同防重複 / Workshop 同角色選擇 input / F1–F5 debug / R 重開 / 真實 profile 零改動）
+  qa_phase2_ui.gd             [新] rendered QA 截圖工具（角色選擇 / draft / banish mode / live HUD / pause）
+  qa_phase3_ui.gd             [新] rendered QA 截圖工具（Thorncast Ridge / Sporevent Garden / Gloamjelly split / Boss Phase II-III / Crimson Press）
+  qa_phase4_ui.gd             [新] rendered QA 截圖工具（Fusion Reactor / APEX / Siegebreaker fuse / fission / 融合 + APEX 波 live HUD）
+  qa_phase5_ui.gd             [新] rendered QA 截圖工具（角色選擇 profile strip / Workshop overlay / 購買後 / drops live / victory 同 game over 結算 / 結算開 Workshop / F4 + F5 debug；用輸出資料夾內獨立 qa_profile.json）
+  input_melee_test.gd         [改] 停用 pool 後測鍵盤 / 近戰
+  playtest.gd                 [改] 輕量 autoplay smoke
+  capture.gd, states.gd       [改] 舊截圖 / 狀態（Boss、Nova、Game Over、restart）工具
+docs/                         README 截圖
 ```
 
-主場景結構不變：`CombatScene → WorldEnvironment / DirectionalLight3D / Camera3D / Arena / Player / Enemies / Balls / Effects / HUD (CanvasLayer)`。
+主場景結構不變：`CombatScene → WorldEnvironment / DirectionalLight3D / Camera3D / Arena / Player / Enemies / Balls / Effects / HUD (CanvasLayer)`。正常開啟主場景會先顯示角色選擇（暫停狀態）；用 `--script` 執行 QA / 測試工具會自動以 Wanderer 開始，亦可用 `-- --character=rapidist|piercer` 指定。
 
 ## 驗證（實際跑過）
 
 ```powershell
 $godot = "D:\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe"
 
-# Phase 1 gate（headless；46 checks，包括 2D 移動/夾位、aim clamp、preview 反彈、launch priority、
-# catch/reload、Bomb cooldown、DamageInfo 欄位、hit cooldown、Autofire F、manual fire、35% penalty）
+# Phase 1 gate（headless；46 checks）
 & $godot --headless --path . --script res://tools/test_phase1.gd
 
-# 輕量 autoplay smoke（8s game time，非完整通關 bot）
-& $godot --headless --path . --script res://tools/playtest.gd -- --duration=8 --speed=2
+# Phase 2 gate（headless；166 checks）
+& $godot --headless --path . --script res://tools/test_phase2.gd
 
-# 鍵盤 + 自然近戰（rendered window）
-& $godot --path . --resolution 1280x720 --script res://tools/input_melee_test.gd
+# Phase 3 gate（headless；116 checks）
+& $godot --headless --path . --script res://tools/test_phase3.gd
 
-# 真實 rendered 截圖（0.45/1.6/3.4/6.2/9.5s）
-& $godot --path . --resolution 1280x720 --script res://tools/capture.gd -- C:\temp\shots
+# Phase 4 gate（headless；130 checks）
+& $godot --headless --path . --script res://tools/test_phase4.gd
+
+# Phase 5 gate（headless；217 checks；--script 模式下 profile 係 in-memory sandbox，唔會掂真實 user://abyss_profile.json）
+& $godot --headless --path . --script res://tools/test_phase5.gd
+
+# 輕量 autoplay smoke（16s game time，非完整通關 bot）
+& $godot --headless --path . --script res://tools/playtest.gd -- --duration=16 --speed=2
+
+# 鍵盤 + 自然近戰 / 狀態流程（rendered window）
+& $godot --path . --script res://tools/input_melee_test.gd
+& $godot --path . --script res://tools/states.gd -- C:\temp\states_shots
+
+# Phase 2 rendered 截圖（角色選擇、draft、banish mode、live HUD、pause）
+& $godot --path . --script res://tools/qa_phase2_ui.gd -- C:\temp\qa_phase2
+
+# Phase 3 rendered 截圖（Thorncast Ridge、Sporevent Garden、Gloamjelly split、Boss Phase II/III、Crimson Press）
+& $godot --path . --script res://tools/qa_phase3_ui.gd -- C:\temp\qa_phase3
+
+# Phase 4 rendered 截圖（Fusion Reactor、APEX、Siegebreaker fuse、fission、live HUD）
+& $godot --path . --script res://tools/qa_phase4_ui.gd -- C:\temp\qa_phase4
+
+# Phase 5 rendered 截圖（profile strip、Forge Workshop、購買後、drops live、victory / game over 結算、結算開 Workshop、F4 + F5）
+& $godot --path . --script res://tools/qa_phase5_ui.gd -- C:\temp\qa_phase5
+
+# 正常啟動（唔用 --script）仍然會停喺角色選擇畫面；可用 -- --profile=<path> 指定 profile JSON
 ```
 
 已觀察結果：
-- `tools/test_phase1.gd`：**PASS 46 / FAIL 0**（包括 launch 次序 `serrated, ember, frost, bomb, small, small, small`；7 粒全數空中接返；special reload 1.40s；small reload ~0.35s；Bomb 命中後 cooldown 3.0s 再 ready；hit cooldown 擋重複傷害；F toggle；手動 fire 一次；射擊減速 ratio 0.65；`ignore_fire_penalty` ratio 1.00）。
-- `tools/input_melee_test.gd`：`INPUT_TEST moved_right=true moved_left=true nova_ok=true`；`MELEE_TEST hp 100 -> 94 took_damage=true`。
-- `tools/states.gd`：Boss wave / Nova / Game Over / `R` 重開 / Pause+R 重開全部完成；`RESTART_TEST ok=true`、`PAUSE_RESTART_TEST ok=true`。
-- `tools/playtest.gd --duration=8 --speed=2`：正常跑 8s，`fired=12, kills=3, misses=6, catches=1`（smoke，只證明 loop 無 error）。
-- Headless `--import` 無 parse error；rendered capture 無 script error。
-- Web build 已部署到 GitHub Pages（`gh-pages` commit `d797b35`，由 `main` commit `094a609` 匯出），並用 Playwright/Chromium 對 live URL 實測：滑鼠移去右上 → 虛線第一段 + 反彈；滑鼠移去玩家後方 → aim 仍然向前 clamp；`W+D` 可 2D 移動；`F` 關 Autofire 後 HUD 顯示 OFF，按住左鍵可手動發射；Web 2D 操控桿拖向左上可同時移動 X/Z；console 無 error / warning。
-- 未做完整 6 分鐘/全波自動 bot 通關（依你要求唔每次跑）；`tools/playtest.gd` 已改為輕量 smoke。
+- `tools/test_phase1.gd`：**PASS 46 / FAIL 0**（Wanderer baseline 數值與 Phase 1 完全一致；起始負載改為單一 Serrated + 3 個空槽）。
+- `tools/test_phase2.gd`：**PASS 166 / FAIL 0**，覆蓋：
+  - 3 角色 catalog、8 特殊波 / 10 被動 / effect ID 對應、等級文字含數字、每級 +35% 傷害。
+  - 6 屬性公式、3 角色實際數值 / 特性（Rapidist 實測 fire interval 0.29、damage 12、F 鍵無法關 Autofire、射擊減速 ratio ≈1.0、24 次發射最大 spread 4.7° 內；Piercer 起始 Venom、穿刺 return pass、damage 12.75 = 17×0.75）。
+  - 8 種效果實戰檢驗：Bleed 層數 / 疊加 / 上限 / 每層額外傷害、Burn 上限 3 / 3s / tick、Frost 觸發 / 冰凍 +20% 增傷 / 停止移動同 windup / 解凍恢復、Venom 上限 5 / tick 公式、Spark 跳 2 個最近目標同 falloff、Brood 生成 temporary ball 同上限 6、Bomb AoE 55% / 消耗 / 3s cooldown、Ricochet 撞牆疊層上限 / 命中消耗 / Lv3 5 層 +100%、Corpse Charge 死亡爆炸 90% / 範圍。
+  - 10 個被動 Lv1 / Lv3 數值、被動效果組件註冊 / 重建、Plating 對玩家實際減傷、Vitality 升級回血。
+  - 擊殺掉 XP 寶石、磁力範圍內外行為、收集加 XP、XP 滿自動暫停開 3 卡 draft、卡池規則（滿格 / 滿級 / 重複 / banish 排除）、reroll 2 次免費後 15→30→45、banish 2 次永久排除、skip +10 gold 同 12% Max HP 回血、4 種卡實際套用、多級連續 draft、HUD 真實鍵盤 / 滑鼠事件 routing（暫停中 `1/2/3`、`R`、`B`、`S`）。
+- `tools/test_phase3.gd`：**PASS 116 / FAIL 0**，覆蓋：
+  - EnemyDefinition 9 種 catalog / XP 對齊 / legacy 4 種數值保留 / Thorncast ranged、Gloamjelly split→2 Motejelly、Sporevent→Sporeling（cap 4 / total 10）、Gravemaw boss 3 phases thresholds 100/66/33% 同 fan3→fan5→ring12 pattern。
+  - FormationSpawner 7 種陣式幾何 / clamp / 時間排序 / scatter seed 重現；6 關卡 queue 全部合法、種類、排序、界限；新敵人（Thorncast / Gloamjelly / Sporevent）正確出現喺對應關卡。
+  - 競技場擴闊：stage 0 4.5 / 1.0，stage 3 (index 3) 5.0 / 1.06 + queue 16，boss stage 5.7 / 1.13 + queue 9；Arena.scale.x 對應；實際 call `_update_camera` 後 camera y/z 後移、FOV 變寬；stage 0 重置。
+  - Thorncast 實戰：進入 windup → 發射 1 粒 projectile（event payload）→ 擊中靜止玩家扣 6（DamageInfo source / tags）→ 玩家側移會 miss；遠距離前進、太近後退。
+  - Gloamjelly 死亡分裂 2 隻 Motejelly（HP 34×0.70、DMG 6×0.65、左右分開、XP gems 總值 14、child 不再分裂）。
+  - Sporevent 首次召喚 sporeling、2.9s interval、凍結時停止召喚、存活 cap 4、total 上限 10 後 timer 9999 停產、10 次 summon events。
+  - Boss 3 階段：Phase1 fan3 / 4.2s、Phase2 65% 轉場 + 2 Skitter + fan5 + colour/core 改變、Phase3 32% 轉場 + 3 Sporeling + ring12 + 12 粒投射物 + 7.5s 週期召喚、Boss 死亡清空投射物 + boss_enemy 清空。
+  - 統一 DamageInfo：Brute 近戰 13 傷害、`on_enemy_attack` 完整欄位 + tags `enemy/melee`、`on_player_damaged` 附 damage_info；Nova Ward 對 brute 扣 26 且 `last_damage_info.source == "nova_ward"`、tags `player/nova/aoe`、aoe_radius 4.8。
+  - Live AI smoke：6 種新舊敵人（Thorncast / Sporevent / Gloamjelly / Motejelly / Sporeling / Gravemaw）喺真實 frame loop 運行 3.4s，Thorncast 同 Boss 各自動發射投射物、Sporevent 自動生 Sporeling、無 runtime error。
+  - 清場流程：`on_wave_cleared`、+score、+8 heal、intermission 2.35 / next stage、boss stage clear pending -2、victory best_wave 6。
+- `tools/test_phase4.gd`：**PASS 130 / FAIL 0**，覆蓋：
+  - 6 條融合配方資料（輸入 / 結果唯一、全部輸入係 8 個基礎波、fusion def 有 3 級 numeric notes、`special_ids()` 仍然 8 個）；6 個融合波 DMG / effects / Siegebreaker 4.0s cooldown / 2.1u explosion；phase 4 常數。
+  - Reactor modal：開 / 關暫停、重複開、Pause menu 期間不可開、draft 期間不可開、開始新 run reset counters、HUD rect 幾何。
+  - **全部 6 條配方逐條實測**：缺組件 / 輸入未到 Lv3 / 組件 in-flight 都會鎖；兩個 Lv3 ready → Fuse 成 Lv1 fusion（第一格安裝、第二格 empty、效果組件重建、`on_ball_fused`、`fusions_done`），result owned 後再 Fuse 被擋；再 Fission 還原成兩個 Lv3 基礎組件（`on_ball_fissioned`、`fissions_done`）。
+  - Guards：已有結果波擋重複融合、冇空位 `NO FREE SLOT`、重複組件 `COMPONENT ALREADY OWNED`、非融合波 / 壞 index 拒絕、Evolution 需要 Lv3 同 not in-flight、`evolve_slot_preferred` 選格 / fallback。
+  - Evolution + effect scaling：Cinderfang Lv3 primary = 18 × 1.35 × 1.70；APEX 後 ×1.30（`CINDERFANG APEX`、speed ×1.08、reload ×0.85、`is_max_level`），bleed 層數 4 → 5 / per-stack 0.18 → 0.225、burn dps 0.40 → 0.50、燃燒 tick 9.0、effect component `evolved = true` / `power_scale = 1.25`、`on_ball_evolved`。
+  - Siegebreaker runtime：Lv1 首擊 44.1、附近 burst 24.255（55%）、4.0s cooldown；APEX Lv3 primary 97.46、burst 97.46（80% × 1.25）、cooldown 3.4s（×0.85）、遠敵不受影響。
+  - Draft / BallPool：融合波唔會做新特殊波、draft 提供 Lv1→2 / Lv2→3 升級（numeric text）並重建 effect level；APEX 後冇升級卡；HUD slot 報 `evolved` / `fusion` / `display_name`；APEX 特殊波 miss reload = 1.4 × 0.85。
+  - HUD input：真實 `G` 開 Reactor、`1` fuse、`X` fission、`G` / `Esc` 關；滑鼠點 slot 選取、點 `EVOLVE` / `CLOSE` / recipe row；draft 期間真實 `G` 被忽略。
+- `tools/test_phase5.gd`：**PASS 217 / FAIL 0**，覆蓋：
+  - 啟動設定：預設路徑 `user://abyss_profile.json`；`--script` → in-memory、正常啟動 → 磁碟、`--profile=<path>` 覆蓋；四種永久貨幣、aether 轉換率、材料權重 / 顏色。
+  - Meta catalog：6 個升級、費用 / 數值 / 文案長度一致、只准用合法貨幣、max level（5/5/4/4/4/2）；無 shard 唔可以買；買入即扣款、升級、`save_count +1`、`permanent_bonuses()` 即時更新；滿級唔可再買亦唔會扣錢；混合費用缺一種都買唔到；`warded_soul` Lv1–5 → `max_hp_add` 10–50；`gilded_pact` Lv2 → ×1.20。
+  - 永久加成 → `PlayerStats.recalculate`：中性 `{}` 同 Phase 4 一致（Wanderer 100 HP / 18 dmg / 1.5 pickup；Rapidist ×0.75；Piercer 20×0.85）；套用 warded 3 + ember_edge 2 + magnet 2 + gilded 2 + scholar 1 + fortune 2 → max HP 130、base damage 19.44、pickup 2.0、gold ×1.2、xp ×1.08、reroll +2；Rapidist（Str 4）×0.75×1.08 = 12.96、HP 92+10 = 102，其他公式不變。
+  - Profile JSON（獨立臨時檔）：檔案唔存在 → 預設；寫入後 `JSON.parse_string` 可讀、bests / last_character / meta_levels / currencies / lifetime / history 完整 roundtrip；`.tmp` 清理；壞 JSON / 非 object JSON → 預設 + `last_load_error = invalid_json`；部分壞值（負數、超上限等級、未知角色 / 貨幣 / 升級、history 非 array）全部 clamp / 忽略；history 上限 12 且最新喺最後；未滿 5 gold → 0 aether、14 gold → 2 aether。
+  - 掉落表：9 種敵人 drops 全部合法；Boss 100% 材料 / 回血、gold 24–34、4–6 材料、30 heal / 2 粒；Mireling 1–2 gold / 7% / 2.5%；同一 seed roll 結果完全一致；Brute 600 次 roll：gold 4–7、chunks 合法、材料 roll 173/600（每次 1–2）、回血 roll 57/600、三種材料全部出現；Boss 120 次 roll 全部 4–6 材料 + 30 heal + 2 chunks；`roll_drops(null)` 安全。
+  - 掉落生成 / 磁力收集：4 gold 拆 2 粒 → 飛向玩家 → `upgrade_manager.gold +4`、`total_gold_collected = 4`、2 次 `on_gold_collected`（payload base / value / total / gold）、HUD 金幣 pulse + 浮字；磁力外金幣留喺地面；三色材料各 2 粒 → `combat.materials` 各 +2、`total_materials_collected = 6`、`shards_by_material` / `on_material_collected` 對應 id；非法 material id 忽略；扣血到 60 後 2 粒回血微粒（總 12）→ HP 72、`total_healed = 12`、`on_heal_collected` ×2（healed 6）；滿血收集回 0 但照計；XP 寶石照舊拆 2 粒 / 磁力收集 / `on_xp_collected`，唔會影響 gold / materials；上限：金幣 90（120 總值照保留）、碎片 48（70 總值）、回血 14（40 總值）全部合併 overflow；`clear()` 清空全部 list。
+  - 場景內敵人死亡掉落：4 隻 Mireling → 4 粒 XP 寶石（總值 16）+ 金幣（6 gold / 4 粒）、滿血唔掉回血；Boss（玩家先扣到 40 HP）→ 6 粒金幣 26 gold、2 個碎片 node 合共 5 材料（EMBER 3 / FROST 2）、2 粒回血微粒合共 30、XP 5 粒合共 40；磁力收集後 gold / materials / HP（40 → 70）正確。
+  - Meta 實戰套用：購買後 `start_run` → max HP 130 / HP 130、base damage 19.44、pickup 2.0、免費 reroll 4 次；XP 寶石 10 → 10.8 XP（scholar）；5 gold 硬幣 → 6 gold（gilded）；第三次 reroll 仍然免費（fortune +2）；skip gold 10 → 12；Rapidist 保持 traits（12.96 dmg / 122 HP / 0.29s / autofire locked）；reset profile 後回復 baseline。
+  - 結算：game over 時 materials 3/2/1 + 未用 gold 17 → gains 3/2/1/3 aether、bank 3/2/1/3、level 5 / kills 12 / time 95.5 / gold 31 / gold_unspent 17、fusions 2 / fissions 1 / evolutions 1 / catches 7 / misses 3、lifetime runs 1 / kills 12 / fusions 2、history 1、best 1234 / wave 3 / last_character wanderer、`new_best_score = true`、meta_hint = warded_soul 可買、`on_run_settled` 1 次；再次 `_trigger_game_over` / `_settle_run` 唔會重複入帳或發 event，game over 後傷害 = 0；victory：bonus 500 + HP×3 → score 5800 = best、wave_reached 6、gains 1/0/2/1 aether、lifetime victories 1、best score 5800 由結算入帳、panel `Rect2(170, 78, 940, 572)` 喺 1280×720 內、payload 24 個欄位齊全。
+  - Workshop / 角色選擇 input：Workshop 按鈕同角色卡唔重疊、6 張卡同 `BUY` 按鈕幾何合法；真實 `T` 喺角色選擇開 Workshop；冇 shard 按 `1` → deny、唔會開始 run；加 shard 後真實 `1` → 買到 WARDED SOUL（EMBER 12 → 10）、訊息 / flash / `on_meta_purchased`；滑鼠點 `BUY` → EMBER EDGE Lv1；點卡但唔夠 shard → deny；已滿級 → `MAX` 訊息；`T` / `Esc` 關閉；點角色選擇畫面 Workshop 面板打開；`2` 鍵照舊開始 Rapidist（HP 102、dmg 12.48 = 12×1.04）；點角色卡照舊開始 Wanderer；戰鬥中 `T` / `open_workshop()` 無效。
+  - F1–F5（全部用 `Input.parse_input_event` 真鍵盤事件）：`F1` → LV 2 + draft + 暫停 + `on_level_up`；draft 中 `F2` 被無視；`F2` → Reactor 打開 + 暫停 + `DEBUG: REACTOR OPENED`，開啟時 `F4` 被無視；`F3` → 清走 2 隻敵人 / spawn queue / 冇擊殺分、+100 清場分、`pending_next = 1`、intermission 後自動入 WAVE 2；冇 active wave 時 `F3` no-op；`F4` → 無敵擋 50 傷（HP 不變），再按恢復正常（10 傷 → HP −10），新 run 自動重設；`F5` → 召喚 brute（HP 259.2 = 108×2.4、DMG 18.2 = 13×1.4、z ≈ −4.6），可重複召喚；暫停中 F 鍵全部無效；角色選擇 / 結算畫面 F 鍵全部無效。
+  - 結算畫面 `T` → Workshop 喺結算上面打開、結算入帳嘅 EMBER 可以用嚟買升級、開住 Workshop 時 `R` 被無視、`Esc` 關閉返結算；結算畫面真實 `R` → reload 新 scene、同一角色（piercer）、state playing、wave 0、HP 100（sandbox profile 無永久加成）、`disk_enabled = false`；最後檢查真實 `user://abyss_profile.json` 存在狀態 / mtime / 內容完全無變，臨時測試檔已刪除。
+- `tools/playtest.gd --duration=16 --speed=2`：`PLAYTEST_RESULT time=16.0 state=playing hp=100 fired=13 catches=7 misses=3 kills=6 active=3`（Phase 5 最新一次 smoke；證明新敵人 / StageDirector / 新掉落 loop 正常無 error；非完整通關 bot）。
+- `tools/input_melee_test.gd`：`INPUT_TEST start_x=0.00 right_x=2.99 left_x=0.84 nova_cd=7.00 moved_right=true moved_left=true nova_ok=true`；`MELEE_TEST hp_before=100 hp_after=94 enemy_dist=0.95 enemy_windup=0.00 took_damage=true`。
+- `tools/states.gd`（rendered）：`RESTART_TEST ok=true state=playing wave=0 hp=100`、`PAUSE_RESTART_TEST paused=true ok=true paused_after=false state=playing`；restart 會沿用當前角色；Phase 5 結算頁改版後 `R` 流程照過（`--script` 模式用 in-memory profile，唔會留低 cfg）。
+- 正常啟動 smoke（`--quit-after 45`，OpenGL / RTX 5090）：無 script error；啟動後仍然停喺角色選擇畫面，冇自動建立 `user://abyss_profile.json`。
+- `tools/qa_phase2_ui.gd`（rendered，OpenGL / RTX 5090）：5 張圖，無 script error（角色選擇、draft、banish mode、live HUD、pause）。
+- `tools/qa_phase3_ui.gd`（rendered，OpenGL / RTX 5090）：成功截出 6 張圖（`01_thorncast_ridge`、`02_sporevent_garden`、`03_gloamjelly_split`、`04_boss_phase2`、`05_boss_phase3_ring`、`06_crimson_press`），無 script error；已目視檢查 Thorncast 弓手 + 發光投射物、Sporevent 孢囊 + Sporeling、Gloamjelly 分裂、擴闊舞台 / 鏡頭、Boss Phase II/III 血條 pip + 顏色、Crimson Press 編隊。
+- `tools/qa_phase4_ui.gd`（rendered，OpenGL / RTX 5090）：成功截出 5 張圖（`01_fusion_reactor`、`02_reactor_apex_evolved`、`03_reactor_fused_siegebreaker`、`04_reactor_fissioned`、`05_fusion_orbs_live`），無 script error；已目視檢查 Reactor 版面、6 條配方 locked/eligible 狀態、APEX / FUSION slot 卡、Fuse / Fission message、APEX / fusion 波欄 badge 同融合波外觀（額外 FusionRing / 金色 APEX 環）。
+- `tools/qa_phase5_ui.gd`（rendered，OpenGL / RTX 5090）：成功截出 8 張圖，無 script error（輸出資料夾內另有獨立 `qa_profile.json` 示範真實 JSON 儲存）：
+  - `01_character_select_profile.png`：角色選擇 3 張卡不變 + 底部 WARDEN PROFILE strip（BEST 014250 / WAVE 06 / RUNS 2 / VICTORIES 1 / 四貨幣 / LIFETIME GOLD / META LEVELS）+ 右下 FORGE WORKSHOP 按鈕（`[T] OPEN` + `NEXT: SCHOLAR LAMP LV 1 READY TO FORGE!`）。
+  - `02_workshop_overlay.png`：貨幣 bank（EMBER 9 / FROST 7 / VOID 3 / AETHER 2）、6 張升級卡（WARDED SOUL Lv2、EMBER EDGE Lv2、MAGNET SIGIL Lv1 已鍛造；GILDED PACT / SCHOLAR LAMP / FORTUNE CHARM 未鍛造；`COST` 用顏色顯示夠唔夠、可買 `BUY [n]` / 唔夠 `NEED MORE SHARDS`）、lifetime strip。
+  - `03_workshop_purchased.png`：買 GILDED PACT 後 EMBER 9 → 7、FROST 7 → 5、GILDED PACT 變 Lv 1/4、EMBER EDGE 變 `NEED MORE SHARDS`、底部 `GILDED PACT FORGED TO LV 1 // SAVED TO PROFILE`。
+  - `04_drops_live.png`：戰鬥中路面見到金幣（金色八邊形硬幣）、三色材料水晶（橙 / 冰藍 / 紫）、綠色回血微粒、XP 寶石；玩家身邊有 `+4 G` / `+1 EMBER` 浮字、HUD `GOLD 0033` 金框 pulse + `$$$`、`MATS` 列閃動、右側 RELICS 面板、底部融合 / 基礎波欄（含融合 + Lv3 + APEX 樣式）。
+  - `05_settlement_victory.png`：VICTORY // RUN SETTLED、FINAL SCORE 015944 + `NEW BEST!` + `BANKED TO PROFILE`、BEST SCORE 015944、8 項 run stats、三色材料 chip（EMBER 4 / FROST 2 / VOID 1）；右邊 PERMANENT REWARDS（+4 / +2 / +1 / +3 AETHER、UNSPENT GOLD 17 → AETHER +3、RUN TOTALS、LIFETIME RUNS 3 / VICTORIES 2 / META LV 6、NEXT FORGE TARGET SCHOLAR LAMP LV 1 + `COST FROST 2 (HAVE 7) VOID 1 (HAVE 4)` + `READY TO FORGE`）；底部 `[R] WALK THE LANE AGAIN` / `[T] FORGE WORKSHOP`。
+  - `06_workshop_from_settlement.png`：結算後銀行變 EMBER 11 / FROST 7 / VOID 4 / AETHER 5，多張卡可買。
+  - `07_settlement_game_over.png`：DEFEAT // RUN SETTLED、FINAL SCORE 002180、BEST SCORE 014250、Rapidist、+1 / +0 / +2 EMBER / FROST / VOID、+2 AETHER（UNSPENT GOLD 11）、`[R] RELIGHT THE LANTERN` + `[T] FORGE WORKSHOP`。
+  - `08_debug_miniboss_invincible.png`：`INVINCIBLE ON` 浮字 + 前方 `DEBUG MINI-BOSS` 強化 Brute（HP 259）已召喚。
+- Headless `--import` 無 parse error；Phase 5 改動後 `test_phase1..4` 重跑仍然 **46 / 166 / 116 / 130 全過**。
+- 未做完整 6 分鐘 / 全波自動 bot 通關（依照要求只用 targeted tests + 輕量 smoke）。
 
-## 未完成 / 已知限制（Phase 2–5）
+## 未完成 / 已知限制（Phase 5 之後）
 
-- 未有角色選擇 / 3 個角色 / 6 屬性 / 經驗寶石 / 升級三選一 / reroll-banish-skip / 8 波 10 被動效果。
-- 未有 FormationSpawner、Archer/Splitter/Spawner、Boss 三階段、arena 擴闊、鏡頭 framing 切換、Boss 血條/進度條。
-- 未有 Fusion Reactor / Fission / Fusion / Evolution / 6 配方。
-- 未有掉落金幣/材料/回血、`profile.json`、結算、F1–F5 debug 行為（actions 已預留，未接）。
-- 現有敵人仍然係舊款 4 種 + 舊數值，舊 waves 係 Phase 1 臨時壓力來源；舊元素效果已停用。
-- `Nova Ward`、敵人舊 attack 仍經舊 wrapper；Phase 2/3 會統一去 CombatEvents / DamageInfo。
-- Web 操控桿只負責移動，未有觸控瞄準/觸控 fire 按鈕。
-- 截圖 docs 未全部更新到 Phase 1 外觀；README 主要用目前 `preview_combat.png`。
+- **未 commit / 未 push / 未部署**：Phase 1–5 全部只係工作目錄改動；GitHub Pages 仍然係 Phase 1 build（`main` commit `094a609`）。
+- Profile 係單一本地 JSON（`user://abyss_profile.json`）：未有雲端同步、多存檔位、匯出 / 匯入或者重置存檔 UI。`--script` 工具預設用 in-memory sandbox profile；正常啟動或 `-- --profile=<path>` 先會讀寫磁碟。
+- 只有 victory / game over 會結算入帳；暫停選單或戰鬥中按 `R` 重開 = 放棄今局（唔會入帳、唔計 runs）。結算後冇「復活」或返回角色選擇嘅專用按鈕（`R` 直接同角色重開，或關遊戲）。
+- 金幣只係局內貨幣（draft reroll / skip 用）；未用完嘅 gold 完局每 5 轉 1 aether，未有金幣商店。所有敵人 / 關卡 / 掉落 / 升級 / 結算文案改動要同時更新 `combat_data.gd` 對應表同 gate tests。
+- Workshop 冇退款 / 重置 / 確認步驟：一買即扣款、升級、儲存並 emit `on_meta_purchased`。`history` 只保留最近 12 局；lifetime 數字只累加唔會倒扣。
+- 舊 `user://abyss_ballade.cfg` 仍然會喺正常模式寫入（只係 legacy best；刪咗佢唔會清 JSON profile best）。
+- `Enemy.take_damage(amount, ...)` / `CombatScene.damage_player(amount, ...)` 只保留作舊工具向後兼容 wrapper；實際戰鬥（敵人近戰、投射物、Nova Ward、Phase 5 測試）已全部經 `DamageInfo` + `CombatEvents`。
+- Web 操控桿只負責移動，未有觸控瞄準 / 觸控 fire 按鈕；角色選擇、Workshop、draft、結算頁已支援觸控點擊，但 `T` / `R` / `F1`–`F5` 係鍵盤快捷鍵（Web 上 Workshop 可用點擊打開，結算 `R` 重開需要鍵盤）。

@@ -1,0 +1,118 @@
+class_name EnemyDefinition
+extends RefCounted
+## Data-driven enemy archetype. All numbers / patterns live in CombatData.ENEMY_DEFS.
+## `raw` mirrors the source dictionary for compatibility/debug inspection.
+
+var id: String = ""
+var display_name: String = ""
+var boss_title: String = ""
+var ai: String = "melee"          # melee / ranged / spawner / boss
+var model_id: String = "mireling"
+var boss: bool = false
+var is_elite: bool = false
+var tags: Array = []
+
+# Core combat stats
+var hp: float = 20.0
+var speed: float = 1.0
+var damage: float = 5.0
+var radius: float = 0.5
+var height: float = 2.0
+var scale: float = 1.0
+var windup: float = 0.3
+var attack_range: float = 1.3
+var attack_interval: float = 1.0
+var kb_resist: float = 0.0
+var telegraph_radius: float = 0.0
+var score: int = 10
+var xp: int = 4
+
+# Visual palette (original procedural models still live in enemy.gd)
+var color: Color = Color("#62e36b")
+var bar_color: Color = Color("#7dff8a")
+var accent_color: Color = Color("#ffe35a")
+
+# Special behaviour blocks
+var ranged: Dictionary = {}
+var spawner: Dictionary = {}
+var split: Dictionary = {}
+var boss_phases: Array = []
+
+# Phase 5 drop table (parsed from data["drops"]; defaults come from CombatData)
+var gold_min: int = CombatData.DROP_DEFAULT_GOLD_MIN
+var gold_max: int = CombatData.DROP_DEFAULT_GOLD_MAX
+var gold_chunks: int = CombatData.DROP_DEFAULT_GOLD_CHUNKS
+var material_chance: float = CombatData.DROP_DEFAULT_MATERIAL_CHANCE
+var material_min: int = CombatData.DROP_DEFAULT_MATERIAL_MIN
+var material_max: int = CombatData.DROP_DEFAULT_MATERIAL_MAX
+var heal_chance: float = CombatData.DROP_DEFAULT_HEAL_CHANCE
+var heal_amount: float = CombatData.DROP_DEFAULT_HEAL_AMOUNT
+var heal_chunks: int = CombatData.DROP_DEFAULT_HEAL_CHUNKS
+
+var raw: Dictionary = {}
+
+
+static func from_dict(data: Dictionary) -> EnemyDefinition:
+	var d := EnemyDefinition.new()
+	d.id = str(data.get("id", "mireling"))
+	d.display_name = str(data.get("display_name", str(data.get("name", d.id.to_upper()))))
+	d.boss_title = str(data.get("boss_title", ""))
+	d.ai = str(data.get("ai", "melee"))
+	d.model_id = str(data.get("model_id", d.id))
+	d.boss = bool(data.get("boss", false))
+	d.is_elite = bool(data.get("elite", false))
+	for t in data.get("tags", []):
+		d.tags.append(str(t))
+	d.hp = float(data.get("hp", 20.0))
+	d.speed = float(data.get("speed", 1.0))
+	d.damage = float(data.get("damage", 5.0))
+	d.radius = float(data.get("radius", 0.5))
+	d.height = float(data.get("height", 2.0))
+	d.scale = float(data.get("scale", 1.0))
+	d.windup = float(data.get("windup", 0.3))
+	d.attack_range = float(data.get("attack_range", 1.3))
+	d.attack_interval = float(data.get("attack_interval", 1.0))
+	d.kb_resist = float(data.get("kb_resist", 0.0))
+	d.telegraph_radius = float(data.get("telegraph_radius", 0.0))
+	d.score = int(data.get("score", 10))
+	d.xp = int(data.get("xp", 4))
+	d.color = data.get("color", d.color)
+	d.bar_color = data.get("bar_color", data.get("bar", d.bar_color))
+	d.accent_color = data.get("accent_color", data.get("accent", d.accent_color))
+	if data.get("ranged", null) is Dictionary:
+		d.ranged = data["ranged"].duplicate(true)
+	if data.get("spawner", null) is Dictionary:
+		d.spawner = data["spawner"].duplicate(true)
+	if data.get("split", null) is Dictionary:
+		d.split = data["split"].duplicate(true)
+	if data.get("boss_phases", null) is Array:
+		for ph in data["boss_phases"]:
+			if ph is Dictionary:
+				d.boss_phases.append(ph.duplicate(true))
+	if data.get("drops", null) is Dictionary:
+		var dr: Dictionary = data["drops"]
+		d.gold_min = maxi(0, int(dr.get("gold_min", CombatData.DROP_DEFAULT_GOLD_MIN)))
+		d.gold_max = maxi(d.gold_min, int(dr.get("gold_max", CombatData.DROP_DEFAULT_GOLD_MAX)))
+		d.gold_chunks = maxi(1, int(dr.get("gold_chunks", CombatData.DROP_DEFAULT_GOLD_CHUNKS)))
+		d.material_chance = clampf(float(dr.get("material_chance", CombatData.DROP_DEFAULT_MATERIAL_CHANCE)), 0.0, 1.0)
+		d.material_min = maxi(0, int(dr.get("material_min", CombatData.DROP_DEFAULT_MATERIAL_MIN)))
+		d.material_max = maxi(d.material_min, int(dr.get("material_max", CombatData.DROP_DEFAULT_MATERIAL_MAX)))
+		d.heal_chance = clampf(float(dr.get("heal_chance", CombatData.DROP_DEFAULT_HEAL_CHANCE)), 0.0, 1.0)
+		d.heal_amount = maxf(0.0, float(dr.get("heal_amount", CombatData.DROP_DEFAULT_HEAL_AMOUNT)))
+		d.heal_chunks = maxi(1, int(dr.get("heal_chunks", CombatData.DROP_DEFAULT_HEAL_CHUNKS)))
+	d.raw = data
+	return d
+
+
+func ring_radius() -> float:
+	if telegraph_radius > 0.0:
+		return telegraph_radius
+	if ai == "melee" or ai == "boss":
+		return attack_range
+	return 1.0
+
+
+func phase_def(index: int) -> Dictionary:
+	if boss_phases.is_empty():
+		return {}
+	return boss_phases[clampi(index, 0, boss_phases.size() - 1)]

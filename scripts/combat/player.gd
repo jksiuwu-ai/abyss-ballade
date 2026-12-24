@@ -22,6 +22,7 @@ var nova_cd_max: float = NOVA_COOLDOWN
 var nova_cd: float = 0.0
 var invuln: float = 0.0
 var alive: bool = true
+var debug_invincible: bool = false  # Phase 5 F4 debug toggle (never saved)
 
 # Phase 1 controls state
 var autofire_enabled: bool = true
@@ -218,12 +219,18 @@ func _sync_stats() -> void:
 	if old_max != max_hp and hp > max_hp:
 		hp = max_hp
 	catch_radius = float(stats.catch_radius)
+	if bool(stats.autofire_only):
+		autofire_enabled = true
 
 
-func apply_damage(amount: float) -> bool:
-	if not alive or invuln > 0.0:
-		return false
-	hp = maxf(0.0, hp - amount)
+func apply_damage(amount: float, source_info: Dictionary = {}) -> float:
+	if not alive or invuln > 0.0 or debug_invincible:
+		return 0.0
+	var mult: float = 1.0
+	if combat != null and combat.stats != null:
+		mult = float(combat.stats.damage_taken_mult)
+	var applied: float = maxf(0.0, amount * mult)
+	hp = maxf(0.0, hp - applied)
 	invuln = INVULN_TIME
 	_flash_left = 0.16
 	if not _flash_on:
@@ -232,10 +239,61 @@ func apply_damage(amount: float) -> bool:
 			if is_instance_valid(mi):
 				mi.material_override = _flash_mat
 	if combat != null:
-		combat.events.trigger("on_player_damaged", {"amount": amount, "hp": hp})
+		combat.events.trigger("on_player_damaged", {
+			"amount": applied, "raw_amount": amount, "hp": hp, "max_hp": max_hp,
+			"damage_info": source_info,
+		})
 	if hp <= 0.0:
 		play_death()
-	return true
+	return applied
+
+
+## Phase 3 unified player damage entry (enemy melee, enemy projectiles, etc.).
+func take_damage_info(damage_info: Dictionary) -> float:
+	if not alive or invuln > 0.0:
+		return 0.0
+	var base: float = float(damage_info.get("base_damage", 0.0))
+	var mult: float = float(damage_info.get("multiplier", 1.0))
+	var raw: float = maxf(0.0, base * mult)
+	if bool(damage_info.get("is_critical", false)):
+		raw *= float(Data.CRIT_MULTIPLIER)
+	return apply_damage(raw, damage_info)
+
+
+## Reset run-scoped state when CombatScene.start_run() chooses this warden.
+func reset_for_run() -> void:
+	alive = true
+	var st_max: float = float(combat.stats.max_hp) if combat != null and combat.stats != null else 100.0
+	max_hp = st_max
+	hp = st_max
+	catch_radius = float(combat.stats.catch_radius) if combat != null and combat.stats != null else Data.BASE_CATCH_RADIUS
+	nova_cd = 0.0
+	nova_cd_max = NOVA_COOLDOWN
+	invuln = 0.0
+	debug_invincible = false
+	autofire_enabled = true
+	aim_dir = Vector2(0.0, -1.0)
+	aim_preview_points = PackedVector2Array()
+	move_input = Vector2.ZERO
+	moving_amount = 0.0
+	firing_slow_active = false
+	_fire_state_timer = 0.0
+	_flash_left = 0.0
+	_flash_on = false
+	_nova_anim = 0.0
+	_lean_z = 0.0
+	_lean_x = 0.0
+	position = Vector3(Data.PLAYER_START_POS.x, 0.0, Data.PLAYER_START_POS.y)
+	if _catch_ring != null:
+		_catch_ring.visible = true
+	if _pivot != null:
+		_pivot.visible = true
+		_pivot.position = Vector3.ZERO
+		_pivot.rotation_degrees = Vector3.ZERO
+		_pivot.scale = Vector3.ONE * 1.08
+	for mi in _flash_parts:
+		if is_instance_valid(mi):
+			mi.material_override = mi.get_meta("base_mat")
 
 
 func heal(amount: float) -> void:
@@ -279,6 +337,8 @@ func on_caught_ball() -> void:
 func wants_to_fire() -> bool:
 	if not alive or combat == null or str(combat.state) != "playing":
 		return false
+	if combat.stats != null and bool(combat.stats.autofire_only):
+		return true
 	if autofire_enabled:
 		return true
 	return Input.is_action_pressed("fire")
@@ -368,10 +428,14 @@ func process_input(delta: float, arena_half: float) -> void:
 	position.z = np.y
 	moving_amount = mv.length()
 
-	# F toggles autofire (default ON). Rapidist restrictions arrive in Phase 2.
+	# F toggles autofire (default ON). Rapidist locks it ON permanently.
 	if Input.is_action_just_pressed("toggle_autofire"):
-		autofire_enabled = not autofire_enabled
-		combat._sfx("launch", 1.25 if autofire_enabled else 0.8)
+		if bool(stats.autofire_only):
+			autofire_enabled = true
+			combat._sfx("launch", 0.75)
+		else:
+			autofire_enabled = not autofire_enabled
+			combat._sfx("launch", 1.25 if autofire_enabled else 0.8)
 	if Input.is_action_just_pressed("nova"):
 		cast_nova()
 
@@ -400,8 +464,9 @@ func _process(delta: float) -> void:
 		return
 
 	var playing: bool = str(combat.state) == "playing"
+	var half_lane: float = float(combat.get_lane_half_width()) if combat.has_method("get_lane_half_width") else float(combat.LANE_HALF_WIDTH)
 	if playing:
-		process_input(delta, float(combat.LANE_HALF_WIDTH))
+		process_input(delta, half_lane)
 	else:
 		move_input = Vector2.ZERO
 		moving_amount = 0.0

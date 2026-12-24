@@ -52,7 +52,7 @@ static func tex(name: String) -> ImageTexture:
 			img = _make_shadow()
 		"flame":
 			img = _make_flame()
-		"orb_amber", "orb_tide", "orb_ember", "orb_volt", "orb_small", "orb_serrated", "orb_frost", "orb_venom", "orb_spark", "orb_heavy", "orb_brood", "orb_bomb":
+		"orb_amber", "orb_tide", "orb_ember", "orb_volt", "orb_small", "orb_serrated", "orb_frost", "orb_venom", "orb_spark", "orb_heavy", "orb_brood", "orb_bomb", "orb_cinderfang", "orb_hoarfang", "orb_sparkhive", "orb_siegebreaker", "orb_rimebite", "orb_pyrebloom":
 			img = _make_orb(name)
 		"banner":
 			img = _make_banner()
@@ -308,6 +308,12 @@ static func _make_orb(name: String) -> Image:
 		"orb_heavy": [Color("#3a2a25"), Color("#6f4a34"), Color("#b9793d"), Color("#e9b36a"), Color("#fff1d0")],
 		"orb_brood": [Color("#5a1550"), Color("#a82a7e"), Color("#f056b0"), Color("#ff93d0"), Color("#ffe2f5")],
 		"orb_bomb": [Color("#2b0c12"), Color("#7c1720"), Color("#d9302b"), Color("#ff6a3d"), Color("#ffe2a6")],
+		"orb_cinderfang": [Color("#4a1a12"), Color("#9a3a1f"), Color("#ff8a3d"), Color("#ffd06a"), Color("#f2ffb0")],
+		"orb_hoarfang": [Color("#0c3b55"), Color("#1c7fa8"), Color("#63e6ff"), Color("#c7fbff"), Color("#e8ff9a")],
+		"orb_sparkhive": [Color("#5a1550"), Color("#a82a7e"), Color("#ff5ccf"), Color("#ffe24a"), Color("#fffbd0")],
+		"orb_siegebreaker": [Color("#1b1514"), Color("#57341c"), Color("#c9762e"), Color("#ffb347"), Color("#fff0c8")],
+		"orb_rimebite": [Color("#153a3f"), Color("#2c7a5c"), Color("#6fe0a0"), Color("#bff7ef"), Color("#f0ffe0")],
+		"orb_pyrebloom": [Color("#4a1830"), Color("#8a2c6b"), Color("#e04a6a"), Color("#ffb04d"), Color("#fff0b0")],
 	}
 	var pal: Array = palettes.get(name, amber_pal)
 	var img := _new_img(16, 16)

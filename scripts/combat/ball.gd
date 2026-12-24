@@ -19,6 +19,7 @@ var vel: Vector2 = Vector2.ZERO
 var _launch_speed: float = 11.2
 var _phase: float = 0.0
 var _t: float = 0.0
+var _evolve_ring: MeshInstance3D
 var _pivot: Node3D
 var _ring_a: MeshInstance3D
 var _ring_b: MeshInstance3D
@@ -91,6 +92,19 @@ func _build_visuals() -> void:
 	if int(definition.visual_rings) >= 2:
 		_ring_b = PixelArt.add_mesh(_pivot, PixelArt.torus(r * 1.18, r * 1.3, 10, 4), ring_mat, Vector3.ZERO, Vector3(-52, 30, 0), Vector3.ONE, "RingB")
 		_ring_b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# Phase 4: fusion orbs wear an extra orbiting ring; evolved APEX orbs glow gold.
+	var orb_inst = runtime.get("instance", null) if runtime is Dictionary else null
+	if orb_inst != null:
+		var is_fusion_orb: bool = bool(orb_inst.is_fusion()) if orb_inst.has_method("is_fusion") else false
+		var is_evolved_orb: bool = bool(orb_inst.evolved) if orb_inst.get("evolved") != null else false
+		if is_fusion_orb or is_evolved_orb:
+			var ev_col: Color = Color("#ffd166") if is_evolved_orb else definition.ring_color.lightened(0.25)
+			var ev_mat := PixelArt.material(ev_col, {
+				"metallic": 0.5, "roughness": 0.25, "emission": ev_col, "energy": 0.9 if not is_evolved_orb else 1.35, "tex": "speckle"
+			})
+			_evolve_ring = PixelArt.add_mesh(_pivot, PixelArt.torus(r * 1.34, r * 1.46, 12, 4), ev_mat, Vector3.ZERO, Vector3(64, 20, 0), Vector3.ONE, "FusionRing")
+			_evolve_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	# four crystal studs (N/S/E/W)
 	if bool(definition.visual_studs):
@@ -213,8 +227,8 @@ func _physics_process(delta: float) -> void:
 	position.x = pos2.x
 	position.z = pos2.y
 
-	# enemies (circle collision on XZ)
-	var enemies: Array = pool.combat.get_enemies()
+	# enemies (circle collision on XZ); snapshot so summons/splits spawned mid-hit are safe
+	var enemies: Array = pool.combat.get_enemies().duplicate()
 	for e in enemies:
 		if e == null or not is_instance_valid(e) or e.is_dead:
 			continue
@@ -260,6 +274,9 @@ func _process(delta: float) -> void:
 	if _ring_b != null:
 		_ring_b.rotate_y(-delta * 2.6)
 		_ring_b.rotate_z(delta * 1.9)
+	if _evolve_ring != null:
+		_evolve_ring.rotate_y(delta * 4.2)
+		_evolve_ring.rotate_x(delta * 2.3)
 	var pulse: float = 0.5 + 0.5 * sin(_t * 7.0 + _phase)
 	if _light != null:
 		_light.light_energy = 0.85 + 0.2 * pulse

@@ -28,7 +28,7 @@ var _uid_counter: int = 1
 # ---------------------------------------------------------------------------
 # Setup / reset
 # ---------------------------------------------------------------------------
-func setup(combat_ref, events_ref: CombatEvents, special_ids = null) -> void:
+func setup(combat_ref, events_ref: CombatEvents, special_ids = null, character = null) -> void:
 	combat = combat_ref
 	events = events_ref
 	_uid_counter = 1
@@ -38,8 +38,18 @@ func setup(combat_ref, events_ref: CombatEvents, special_ids = null) -> void:
 	misses = 0
 	total_fired = 0
 	enabled = true
-	var start_list: Array = Data.starter_special_ids() if special_ids == null else special_ids
+	var start_list: Array = []
+	if special_ids != null:
+		start_list = special_ids.duplicate()
+	else:
+		var ch = character if character != null else (combat.character if combat != null else null)
+		if ch != null:
+			start_list = [str(ch.starting_ball_id)]
+		else:
+			start_list = [Data.STARTER_SPECIAL_IDS[0]]
 	rebuild_loadout(start_list)
+	if combat != null and combat.has_method("rebuild_effects"):
+		combat.rebuild_effects()
 
 
 func rebuild_loadout(special_ids: Array = []) -> void:
@@ -84,9 +94,29 @@ func set_enabled(value: bool) -> void:
 
 
 func _next_uid() -> int:
+	if combat != null and combat.has_method("next_uid"):
+		return int(combat.next_uid())
 	var u: int = _uid_counter
 	_uid_counter += 1
 	return u
+
+
+## Resize the small-ball pool to match Leadership (called after passive/stat refresh).
+func sync_small_slots() -> void:
+	var target: int = maxi(1, int(combat.stats.small_ball_count)) if combat != null else Data.BASE_SMALL_BALL_COUNT
+	while small_slots.size() > target:
+		var slot: Dictionary = small_slots.pop_back()
+		_free_runtime_node(slot.get("runtime", {}))
+	while small_slots.size() < target:
+		small_slots.append({
+			"index": small_slots.size(),
+			"state": "ready",
+			"ready_since": clock,
+			"timer_left": 0.0,
+			"timer_total": 0.0,
+			"runtime": {},
+			"flash": 0.0,
+		})
 
 
 func _clear_nodes_only() -> void:
@@ -196,7 +226,9 @@ func _poll_slots(slots: Array[Dictionary], kind: String) -> void:
 			# Node vanished unexpectedly: treat as missed return so the slot recovers.
 			slot["runtime"] = {}
 			slot["state"] = "reloading"
-			slot["timer_left"] = Data.SMALL_RELOAD_TIME if kind == "small" else float(rt.def.reload_time)
+			var lost_inst: BallInstance = slot.get("instance", null)
+			var lost_mult: float = lost_inst.get_reload_multiplier() if lost_inst != null else 1.0
+			slot["timer_left"] = float(combat.stats.small_reload_time) if kind == "small" else float(rt.def.reload_time) * float(combat.stats.reload_time_mult) * lost_mult
 			slot["timer_total"] = slot["timer_left"]
 			continue
 		var pos2: Vector2 = Vector2(node.position.x, node.position.z)
@@ -296,11 +328,15 @@ func _launch_small(slot_i: int, aim_dir: Vector2, origin: Vector2) -> bool:
 
 func _spawn_ball(kind: String, def: BallDefinition, inst: BallInstance, slot: Dictionary, slot_i: int, aim_dir: Vector2, origin: Vector2) -> Dictionary:
 	var dir: Vector2 = aim_dir.normalized() if aim_dir.length_squared() > 0.0001 else Vector2(0, -1)
+	var spread_deg: float = float(combat.stats.aim_spread_deg)
+	if spread_deg > 0.0:
+		var spread_rad: float = deg_to_rad(spread_deg)
+		dir = dir.rotated(events.random_range(-spread_rad, spread_rad)).normalized()
 	var level: int = inst.level if inst != null else 1
 	var speed_mult: float = inst.get_speed_multiplier() if inst != null else def.speed_mult
 	var speed: float = float(combat.stats.ball_speed) * speed_mult
 	var rt: Dictionary = {
-		"uid": _next_uid(),
+		"uid": inst.uid if inst != null else _next_uid(),
 		"kind": kind,
 		"def": def,
 		"instance": inst,
@@ -313,6 +349,7 @@ func _spawn_ball(kind: String, def: BallDefinition, inst: BallInstance, slot: Di
 		"finished": false,
 		"dir": dir,
 		"fired_at": clock,
+		"effect_state": {},
 	}
 	var ball = BallScene.instantiate()
 	ball.configure(self, rt)
@@ -379,7 +416,7 @@ func resolve_enemy_contact(ball_node, enemy, normal: Vector2, hit_xz: Vector2) -
 	var level: int = int(rt.get("level", 1))
 	var stats = combat.stats
 	var dir: Vector2 = ball_node.vel.normalized() if ball_node.vel.length_squared() > 0.0001 else -normal
-	var mult: float = inst.get_damage_multiplier() if inst != null else def.damage_multiplier_for(level)
+	var mult: float = _damage_mult_for(rt, def, inst, level)
 	var info: Dictionary = events.make_damage({
 		"source": def.id,
 		"source_uid": rt.uid,
@@ -392,10 +429,10 @@ func resolve_enemy_contact(ball_node, enemy, normal: Vector2, hit_xz: Vector2) -
 		"origin": Vector2(ball_node.position.x, ball_node.position.z),
 		"crit_chance": float(stats.crit_chance),
 	})
+	# Effect components may modify the incoming DamageInfo (e.g. Ricochet Rune).
+	events.apply_hit_modifiers(rt, enemy, info)
 	var enemy_pos_before := Vector3(float(enemy.position.x), float(enemy.bar_height), float(enemy.position.z))
 	var applied: float = float(enemy.take_damage_info(info))
-	if enemy != null and is_instance_valid(enemy) and not bool(enemy.is_dead) and info.is_critical:
-		pass  # (future crit riders hook here)
 	var pop_color: Color = def.color.lightened(0.18)
 	var pop_text: String = str(int(round(applied))) + ("!" if bool(info.is_critical) else "")
 	_float(Vector3(enemy_pos_before.x, float(enemy.bar_height) * 0.9 + 0.15, enemy_pos_before.z), pop_text, Color("#ffe06a") if bool(info.is_critical) else pop_color, 2, 0.62)
@@ -409,10 +446,12 @@ func resolve_enemy_contact(ball_node, enemy, normal: Vector2, hit_xz: Vector2) -
 		"applied_damage": applied,
 		"hit_position": Vector3(hit_xz.x, 0.78, hit_xz.y),
 		"normal": normal,
+		"direct": true,
+		"splash": false,
 	}))
 
 	if def.consume_on_hit:
-		_detonate(rt, enemy, hit_xz, dir)
+		# Generic consume + cooldown only; BombEffect (on_ball_hit_enemy) owns the AoE.
 		_consume_ball(rt, hit_xz)
 		return "consumed"
 	if bool(stats.pierce_enemies):
@@ -420,47 +459,65 @@ func resolve_enemy_contact(ball_node, enemy, normal: Vector2, hit_xz: Vector2) -
 	return "bounce"
 
 
-func _detonate(rt: Dictionary, primary_enemy, hit_xz: Vector2, dir: Vector2) -> void:
-	var def: BallDefinition = rt.def
-	if def.explosion_radius <= 0.0 or def.explosion_damage_mult <= 0.0:
-		return
-	var inst: BallInstance = rt.get("instance", null)
-	var level: int = int(rt.get("level", 1))
+func _damage_mult_for(rt: Dictionary, def: BallDefinition, inst: BallInstance, level: int) -> float:
 	var stats = combat.stats
-	var base_mult: float = inst.get_damage_multiplier() if inst != null else def.damage_multiplier_for(level)
-	var radius: float = def.explosion_radius * (1.0 + float(level - 1) * 0.08)
-	Fx.ring_pulse(combat.effects_root, Vector3(hit_xz.x, 0.06, hit_xz.y), def.ring_color, radius, 0.38, 0.2, 0.9)
-	Fx.glow_flash(combat.effects_root, Vector3(hit_xz.x, 0.95, hit_xz.y), def.color, 2.0, 0.24, 0.4, 1.0, true)
-	Fx.burst(combat.effects_root, Vector3(hit_xz.x, 0.8, hit_xz.y), def.color.lightened(0.15), 12, 3.2, 0.3, 0.4, -3.0, "spark")
-	Fx.light_flash(combat.effects_root, Vector3(hit_xz.x, 0.5, hit_xz.y), def.light_color, 2.4, 5.0, 0.24)
-	combat._sfx("kill_big", 1.28)
-	for other in combat.get_enemies().duplicate():
-		if other == null or not is_instance_valid(other) or other.is_dead or other == primary_enemy:
-			continue
-		var op := Vector2(float(other.position.x), float(other.position.z))
-		var d: float = op.distance_to(hit_xz)
-		if d > radius + float(other.radius) * 0.4:
-			continue
-		var odir: Vector2 = (op - hit_xz).normalized() if d > 0.01 else dir
-		var info: Dictionary = events.make_damage({
-			"source": def.id + "_burst",
-			"source_uid": rt.uid,
-			"base_damage": float(stats.base_damage),
-			"multiplier": base_mult * def.explosion_damage_mult,
-			"is_critical": false,
-			"tags": ["ball", "special", "bomb", "aoe"],
-			"status_effects": [],
-			"aoe_radius": radius,
-			"knockback": odir * (def.knockback * 0.65),
-			"origin": hit_xz,
-		})
-		var sdmg: float = float(other.take_damage_info(info))
-		_float(Vector3(float(other.position.x), float(other.bar_height) * 0.82 + 0.15, float(other.position.z)), str(int(round(sdmg))), Color("#ffb06a"), 2, 0.5)
-		Fx.burst(combat.effects_root, Vector3(op.x, 0.85, op.y), def.color, 5, 2.2, 0.26, 0.35, -2.0, "spark")
-		events.trigger("on_ball_hit_enemy", _payload(rt, str(rt.kind), {
-			"enemy": other, "damage_info": info, "applied_damage": sdmg,
-			"hit_position": Vector3(op.x, 0.78, op.y), "normal": odir, "splash": true,
-		}))
+	var kind: String = str(rt.get("kind", ""))
+	if inst != null:
+		return inst.get_damage_multiplier()
+	if kind == "small" or kind == "temp":
+		return def.damage_mult * float(stats.small_ball_damage_mult)
+	return def.damage_multiplier_for(level)
+
+
+## Spawn a temporary Brood ball at a world XZ point. Capped by EFFECT_PARAMS["brood"].cap.
+func spawn_temp_ball(origin: Vector2, dir: Vector2, owner_uid: int = -1) -> bool:
+	if combat == null or str(combat.state) != "playing":
+		return false
+	var cap: int = int(Data.EFFECT_PARAMS["brood"].get("cap", 6))
+	# Drop dead entries first so the cap counts only live temporary balls.
+	for i in range(temp_balls.size() - 1, -1, -1):
+		var rt0: Dictionary = temp_balls[i]
+		var n0 = rt0.get("node", null)
+		if n0 == null or not is_instance_valid(n0) or bool(rt0.get("finished", false)):
+			temp_balls.remove_at(i)
+	if temp_balls.size() >= cap:
+		return false
+	if total_active_count() >= Data.MAX_ACTIVE_BALLS + cap:
+		return false
+	var def: BallDefinition = Data.ball(Data.SMALL_BALL_ID)
+	var bonus: Dictionary = Data.EFFECT_PARAMS["brood"]
+	var dir2: Vector2 = dir.normalized() if dir.length_squared() > 0.0001 else Vector2(0, -1)
+	var speed: float = float(combat.stats.ball_speed) * float(bonus.get("speed_mult", 1.05))
+	var rt: Dictionary = {
+		"uid": _next_uid(),
+		"kind": "temp",
+		"def": def,
+		"instance": null,
+		"slot": {},
+		"slot_index": -1,
+		"level": 1,
+		"armed": false,
+		"hit_cd": {},
+		"node": null,
+		"finished": false,
+		"dir": dir2,
+		"fired_at": clock,
+		"effect_state": {},
+		"temp": true,
+		"owner_uid": owner_uid,
+	}
+	var ball = BallScene.instantiate()
+	ball.configure(self, rt)
+	combat.balls_root.add_child(ball)
+	ball.launch(origin, dir2, speed)
+	rt["node"] = ball
+	temp_balls.append(rt)
+	total_fired += 1
+	var fx_pos := Vector3(origin.x + dir2.x * 0.25, 1.1, origin.y + dir2.y * 0.25)
+	Fx.glow_flash(combat.effects_root, fx_pos, Color("#ff8fe0"), 1.25, 0.22, 0.38, 1.0, true)
+	Fx.burst(combat.effects_root, fx_pos, Color("#ff5ccf"), 7, 2.3, 0.28, 0.32, -2.4, "spark")
+	combat._sfx("launch", 1.32)
+	return true
 
 
 func on_wall_bounce(ball_node, pos2: Vector2, normal: Vector2) -> void:
@@ -516,7 +573,9 @@ func _finish_lost(slot: Dictionary, kind: String, rt: Dictionary, pos2: Vector2)
 	_free_runtime_node(rt)
 	slot["runtime"] = {}
 	slot["state"] = "reloading"
-	var reload: float = Data.SMALL_RELOAD_TIME if kind == "small" else maxf(0.05, def.reload_time)
+	var lost_inst2: BallInstance = rt.get("instance", null)
+	var lost_mult2: float = lost_inst2.get_reload_multiplier() if lost_inst2 != null else 1.0
+	var reload: float = float(combat.stats.small_reload_time) if kind == "small" else maxf(0.05, def.reload_time * float(combat.stats.reload_time_mult) * lost_mult2)
 	slot["timer_left"] = reload
 	slot["timer_total"] = reload
 	misses += 1
@@ -536,7 +595,9 @@ func _consume_ball(rt: Dictionary, pos2: Vector2) -> void:
 	_free_runtime_node(rt)
 	slot["runtime"] = {}
 	slot["state"] = "cooldown"
-	var cd: float = maxf(0.05, def.special_cooldown)
+	var used_inst: BallInstance = rt.get("instance", null)
+	var cd_mult: float = used_inst.get_reload_multiplier() if used_inst != null else 1.0
+	var cd: float = maxf(0.05, def.special_cooldown * cd_mult)
 	slot["timer_left"] = cd
 	slot["timer_total"] = cd
 	slot["ready_since"] = clock
@@ -552,7 +613,8 @@ func _float(world_pos: Vector3, text: String, color: Color, scale: int = 2, dura
 # Aim preview + HUD views
 # ---------------------------------------------------------------------------
 func get_wall_limit(radius: float = 0.36) -> float:
-	return float(combat.LANE_HALF_WIDTH) - Data.BALL_WALL_INSET - radius
+	var half_lane: float = float(combat.get_lane_half_width()) if combat != null and combat.has_method("get_lane_half_width") else float(combat.LANE_HALF_WIDTH)
+	return half_lane - Data.BALL_WALL_INSET - radius
 
 
 func get_top_limit(radius: float = 0.36) -> float:
@@ -638,6 +700,9 @@ func get_hud_slots() -> Array:
 			"flash": float(slot.get("flash", 0.0)),
 			"level": inst.level,
 			"kind": def.id,
+			"evolved": inst.evolved,
+			"fusion": def.is_fusion,
+			"display_name": inst.display_name(),
 		})
 	return out
 

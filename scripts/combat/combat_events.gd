@@ -14,10 +14,32 @@ const EVENTS := [
 	"on_enemy_killed",
 	"on_player_damaged",
 	"on_level_up",
+	"on_upgrade_chosen",
+	"on_xp_collected",
+	"on_brood_spawned",
+	"on_run_started",
+	"on_wave_started",
+	"on_wave_cleared",
+	"on_enemy_spawned",
+	"on_enemy_summon",
+	"on_enemy_split",
+	"on_enemy_attack",
+	"on_enemy_projectile_fired",
+	"on_enemy_projectile_hit",
+	"on_boss_phase_changed",
+	"on_ball_fused",
+	"on_ball_fissioned",
+	"on_ball_evolved",
+	"on_gold_collected",
+	"on_material_collected",
+	"on_heal_collected",
+	"on_run_settled",
+	"on_meta_purchased",
 ]
 
 var _rng := RandomNumberGenerator.new()
 var _handlers: Dictionary = {}
+var _components: Array = []
 var allow_random_crits: bool = true
 
 
@@ -37,21 +59,67 @@ func unregister(event_id: String, key: String) -> void:
 		_handlers[event_id].erase(key)
 
 
+func clear_components() -> void:
+	_components.clear()
+
+
+func add_component(component) -> void:
+	if component != null:
+		_components.append(component)
+
+
+func component_count() -> int:
+	return _components.size()
+
+
+func chance(probability: float) -> bool:
+	return _rng.randf() < clampf(probability, 0.0, 1.0)
+
+
+func random_range(from: float, to: float) -> float:
+	return _rng.randf_range(from, to)
+
+
+func random_int(from: int, to: int) -> int:
+	return _rng.randi_range(from, to)
+
+
+## Called by BallPool before applying a direct ball hit: components may adjust info.multiplier.
+func apply_hit_modifiers(runtime: Dictionary, enemy, info: Dictionary) -> void:
+	for comp in _components:
+		if comp != null:
+			comp.before_direct_hit(runtime, enemy, info)
+
+
+## Called by Enemy for each status while it is active.
+func tick_status(enemy, status_id: String, status: Dictionary, delta: float) -> void:
+	for comp in _components.duplicate():
+		if comp != null:
+			comp.on_status_tick(enemy, status_id, status, delta)
+
+
 func trigger(event_id: String, payload: Dictionary = {}) -> void:
 	var data: Dictionary = payload.duplicate(false)
 	data["event_id"] = event_id
 	triggered.emit(event_id, data)
 	if not _handlers.has(event_id):
-		return
-	var handlers: Dictionary = _handlers[event_id].duplicate()
-	for key in handlers.keys():
-		var cb = handlers[key]
-		if cb is Callable and cb.is_valid():
-			var arg_count: int = cb.get_argument_count()
-			if arg_count >= 1:
-				cb.call(data)
-			else:
-				cb.call()
+		# still dispatch to components below
+		pass
+	else:
+		var handlers: Dictionary = _handlers[event_id].duplicate()
+		for key in handlers.keys():
+			var cb = handlers[key]
+			if cb is Callable and cb.is_valid():
+				var arg_count: int = cb.get_argument_count()
+				if arg_count >= 1:
+					cb.call(data)
+				else:
+					cb.call()
+	for comp in _components.duplicate():
+		if comp == null:
+			continue
+		if comp.handles_event(event_id, data):
+			comp.on_event(event_id, data)
 
 
 ## Unified DamageInfo builder. Required fields:
