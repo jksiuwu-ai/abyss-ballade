@@ -1,5 +1,9 @@
 # 敵人多邊形底座、瞄準預覽反彈、玩家體型 -30%（2026-12-25）
 
+> **後續更新（2026-12-26）**：底座多邊形機制已搬入 `EnemyRig25D`（`scripts/combat/enemy_rig/enemy_rig.gd`），
+> 11 個敵人全部換成獨立物種 2D 分層 Polygon2D rig；`enemy_poly_visual.gd` / `qa_enemy_poly.gd` 已刪除。
+> 底座形狀、64 條反彈邊、數值完全不變。見 `docs/reference/enemy_rig_report.md`。
+
 狀態：**已完成，未 commit**。所有 11 種敵人（9 種 regular + 2 種 mini-boss）都有獨一無二嘅凸多邊形底座，波會按底座真實邊法線反彈，瞄準預覽虛線亦會喺底座斜邊反彈；玩家視覺體型縮 30%，`catch_radius` 等玩法數值不變。
 
 ## 1. 底座形狀分配（全部唔同）

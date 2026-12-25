@@ -72,8 +72,52 @@ const THEMES := [
 ]
 
 
+## Anime-background floor palettes (one per scroll tile variant; index 5 reused by the fixed arena).
+const FLOOR_THEMES := [
+	{ # Sunken Garden
+		"base": Color("#6f9784"), "light": Color("#cfe8cd"), "shadow": Color("#355a55"), "seam": Color("#152728"),
+		"inlay": Color("#f6c95c"), "accent": Color("#55e0c4"), "moss": Color("#3f8f62"),
+		"runner_base": Color("#275e57"), "runner_light": Color("#ffe0aa"), "runner_shadow": Color("#123234"), "gloss": 0.5,
+	},
+	{ # Ember Forge
+		"base": Color("#a56a4d"), "light": Color("#ffc890"), "shadow": Color("#5a2f2c"), "seam": Color("#271415"),
+		"inlay": Color("#ffd15c"), "accent": Color("#ff7e3e"), "moss": Color("#8a7038"),
+		"runner_base": Color("#6a2823"), "runner_light": Color("#ffc57a"), "runner_shadow": Color("#321318"), "gloss": 0.46,
+	},
+	{ # Astral Shrine
+		"base": Color("#6c66a8"), "light": Color("#d8c6ff"), "shadow": Color("#3c3472"), "seam": Color("#191532"),
+		"inlay": Color("#ffd27a"), "accent": Color("#b58cff"), "moss": Color("#5a4c96"),
+		"runner_base": Color("#2f2770"), "runner_light": Color("#f2ccff"), "runner_shadow": Color("#141040"), "gloss": 0.56,
+	},
+	{ # Bone Colonnade
+		"base": Color("#b09e84"), "light": Color("#f5e4c4"), "shadow": Color("#6a5b56"), "seam": Color("#2a2426"),
+		"inlay": Color("#f2b95e"), "accent": Color("#52d5b3"), "moss": Color("#4f8f6e"),
+		"runner_base": Color("#2c5a54"), "runner_light": Color("#ffe2ac"), "runner_shadow": Color("#173032"), "gloss": 0.44,
+	},
+	{ # Crystal Grotto
+		"base": Color("#5f82aa"), "light": Color("#c2eaff"), "shadow": Color("#344e78"), "seam": Color("#132036"),
+		"inlay": Color("#86f1ff"), "accent": Color("#ff7ad9"), "moss": Color("#4c62a2"),
+		"runner_base": Color("#1d3468"), "runner_light": Color("#b8f2ff"), "runner_shadow": Color("#0c1734"), "gloss": 0.6,
+	},
+	{ # Royal Processional
+		"base": Color("#a48c7b"), "light": Color("#ffe3ba"), "shadow": Color("#5c464f"), "seam": Color("#261820"),
+		"inlay": Color("#ffd35a"), "accent": Color("#ff6f5c"), "moss": Color("#557f61"),
+		"runner_base": Color("#6e2233"), "runner_light": Color("#ffbe98"), "runner_shadow": Color("#30101c"), "gloss": 0.54,
+	},
+	{ # Fungal Terrace
+		"base": Color("#839274"), "light": Color("#dfe9b4"), "shadow": Color("#4a574a"), "seam": Color("#1c2622"),
+		"inlay": Color("#ffc85a"), "accent": Color("#c47fe0"), "moss": Color("#5b8f42"),
+		"runner_base": Color("#3e315c"), "runner_light": Color("#ffc4ea"), "runner_shadow": Color("#1a1430"), "gloss": 0.46,
+	},
+]
+
+
 static func theme_for(variant: int) -> Dictionary:
 	return THEMES[((variant % THEMES.size()) + THEMES.size()) % THEMES.size()]
+
+
+static func floor_theme_for(variant: int) -> Dictionary:
+	return FLOOR_THEMES[((variant % FLOOR_THEMES.size()) + FLOOR_THEMES.size()) % FLOOR_THEMES.size()]
 
 
 static func shade(col: Color, amount: float) -> Color:
@@ -162,7 +206,7 @@ static func box(st: SurfaceTool, center: Vector3, size: Vector3, rot_deg: Vector
 
 
 ## Chamfered (beveled) box: 6 inset faces + 12 edge bevels + 8 corner triangles (44 tris).
-static func chamfered_box(st: SurfaceTool, center: Vector3, size: Vector3, rot_deg: Vector3, col: Color, bevel: float = 0.07, top_col: Color = Color(0, 0, 0, 0)) -> void:
+static func chamfered_box(st: SurfaceTool, center: Vector3, size: Vector3, rot_deg: Vector3, col: Color, bevel: float = 0.07, top_col: Color = Color(0, 0, 0, 0), panel_detail: bool = true) -> void:
 	var basis := Basis.from_euler(rot_deg * (PI / 180.0))
 	var h: Vector3 = size * 0.5
 	var b: float = minf(bevel, minf(h.x, minf(h.y, h.z)) * 0.42)
@@ -180,12 +224,20 @@ static func chamfered_box(st: SurfaceTool, center: Vector3, size: Vector3, rot_d
 	var ny: Array[Vector3] = [Vector3(-(hx - b), -hy, hz - b), Vector3(-(hx - b), -hy, -(hz - b)), Vector3(hx - b, -hy, -(hz - b)), Vector3(hx - b, -hy, hz - b)]
 	var pz: Array[Vector3] = [Vector3(-(hx - b), -(hy - b), hz), Vector3(hx - b, -(hy - b), hz), Vector3(hx - b, hy - b, hz), Vector3(-(hx - b), hy - b, hz)]
 	var nz: Array[Vector3] = [Vector3(hx - b, -(hy - b), -hz), Vector3(-(hx - b), -(hy - b), -hz), Vector3(-(hx - b), hy - b, -hz), Vector3(hx - b, hy - b, -hz)]
-	_emit_local_quad(st, center, basis, px, Vector3(1, 0, 0), face_col(col, Vector3(1, 0, 0)))
-	_emit_local_quad(st, center, basis, nx, Vector3(-1, 0, 0), face_col(col, Vector3(-1, 0, 0)))
-	_emit_local_quad(st, center, basis, py, Vector3(0, 1, 0), face_col(bc, Vector3(0, 1, 0)))
-	_emit_local_quad(st, center, basis, ny, Vector3(0, -1, 0), face_col(col, Vector3(0, -1, 0)))
-	_emit_local_quad(st, center, basis, pz, Vector3(0, 0, 1), face_col(col, Vector3(0, 0, 1)))
-	_emit_local_quad(st, center, basis, nz, Vector3(0, 0, -1), face_col(col, Vector3(0, 0, -1)))
+	if panel_detail:
+		_emit_face_panel(st, center, basis, px, Vector3(1, 0, 0), face_col(col, Vector3(1, 0, 0)), b * 0.20)
+		_emit_face_panel(st, center, basis, nx, Vector3(-1, 0, 0), face_col(col, Vector3(-1, 0, 0)), b * 0.20)
+		_emit_face_panel(st, center, basis, py, Vector3(0, 1, 0), face_col(bc, Vector3(0, 1, 0)), b * 0.20)
+		_emit_face_panel(st, center, basis, ny, Vector3(0, -1, 0), face_col(col, Vector3(0, -1, 0)), b * 0.20)
+		_emit_face_panel(st, center, basis, pz, Vector3(0, 0, 1), face_col(col, Vector3(0, 0, 1)), b * 0.20)
+		_emit_face_panel(st, center, basis, nz, Vector3(0, 0, -1), face_col(col, Vector3(0, 0, -1)), b * 0.20)
+	else:
+		_emit_local_quad(st, center, basis, px, Vector3(1, 0, 0), face_col(col, Vector3(1, 0, 0)))
+		_emit_local_quad(st, center, basis, nx, Vector3(-1, 0, 0), face_col(col, Vector3(-1, 0, 0)))
+		_emit_local_quad(st, center, basis, py, Vector3(0, 1, 0), face_col(bc, Vector3(0, 1, 0)))
+		_emit_local_quad(st, center, basis, ny, Vector3(0, -1, 0), face_col(col, Vector3(0, -1, 0)))
+		_emit_local_quad(st, center, basis, pz, Vector3(0, 0, 1), face_col(col, Vector3(0, 0, 1)))
+		_emit_local_quad(st, center, basis, nz, Vector3(0, 0, -1), face_col(col, Vector3(0, 0, -1)))
 	# 12 edge bevels (4 along each axis)
 	for sa in [-1.0, 1.0]:
 		for sb in [-1.0, 1.0]:
@@ -226,6 +278,25 @@ static func chamfered_box(st: SurfaceTool, center: Vector3, size: Vector3, rot_d
 				_tri(st, center + basis * p_x, center + basis * p_y, center + basis * p_z, basis * cn, face_col(col, cn), face_col(col, cn), face_col(col, cn))
 
 
+static func _emit_face_panel(st: SurfaceTool, center: Vector3, basis: Basis, pts: Array, n_local: Vector3, col: Color, raise_d: float) -> void:
+	# Replaces a flat face by a raised inner panel + 4 sloped border quads (+8 triangles per face).
+	var p0: Vector3 = pts[0] as Vector3
+	var p1: Vector3 = pts[1] as Vector3
+	var p2: Vector3 = pts[2] as Vector3
+	var p3: Vector3 = pts[3] as Vector3
+	var fc: Vector3 = (p0 + p1 + p2 + p3) * 0.25
+	var q0: Vector3 = fc.lerp(p0, 0.72) + n_local * raise_d
+	var q1: Vector3 = fc.lerp(p1, 0.72) + n_local * raise_d
+	var q2: Vector3 = fc.lerp(p2, 0.72) + n_local * raise_d
+	var q3: Vector3 = fc.lerp(p3, 0.72) + n_local * raise_d
+	var edge_col: Color = shade(col, 0.88)
+	_emit_local_quad_arr(st, center, basis, [p0, p1, q1, q0], n_local, edge_col)
+	_emit_local_quad_arr(st, center, basis, [p1, p2, q2, q1], n_local, edge_col)
+	_emit_local_quad_arr(st, center, basis, [p2, p3, q3, q2], n_local, edge_col)
+	_emit_local_quad_arr(st, center, basis, [p3, p0, q0, q3], n_local, edge_col)
+	_emit_local_quad_arr(st, center, basis, [q0, q1, q2, q3], n_local, shade(col, 1.06))
+
+
 static func _emit_local_quad(st: SurfaceTool, center: Vector3, basis: Basis, pts: Array, n_local: Vector3, col: Color) -> void:
 	_emit_local_quad_arr(st, center, basis, pts, n_local, col)
 
@@ -240,9 +311,11 @@ static func _emit_local_quad_arr(st: SurfaceTool, center: Vector3, basis: Basis,
 
 
 ## Extruded n-gon prism with optional flute stripes and top highlight.
-static func prism(st: SurfaceTool, base: Vector3, r0: float, r1: float, h: float, sides: int, rot_deg: Vector3, col: Color, top_col: Color = Color(0, 0, 0, 0), stripe: bool = false, caps: bool = true) -> void:
+static func prism(st: SurfaceTool, base: Vector3, r0: float, r1: float, h: float, sides: int, rot_deg: Vector3, col: Color, top_col: Color = Color(0, 0, 0, 0), stripe: bool = false, caps: bool = true, auto_detail: bool = true) -> void:
 	var basis := Basis.from_euler(rot_deg * (PI / 180.0))
 	var n: int = maxi(3, sides)
+	if auto_detail and sides >= 5:
+		n = int(ceil(float(sides) * 1.5))  # +50% detail on curved/round prisms (4-sided keep square)
 	var bot: Array[Vector3] = []
 	var top: Array[Vector3] = []
 	for i in n:
@@ -273,7 +346,7 @@ static func prism(st: SurfaceTool, base: Vector3, r0: float, r1: float, h: float
 ## Double-terminated faceted crystal (6 sides by default) with tip highlight.
 static func crystal(st: SurfaceTool, base: Vector3, height: float, radius: float, sides: int, rot_deg: Vector3, col: Color, col_hi: Color) -> void:
 	var basis := Basis.from_euler(rot_deg * (PI / 180.0))
-	var n: int = maxi(4, sides)
+	var n: int = maxi(4, int(ceil(float(sides) * 1.5)))
 	var r0: float = radius * 0.30
 	var r1: float = radius
 	var r2: float = radius * 0.80
@@ -323,25 +396,31 @@ static func crystal_cluster(st: SurfaceTool, base: Vector3, scl: float, col: Col
 static func column(st: SurfaceTool, base: Vector3, height: float, radius: float, col: Color, hi: Color, dark: Color, sides: int = 10, broken: bool = false, rng: RandomNumberGenerator = null, tilt_deg: Vector3 = Vector3.ZERO) -> void:
 	var b: float = base.y
 	var h: float = height
+	var shaft_sides: int = maxi(5, sides)
 	chamfered_box(st, Vector3(base.x, b + 0.11, base.z), Vector3(radius * 2.9, 0.22, radius * 2.9), Vector3.ZERO, dark, 0.05)
 	chamfered_box(st, Vector3(base.x, b + 0.31, base.z), Vector3(radius * 2.35, 0.18, radius * 2.35), Vector3.ZERO, col, 0.045, hi)
 	prism(st, Vector3(base.x, b + 0.40, base.z), radius * 1.28, radius * 1.05, 0.20, 12, Vector3.ZERO, shade(col, 0.95), hi, false)
 	var shaft_top: float = 0.60 + h
-	prism(st, Vector3(base.x, b + 0.60, base.z), radius * 1.02, radius * 0.90, h, sides, Vector3(tilt_deg.x, 0.0, tilt_deg.z), col, hi, true)
+	# shaft in two stacked drums for extra silhouette detail
+	var h_a: float = h * 0.52
+	var h_b: float = h - h_a
+	prism(st, Vector3(base.x, b + 0.60, base.z), radius * 1.02, radius * 0.95, h_a, shaft_sides, Vector3(tilt_deg.x, 0.0, tilt_deg.z), col, hi, true, false)
+	prism(st, Vector3(base.x, b + 0.60 + h_a, base.z), radius * 0.97, radius * 0.90, h_b, shaft_sides, Vector3(tilt_deg.x, 0.0, tilt_deg.z), shade(col, 0.97), hi, true)
+	prism(st, Vector3(base.x, b + 0.60 + h_a, base.z), radius * 1.01, radius * 1.01, 0.08, 12, Vector3.ZERO, hi, shade(hi, 1.05))
 	prism(st, Vector3(base.x, b + 0.60 + h, base.z), radius * 1.05, radius * 1.10, 0.18, 12, Vector3.ZERO, hi, shade(hi, 1.05))
 	chamfered_box(st, Vector3(base.x, b + shaft_top + 0.23, base.z), Vector3(radius * 2.3, 0.26, radius * 2.3), Vector3.ZERO, col, 0.05, hi)
 	if broken:
 		var r: RandomNumberGenerator = rng if rng != null else RandomNumberGenerator.new()
 		if rng == null:
 			r.seed = 1234
-		for i in 4:
-			var ang: float = TAU * float(i) / 4.0 + r.randf_range(-0.2, 0.2)
-			prism(st, Vector3(base.x + cos(ang) * radius * 0.45, b + shaft_top + 0.36, base.z + sin(ang) * radius * 0.45), radius * 0.36, radius * 0.05, r.randf_range(0.25, 0.7), 5, Vector3(r.randf_range(-18, 18), rad_to_deg(ang), r.randf_range(-18, 18)), mix(dark, col, 0.45), hi, false)
+		for i in 6:
+			var ang: float = TAU * float(i) / 6.0 + r.randf_range(-0.2, 0.2)
+			prism(st, Vector3(base.x + cos(ang) * radius * 0.45, b + shaft_top + 0.36, base.z + sin(ang) * radius * 0.45), radius * 0.32, radius * 0.05, r.randf_range(0.25, 0.7), 5, Vector3(r.randf_range(-18, 18), rad_to_deg(ang), r.randf_range(-18, 18)), mix(dark, col, 0.45), hi, false)
 
 
 ## Curved segmented arch (voussoirs) in a YZ plane at x = side * x_abs.
 static func arch_yz(st: SurfaceTool, side: float, x_abs: float, z_center: float, half_span: float, rise: float, y0: float, depth: float, thick: float, col: Color, hi: Color, key_col: Color, segs: int = 9, skip_from: int = -1, skip_to: int = -1) -> void:
-	var n: int = maxi(4, segs)
+	var n: int = maxi(4, int(ceil(float(segs) * 1.5)))
 	var pts: Array[Vector3] = []
 	for i in n + 1:
 		var a: float = PI * float(i) / float(n)
@@ -391,7 +470,7 @@ static func beam(st: SurfaceTool, p0: Vector3, p1: Vector3, thick: float, depth:
 
 
 ## Hipped layered roof with upturned corner tips (pagoda / citadel flavour).
-static func roof(st: SurfaceTool, center: Vector3, width: float, depth: float, height: float, col: Color, hi: Color, trim: Color, tiers: int = 2, rot_y_deg: float = 0.0) -> void:
+static func roof(st: SurfaceTool, center: Vector3, width: float, depth: float, height: float, col: Color, hi: Color, trim: Color, tiers: int = 2, rot_y_deg: float = 0.0, detail_rafters: bool = true) -> void:
 	var tiers_n: int = maxi(1, tiers)
 	var cur_w: float = width
 	var cur_d: float = depth
@@ -411,6 +490,24 @@ static func roof(st: SurfaceTool, center: Vector3, width: float, depth: float, h
 				var cw: Vector3 = Vector3(center.x, y + 0.10, center.z) + basis * Vector3(sx * cur_w * 0.52, 0.0, sz * cur_d * 0.52)
 				var ct: Vector3 = Vector3(center.x, y + 0.34, center.z) + basis * Vector3(sx * cur_w * 0.64, 0.0, sz * cur_d * 0.64)
 				beam(st, cw, ct, 0.07, 0.07, trim, Vector3(0, 1, 0))
+		# mid-eave rafter tails + under-eave brackets (extra faceting under every roof tier)
+		if detail_rafters:
+			for side_i in 4:
+				var rr: float = 0.5 if side_i < 2 else -0.5
+				var along: float = 0.30 if side_i % 2 == 0 else -0.30
+				var mid_pt: Vector3
+				var bsize: Vector3
+				if side_i < 2:
+					mid_pt = basis * Vector3(rr * cur_w * 1.10, 0.0, along * cur_d) + Vector3(center.x, y + 0.03, center.z)
+					bsize = Vector3(0.15, 0.09, 0.16)
+				else:
+					mid_pt = basis * Vector3(along * cur_w, 0.0, rr * cur_d * 1.10) + Vector3(center.x, y + 0.03, center.z)
+					bsize = Vector3(0.16, 0.09, 0.15)
+				box(st, mid_pt, bsize, Vector3(0.0, rot_y_deg, 0.0), shade(trim, 0.84), trim)
+			for sx2 in [-1.0, 1.0]:
+				for sz2 in [-1.0, 1.0]:
+					var br_pt: Vector3 = Vector3(center.x, y - 0.07, center.z) + basis * Vector3(sx2 * cur_w * 0.32, 0.0, sz2 * cur_d * 0.32)
+					box(st, br_pt, Vector3(0.10, 0.15, 0.10), Vector3(0.0, rot_y_deg, 0.0), shade(col, 0.70), hi)
 		y += th * 0.84
 		cur_w *= 0.72
 		cur_d *= 0.72
@@ -695,47 +792,34 @@ static func hero_fungal_grove(st: SurfaceTool, side: float, hz: float, b: float,
 ## Low-relief lane inlays: border bands, medallions, rune seams, central mosaic.
 ## Keeps all geometry <= 0.035 high so balls/enemies/aim preview stay readable.
 static func floor_inlays(st: SurfaceTool, theme: Dictionary, variant: int, half_len: float) -> void:
-	var gold: Color = theme.trim
-	var hi: Color = theme.stone_hi
-	var rune: Color = theme.rune
-	var deep: Color = theme.stone_dk
-	# lane-side colour bands
-	for side in [-1.0, 1.0]:
-		var sx: float = float(side)
-		box(st, Vector3(sx * 6.36, 0.016, 0.0), Vector3(0.16, 0.032, half_len * 2.0 - 0.2), Vector3.ZERO, deep, hi)
-		box(st, Vector3(sx * 6.22, 0.018, 0.0), Vector3(0.06, 0.036, half_len * 2.0 - 0.9), Vector3.ZERO, gold, gold)
-		# periodic diamond rune plates along the border
-		for k in 3:
-			var zz: float = -half_len + 1.55 + float(k) * (half_len * 2.0 - 3.1) / 2.0
-			var zoff: float = 0.0 if variant % 2 == 0 else 0.42
-			prism(st, Vector3(sx * 5.92, 0.012, clampf(zz + zoff + float(variant % 3 - 1) * 0.3, -half_len + 0.8, half_len - 0.8)), 0.20, 0.20, 0.022, 4, Vector3(0, 45, 0), rune, hi, false)
-	# centre runner mosaic: alternating diamonds + cross bands
-	for k in 3:
-		var zc: float = -half_len + 1.55 + float(k) * (half_len * 2.0 - 3.1) / 2.0
-		var rr: float = 0.52 if (k + variant) % 2 == 0 else 0.40
+	var ft: Dictionary = floor_theme_for(variant)
+	var gold: Color = ft.inlay
+	var hi: Color = (ft.base as Color).lerp(ft.light, 0.55)
+	var rune: Color = ft.accent
+	var deep: Color = (ft.seam as Color).lerp(ft.shadow, 0.5)
+	var dark_band: Color = (ft.runner_base as Color).lerp(ft.shadow, 0.25)
+	var glint: Color = ft.light
+	# (removed: all lane-side trim bands/bars — dark band, gold/accent border lines, border plates,
+	#  wedges, studs, dashed runner-edge seams, full-lane slab-seam lines, glowing ticks)
+	# centre runner mosaic: alternating diamonds + cross bands + inner studs
+	for k in 5:
+		var zc: float = -half_len + 1.0 + float(k) * (half_len * 2.0 - 2.0) / 4.0
+		var rr: float = 0.56 if (k + variant) % 2 == 0 else 0.42
 		prism(st, Vector3(0.0, 0.012, zc), rr, rr, 0.026, 4, Vector3(0, 45, 0), gold if (k + variant) % 2 == 0 else hi, hi, false)
-		prism(st, Vector3(0.0, 0.026, zc), rr * 0.55, rr * 0.55, 0.018, 4, Vector3(0, 45, 0), theme.stone_dk if (k + variant) % 2 == 0 else theme.banner, rune, false)
+		prism(st, Vector3(0.0, 0.026, zc), rr * 0.55, rr * 0.55, 0.018, 4, Vector3(0, 45, 0), deep if (k + variant) % 2 == 0 else dark_band, rune, false)
+		prism(st, Vector3(0.0, 0.034, zc), rr * 0.22, rr * 0.22, 0.014, 4, Vector3(0, 45, 0), glint, hi, false)
 		box(st, Vector3(0.0, 0.014, zc), Vector3(1.66, 0.022, 0.055), Vector3(0, 0, 0), hi, hi)
 		box(st, Vector3(0.0, 0.016, zc), Vector3(0.055, 0.026, 1.22), Vector3(0, 0, 0), hi, hi)
-	# dashed glowing seam down the runner edges
-	for side in [-1.0, 1.0]:
-		for k in 4:
-			var zz: float = -half_len + 1.15 + float(k) * (half_len * 2.0 - 2.3) / 3.0
-			box(st, Vector3(float(side) * 1.42, 0.02, zz), Vector3(0.045, 0.028, 0.34), Vector3.ZERO, rune, hi)
-	# faint slab seams across the whole lane every 2.3u
-	for k in 4:
-		var zz2: float = -half_len + float(k) * 2.3 + 0.35
-		box(st, Vector3(0.0, 0.006, zz2), Vector3(12.3, 0.012, 0.05), Vector3.ZERO, shade(deep, 0.86), deep)
-	# corner wedge plates
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
-			prism(st, Vector3(float(sx) * 5.55, 0.012, float(sz) * (half_len - 0.75)), 0.30, 0.30, 0.024, 3, Vector3(0, 90.0 * float(sx) + 45.0 * float(sz), 0), theme.stone_dk, gold, false)
+	# (removed: dashed runner-edge seams, full-lane dark slab-seam lines, border diamond plates,
+	#  corner wedge plates and small border studs)
 
 
 ## Faceted strata cladding for the lane-facing vertical shelf walls (hides plain box faces).
 static func cliff_facade(st: SurfaceTool, side: float, x_abs: float, y_bottom: float, y_top: float, half_len: float, theme: Dictionary, variant: int, seed_v: int, rows: int = 4, cols: int = 8) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_v * 9973 + 41
+	rows = maxi(2, int(ceil(float(rows) * 1.5)))
+	cols = maxi(3, int(ceil(float(cols) * 1.5)))
 	var palette := [theme.stone_dk, theme.stone, mix(theme.stone, theme.moss, 0.25), mix(theme.stone, theme.stone_hi, 0.35), mix(theme.stone_dk, theme.wood, 0.3)]
 	var h: float = y_top - y_bottom
 	var row_h: float = h / float(rows)
@@ -796,18 +880,18 @@ static func far_citadel(st: SurfaceTool, side: float, theme: Dictionary, variant
 		var col: Color = mix(stone, theme.stone, rng.randf_range(0.0, 0.55))
 		if k == 1:
 			col = shade(col, 0.80)
-		# multi-tier tower: octagonal shaft, flared tiers, pagoda roofs
-		prism(st, Vector3(side * x_abs, -0.8, zz), br, br * 0.80, bh * 0.46, 8, Vector3(0, rng.randf_range(0, 360), 0), col, hi, true)
-		chamfered_box(st, Vector3(side * x_abs, -0.8 + bh * 0.46, zz), Vector3(br * 2.0, 0.26, br * 2.0), Vector3.ZERO, trim, 0.08, hi)
-		prism(st, Vector3(side * x_abs, -0.8 + bh * 0.48, zz), br * 0.84, br * 0.55, bh * 0.34, 8, Vector3(0, 22.0, 0), col, hi, true)
-		roof(st, Vector3(side * x_abs, -0.8 + bh * 0.82, zz), br * 1.7, br * 1.7, bh * 0.22, roofc, rooff, trim, 2, 0.0)
+		# multi-tier tower: octagonal shaft, flared tiers, pagoda roofs (far layer keeps lighter detail)
+		prism(st, Vector3(side * x_abs, -0.8, zz), br, br * 0.80, bh * 0.46, 8, Vector3(0, rng.randf_range(0, 360), 0), col, hi, true, true, false)
+		chamfered_box(st, Vector3(side * x_abs, -0.8 + bh * 0.46, zz), Vector3(br * 2.0, 0.26, br * 2.0), Vector3.ZERO, trim, 0.08, hi, false)
+		prism(st, Vector3(side * x_abs, -0.8 + bh * 0.48, zz), br * 0.84, br * 0.55, bh * 0.34, 8, Vector3(0, 22.0, 0), col, hi, true, true, false)
+		roof(st, Vector3(side * x_abs, -0.8 + bh * 0.82, zz), br * 1.7, br * 1.7, bh * 0.22, roofc, rooff, trim, 2, 0.0, false)
 		# buttress wings & flying bridge
 		var bx: float = x_abs - 2.5
-		prism(st, Vector3(side * bx, -0.8, zz + rng.randf_range(-1.6, 1.6)), br * 0.5, br * 0.28, bh * 0.46, 6, Vector3(0, rng.randf_range(0, 360), 0), shade(col, 0.88), hi, true)
-		arch_yz(st, side, x_abs - 1.6, zz, 1.9, 3.2, -0.2 + bh * 0.30, 0.7, 0.62, shade(col, 0.92), hi, trim, 7)
+		prism(st, Vector3(side * bx, -0.8, zz + rng.randf_range(-1.6, 1.6)), br * 0.5, br * 0.28, bh * 0.46, 6, Vector3(0, rng.randf_range(0, 360), 0), shade(col, 0.88), hi, true, true, false)
+		arch_yz(st, side, x_abs - 1.6, zz, 1.9, 3.2, -0.2 + bh * 0.30, 0.7, 0.62, shade(col, 0.92), hi, trim, 5)
 		# lit window strips / beacon rings (bright vertex colours; far layer glows at night)
 		for w in 3:
-			chamfered_box(st, Vector3(side * (x_abs - br * 0.72), -0.8 + bh * 0.26 + float(w) * bh * 0.17, zz), Vector3(0.16, 0.28, 0.42), Vector3(0, 0, 0), theme.crystal, 0.04, theme.crystal_hi)
+			chamfered_box(st, Vector3(side * (x_abs - br * 0.72), -0.8 + bh * 0.26 + float(w) * bh * 0.17, zz), Vector3(0.16, 0.28, 0.42), Vector3(0, 0, 0), theme.crystal, 0.04, theme.crystal_hi, false)
 		if k == 0:
 			# floating halo ring above primary spire
 			var top_y: float = -0.8 + bh * 1.04

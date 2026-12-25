@@ -1,5 +1,9 @@
 # 敵人純 Polygon2D 分層風格化視覺（EnemyPolyVisual）
 
+> **已於 2026-12-26 被取代**：11 個敵人已改為逐物種獨立 rig（`EnemyRig25D` + `EnemyRig2DBase` 子類），
+> 底座多邊形機制併入 rig，`enemy_poly_visual.gd` 已刪除。見 `docs/reference/enemy_rig_report.md`。
+> 此文件保留作歷史記錄。
+
 日期：2026-12-25  
 狀態：**已完成第一款精緻設計，套用到全部 enemy kind（同骨架、按 kind 色盤變化）**；未 commit。
 

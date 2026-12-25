@@ -1,4 +1,4 @@
-﻿extends Node3D
+extends Node3D
 ## Builds the whole original 3D arena at runtime: pixel-textured floor, jagged low-poly
 ## cliffs on both sides, a rune seal, braziers, ruins, banners, crystals and a rift gate.
 ## All geometry is generated from primitives / SurfaceTool meshes. No external assets.
@@ -6,6 +6,8 @@
 const PixelArt = preload("res://scripts/combat/pixel_art.gd")
 const Fx = preload("res://scripts/combat/fx.gd")
 const ArenaKit = preload("res://scripts/combat/arena_kit.gd")
+# CC0-first realistic PBR materials: CC0Materials (global class_name) loads the ambientCG
+# texture sets + Kenney particle sprites tracked in tools/cc0/manifest.json.
 
 const LANE_HALF := 6.6
 const FLOOR_WIDTH := 13.6
@@ -41,7 +43,7 @@ var _scroll_right_pivots: Array[Node3D] = []
 var _scroll_far_left_pivots: Array[Node3D] = []
 var _scroll_far_right_pivots: Array[Node3D] = []
 var _scroll_lane_half: float = 6.6
-var _scroll_wing_mat: StandardMaterial3D = null
+var _scroll_wing_mat: Material = null
 var _scroll_wing_mesh_l: ArrayMesh = null
 var _scroll_wing_mesh_r: ArrayMesh = null
 var _scroll_energy_mat: StandardMaterial3D = null
@@ -58,13 +60,13 @@ var _scroll_wrap_forward: int = 0
 var _scroll_wrap_backward: int = 0
 var _scroll_flame_mat: StandardMaterial3D = null
 var _scroll_embers_mat: StandardMaterial3D = null
-var _scroll_floor_mat: StandardMaterial3D = null
-var _scroll_runner_mat: StandardMaterial3D = null
+var _scroll_floor_mat: Material = null
+var _scroll_runner_mat: Material = null
 var _scroll_cliff_mat: StandardMaterial3D = null
 var _scroll_cliff_far_mat: StandardMaterial3D = null
-var _scroll_apron_mat: StandardMaterial3D = null
-var _scroll_banner_warm_mat: StandardMaterial3D = null
-var _scroll_banner_violet_mat: StandardMaterial3D = null
+var _scroll_apron_mat: Material = null
+var _scroll_banner_warm_mat: Material = null
+var _scroll_banner_violet_mat: Material = null
 var _scroll_lantern_mat: StandardMaterial3D = null
 var _scroll_crystal_rose_mat: StandardMaterial3D = null
 var _scroll_glow_warm_mat: StandardMaterial3D = null
@@ -93,10 +95,10 @@ const SCROLL_OUTER_SHELF_X1 := 16.80
 const SCROLL_OUTER_SHELF_TOP := 2.20
 const SCROLL_HERO_BAY_HALF := 2.10
 
-var _floor_mat: StandardMaterial3D
-var _floor_center_mat: StandardMaterial3D
-var _apron_mat: StandardMaterial3D
-var _under_mat: StandardMaterial3D
+var _floor_mat: Material
+var _floor_center_mat: Material
+var _apron_mat: Material
+var _under_mat: Material
 var _rock_mat: StandardMaterial3D
 var _lump_mat: StandardMaterial3D
 var _stone_mat: StandardMaterial3D
@@ -109,7 +111,7 @@ var _rune_gold_mat: StandardMaterial3D
 var _crystal_teal_mat: StandardMaterial3D
 var _crystal_violet_mat: StandardMaterial3D
 var _flame_mat: StandardMaterial3D
-var _banner_mat: StandardMaterial3D
+var _banner_mat: Material
 
 var _pulse_mats: Array[Dictionary] = []
 var _flames: Array[Dictionary] = []
@@ -130,19 +132,26 @@ var _mid_tops: Array[Dictionary] = []
 
 # Time-of-day / atmosphere state (driven by RunAtmosphere in CombatScene).
 var _time_of_day: float = 0.0
-var _scroll_floor_trim_mat: StandardMaterial3D = null
-var _fixed_floor_trim_mat: StandardMaterial3D = null
+var _scroll_floor_trim_mat: Material = null
+var _fixed_floor_trim_mat: Material = null
 var _theme_banner_mats: Array = []
 var _theme_crystal_mats: Array = []
 var _dynamic_lights: Array[Dictionary] = []
 var _atmo_particles: Array[Dictionary] = []
+# Anime floor materials: 7 scroll themes x (lane, runner, apron, terrace) + fixed set.
+var _theme_floor_mats: Array = []
+var _theme_runner_mats: Array = []
+var _theme_apron_mats: Array = []
+var _theme_terrace_mats: Array = []
+var _pbr_floor_mats: Array = []
+var _pbr_inlay_mats: Array = []
+var _pbr_banner_mats: Array = []
 
 
 func _ready() -> void:
 	_rng.seed = 90210
 	_setup_materials()
 	_build_floor()
-	_build_lane_trim()
 	_build_cliffs()
 	_build_gate()
 	_build_braziers()
@@ -168,29 +177,72 @@ func _group_fixed_arena() -> void:
 		_fixed_root.add_child(c)
 
 
+func _make_pbr_floor_mat(theme_index: int, mode: int) -> ShaderMaterial:
+	var pal: Dictionary = ArenaKit.floor_theme_for(theme_index)
+	var m: ShaderMaterial = CC0Materials.floor_material(theme_index, mode, pal, _time_of_day)
+	_pbr_floor_mats.append(m)
+	return m
+
+
+func _make_pbr_inlay_mat() -> ShaderMaterial:
+	var m: ShaderMaterial = CC0Materials.inlay_material(_time_of_day)
+	_pbr_inlay_mats.append(m)
+	return m
+
+
+func _add_scroll_terrace_tops(host: Node3D, side: float, variant: int) -> void:
+	# Realistic stone terrace surfaces over the inner/outer cliff shelf tops.
+	if _theme_terrace_mats.is_empty():
+		return
+	var mat: Material = _theme_terrace_mats[variant % _theme_terrace_mats.size()]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half_l: float = SCROLL_TILE_LEN * 0.5
+	var rects: Array = [
+		[SCROLL_INNER_SHELF_X0, SCROLL_INNER_SHELF_X1, SCROLL_INNER_SHELF_TOP + 0.004],
+		[SCROLL_OUTER_SHELF_X0, SCROLL_OUTER_SHELF_X1, SCROLL_OUTER_SHELF_TOP + 0.004],
+	]
+	for rec in rects:
+		var x0: float = float(rec[0])
+		var x1: float = float(rec[1])
+		var yy: float = float(rec[2])
+		var xa: float = minf(side * x0, side * x1)
+		var xb: float = maxf(side * x0, side * x1)
+		var a0 := Vector3(xa, yy, -half_l)
+		var a1 := Vector3(xb, yy, -half_l)
+		var a2 := Vector3(xb, yy, half_l)
+		var a3 := Vector3(xa, yy, half_l)
+		for v in [a0, a1, a2, a0, a2, a3]:
+			st.set_normal(Vector3(0.0, 1.0, 0.0))
+			st.set_uv(Vector2(v.x, v.z))
+			st.add_vertex(v)
+	_tile_mi(host, st.commit(), mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "TerraceTops", false)
+
+
 func _setup_materials() -> void:
-	_floor_mat = PixelArt.material(Color(0.92, 0.84, 0.72), {"tex": "floor", "uv": Vector3(FLOOR_WIDTH / TILE_PERIOD, LANE_LENGTH / TILE_PERIOD, 1.0), "roughness": 0.96})
-	_floor_center_mat = PixelArt.material(Color(1.0, 0.92, 0.78), {"tex": "floor_center", "uv": Vector3(3.16 / TILE_PERIOD, LANE_LENGTH / TILE_PERIOD, 1.0), "roughness": 0.9})
-	_apron_mat = PixelArt.material(Color(0.54, 0.44, 0.42), {"tex": "floor", "uv": Vector3(11.0 / TILE_PERIOD, LANE_LENGTH / TILE_PERIOD, 1.0), "roughness": 1.0})
-	_under_mat = PixelArt.material(Color(0.20, 0.15, 0.20), {"tex": "floor", "uv": Vector3(64.0 / TILE_PERIOD, 48.0 / TILE_PERIOD, 1.0), "roughness": 1.0})
-	_rock_mat = PixelArt.material(Color(1, 1, 1), {"tex": "rock", "vertex_color": true, "double_sided": true, "roughness": 0.98, "specular": 0.16})
-	_lump_mat = PixelArt.material(Color(0.46, 0.36, 0.42), {"tex": "rock", "roughness": 0.98})
-	_stone_mat = PixelArt.material(Color(0.56, 0.48, 0.48), {"tex": "stone", "roughness": 0.9})
-	_stone_dark_mat = PixelArt.material(Color(0.32, 0.26, 0.34), {"tex": "stone", "roughness": 0.95})
-	_iron_mat = PixelArt.material(Color(0.28, 0.22, 0.30), {"tex": "stone", "metallic": 0.45, "roughness": 0.55})
-	_wood_mat = PixelArt.material(Color(0.32, 0.22, 0.18), {"tex": "speckle", "roughness": 0.85})
-	_trim_gold_mat = PixelArt.material(Color(0.86, 0.66, 0.30), {"tex": "stone", "metallic": 0.45, "roughness": 0.5, "emission": Color("#e0ac4a"), "energy": 0.24})
-	_rune_teal_mat = PixelArt.material(Color("#63f1e4"), {"tex": "speckle", "emission": Color("#39d9cc"), "energy": 1.35, "roughness": 0.4, "mipmaps": false})
-	_rune_gold_mat = PixelArt.material(Color("#ffc86b"), {"tex": "speckle", "emission": Color("#f2a33a"), "energy": 1.2, "roughness": 0.4, "mipmaps": false})
-	_crystal_teal_mat = PixelArt.material(Color("#55e9dc"), {"tex": "speckle", "emission": Color("#2fc9c4"), "energy": 1.15, "roughness": 0.25, "mipmaps": false})
-	_crystal_violet_mat = PixelArt.material(Color("#c184ff"), {"tex": "speckle", "emission": Color("#9c4cf0"), "energy": 1.35, "roughness": 0.25, "mipmaps": false})
-	_flame_mat = PixelArt.material(Color(1, 1, 1), {"tex": "flame", "unshaded": true, "alpha": true, "double_sided": true, "billboard": true, "mipmaps": false, "priority": 2})
-	_banner_mat = PixelArt.material(Color(1, 1, 1), {"tex": "banner", "alpha_scissor": true, "mipmaps": false, "double_sided": true, "roughness": 0.9})
+	_floor_mat = _make_pbr_floor_mat(5, 0)
+	_floor_center_mat = _make_pbr_floor_mat(5, 1)
+	_apron_mat = _make_pbr_floor_mat(5, 2)
+	_under_mat = _make_pbr_floor_mat(5, 5)
+	# Realistic CC0 PBR materials (ambientCG sets); vertex colours tint per theme where present.
+	_rock_mat = CC0Materials.pbr("rock_060", Color(1.42, 1.38, 1.50), {"vertex_color": true, "triplanar": true, "uv_scale": 0.24, "roughness": 1.0, "normal_scale": 1.25, "double_sided": true})
+	_lump_mat = CC0Materials.pbr("rock_030", Color(0.95, 0.76, 0.88), {"triplanar": true, "uv_scale": 0.32, "roughness": 1.0, "normal_scale": 1.2})
+	_stone_mat = CC0Materials.pbr("bricks_108a", Color(1.18, 1.12, 1.12), {"triplanar": true, "uv_scale": 0.30, "roughness": 0.95})
+	_stone_dark_mat = CC0Materials.pbr("bricks_108a", Color(0.72, 0.66, 0.80), {"triplanar": true, "uv_scale": 0.32, "roughness": 0.95})
+	_iron_mat = CC0Materials.pbr("metal_055a", Color(0.56, 0.50, 0.64), {"triplanar": true, "uv_scale": 0.55, "roughness": 0.85, "metallic": 1.0, "use_metal_tex": true})
+	_wood_mat = CC0Materials.pbr("wood_096", Color(0.72, 0.55, 0.44), {"triplanar": true, "uv_scale": 0.36, "roughness": 0.9})
+	_trim_gold_mat = CC0Materials.pbr("metal_048a", Color(1.08, 0.90, 0.60), {"triplanar": true, "uv_scale": 0.5, "roughness": 0.7, "metallic": 1.0, "use_metal_tex": true})
+	_rune_teal_mat = CC0Materials.pbr("ice_003", Color(0.62, 1.05, 1.0), {"triplanar": true, "uv_scale": 0.9, "roughness": 0.5, "emission": Color("#39d9cc"), "energy": 1.35})
+	_rune_gold_mat = CC0Materials.pbr("metal_048a", Color(1.1, 0.94, 0.64), {"triplanar": true, "uv_scale": 0.8, "roughness": 0.5, "metallic": 1.0, "emission": Color("#f2a33a"), "energy": 1.2})
+	_crystal_teal_mat = CC0Materials.pbr("ice_003", Color(0.55, 0.98, 0.94), {"triplanar": true, "uv_scale": 0.7, "roughness": 0.35, "emission": Color("#2fc9c4"), "energy": 1.15})
+	_crystal_violet_mat = CC0Materials.pbr("ice_003", Color(0.82, 0.62, 1.0), {"triplanar": true, "uv_scale": 0.7, "roughness": 0.35, "emission": Color("#9c4cf0"), "energy": 1.35})
+	_flame_mat = PixelArt.material(Color(1.0, 0.62, 0.28, 1.0), {"tex": "flame", "additive": true, "double_sided": true, "billboard": true, "mipmaps": true, "priority": 2})
+	_banner_mat = CC0Materials.banner_material(Color(0.20, 0.60, 0.62), Color(0.92, 0.72, 0.34), 0.22, _time_of_day)
 	_register_pulse(_rune_teal_mat, 1.35, 0.5, 2.3, 0.0)
 	_register_pulse(_rune_gold_mat, 1.2, 0.35, 3.1, 1.2)
 	_register_pulse(_crystal_teal_mat, 1.15, 0.32, 2.0, 0.6)
 	_register_pulse(_crystal_violet_mat, 1.35, 0.4, 2.6, 2.0)
-	_fixed_floor_trim_mat = PixelArt.material(Color(1, 1, 1), {"tex": "speckle", "vertex_color": true, "roughness": 0.82, "double_sided": true})
+	_fixed_floor_trim_mat = _make_pbr_inlay_mat()
 
 
 func _register_pulse(mat: StandardMaterial3D, base: float, amp: float, speed: float, phase: float) -> void:
@@ -216,30 +268,20 @@ func _build_floor() -> void:
 	# main 13.6-unit battle lane (curbs sit at +/-6.68)
 	_add_mesh(PixelArt.quad_plane(FLOOR_WIDTH, 32.0), _floor_mat, Vector3(0, 0.0, -3.5), Vector3.ZERO, Vector3.ONE, "LaneFloor", false)
 	_add_mesh(PixelArt.quad_plane(3.16, 32.0), _floor_center_mat, Vector3(0, 0.015, -3.5), Vector3.ZERO, Vector3.ONE, "CenterRunner", false)
-	# runner edge inlays
+	# low curb separating lane from cliffs (chamfered blocks keep the +50% polygon budget)
+	var curb_block_st := SurfaceTool.new()
+	curb_block_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	ArenaKit.chamfered_box(curb_block_st, Vector3.ZERO, Vector3(0.34, 0.2, 0.42), Vector3.ZERO, Color(0.60, 0.53, 0.51), 0.035, Color(0.72, 0.66, 0.63), false)
+	var curb_block_mesh: ArrayMesh = curb_block_st.commit()
 	for side in [-1.0, 1.0]:
-		_add_mesh(PixelArt.box(Vector3(0.055, 0.03, 31.6)), _trim_gold_mat, Vector3(side * 1.61, 0.022, -3.5), Vector3.ZERO, Vector3.ONE, "RunnerTrim", false)
-		# low curb separating lane from cliffs
 		_add_mesh(PixelArt.box(Vector3(0.24, 0.13, 32.0)), _stone_dark_mat, Vector3(side * 6.68, 0.065, -3.5), Vector3.ZERO, Vector3.ONE, "Curb", false)
 		# outer low curb pillars/blocks every 4 units
 		for i in 8:
 			var z: float = 9.5 - i * 4.0
-			_add_mesh(PixelArt.box(Vector3(0.34, 0.2, 0.42)), _stone_mat, Vector3(side * 6.68, 0.1, z), Vector3.ZERO, Vector3.ONE, "CurbBlock", false)
+			_add_mesh(curb_block_mesh, _rock_mat, Vector3(side * 6.68, 0.1, z), Vector3.ZERO, Vector3.ONE, "CurbBlock", false)
 
 
-func _build_lane_trim() -> void:
-	# glowing pixel rune ticks just inside the curbs: they outline the playable lane
-	for side in [-1.0, 1.0]:
-		var i: int = 0
-		var z: float = 9.0
-		while z > -15.6:
-			var mat: StandardMaterial3D = _rune_teal_mat if (i % 4 != 3) else _rune_gold_mat
-			var w: float = 0.34 if (i % 2 == 0) else 0.22
-			_add_mesh(PixelArt.box(Vector3(0.075, 0.02, w)), mat, Vector3(side * 6.4, 0.03, z), Vector3.ZERO, Vector3.ONE, "RuneTick", false)
-			if i % 2 == 0:
-				_add_mesh(PixelArt.box(Vector3(0.18, 0.02, 0.075)), mat, Vector3(side * 6.33, 0.03, z), Vector3.ZERO, Vector3.ONE, "RuneTickNub", false)
-			z -= 2.05
-			i += 1
+# (_build_lane_trim removed: glowing RuneTick / RuneTickNub markers along the curbs were removed)
 
 
 # ---------------------------------------------------------------------------
@@ -473,7 +515,7 @@ func _build_gate() -> void:
 	add_child(_portal_eye)
 
 	# outer dark cradle ring
-	var cradle_mat := PixelArt.material(Color(0.24, 0.19, 0.46), {"tex": "speckle", "metallic": 0.5, "roughness": 0.45, "emission": Color("#5b3dbb"), "energy": 0.35})
+	var cradle_mat := CC0Materials.pbr("metal_055a", Color(0.42, 0.34, 0.68), {"triplanar": true, "uv_scale": 0.8, "roughness": 0.7, "metallic": 1.0, "emission": Color("#5b3dbb"), "energy": 0.35})
 	PixelArt.add_mesh(_portal_eye, PixelArt.torus(0.54, 0.72, 14, 5), cradle_mat, Vector3.ZERO, Vector3(90, 0, 0), Vector3.ONE)
 	# rotating faceted crystal core
 	_portal_crystal = Node3D.new()
@@ -481,7 +523,7 @@ func _build_gate() -> void:
 	_portal_eye.add_child(_portal_crystal)
 	PixelArt.add_mesh(_portal_crystal, PixelArt.cone(0.38, 0.62, 6), _crystal_violet_mat, Vector3(0, 0.3, 0), Vector3.ZERO, Vector3.ONE)
 	PixelArt.add_mesh(_portal_crystal, PixelArt.cone(0.38, 0.48, 6), _crystal_violet_mat, Vector3(0, -0.24, 0), Vector3(180, 0, 0), Vector3.ONE)
-	PixelArt.add_mesh(_portal_crystal, PixelArt.sphere(0.17, 6, 3), PixelArt.material(Color("#ffe4ff"), {"emission": Color("#ff9df2"), "energy": 2.2, "tex": "speckle"}), Vector3.ZERO, Vector3.ZERO, Vector3.ONE)
+	PixelArt.add_mesh(_portal_crystal, PixelArt.sphere(0.17, 6, 3), CC0Materials.pbr("ice_003", Color(1.0, 0.86, 1.0), {"triplanar": true, "uv_scale": 1.0, "roughness": 0.35, "emission": Color("#ff9df2"), "energy": 2.2}), Vector3.ZERO, Vector3.ZERO, Vector3.ONE)
 	# orbiting shards
 	_portal_orbit = Node3D.new()
 	_portal_orbit.name = "Orbit"
@@ -555,7 +597,7 @@ func _build_brazier(pos: Vector3, index: int) -> void:
 	PixelArt.add_mesh(root, PixelArt.cylinder(0.31, 0.31, 0.09, 6), _trim_gold_mat, Vector3(0, 0.86, 0))
 	PixelArt.add_mesh(root, PixelArt.cylinder(0.5, 0.26, 0.3, 7), _iron_mat, Vector3(0, 1.02, 0))
 	PixelArt.add_mesh(root, PixelArt.cylinder(0.43, 0.47, 0.1, 7), _trim_gold_mat, Vector3(0, 1.16, 0))
-	var embers := PixelArt.material(Color("#ff8a32"), {"tex": "speckle", "emission": Color("#ff7a24"), "energy": 2.3, "roughness": 0.6})
+	var embers := CC0Materials.pbr("rock_030", Color(1.3, 0.6, 0.24), {"triplanar": true, "uv_scale": 0.8, "roughness": 0.8, "emission": Color("#ff7a24"), "energy": 2.3})
 	PixelArt.add_mesh(root, PixelArt.cylinder(0.36, 0.4, 0.08, 7), embers, Vector3(0, 1.2, 0), Vector3.ZERO, Vector3.ONE)
 	# iron claws around the bowl
 	for k in 4:
@@ -616,7 +658,7 @@ func _build_ruins() -> void:
 		var cap := PixelArt.add_mesh(root, PixelArt.cylinder(0.3, 0.36, 0.34, 6), _stone_dark_mat, Vector3(0.04, 0.36 + h + 0.1, 0.02), Vector3(0, 20, float(p.tilt) * 2.0))
 		cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		# moss tuft / tiny teal crystal growing from the fracture
-		PixelArt.add_mesh(root, PixelArt.sphere(0.25, 5, 2), PixelArt.material(Color("#3f8674"), {"tex": "speckle", "roughness": 1.0}), Vector3(-0.18, 0.36 + h + 0.08, 0.16), Vector3.ZERO, Vector3(1.0, 0.45, 1.0))
+		PixelArt.add_mesh(root, PixelArt.sphere(0.25, 5, 2), CC0Materials.pbr("paving_138", Color(0.55, 0.7, 0.55), {"triplanar": true, "uv_scale": 0.6, "roughness": 1.0}), Vector3(-0.18, 0.36 + h + 0.08, 0.16), Vector3.ZERO, Vector3(1.0, 0.45, 1.0))
 		PixelArt.add_mesh(root, PixelArt.cylinder(0.02, 0.09, 0.38, 5), _crystal_teal_mat, Vector3(0.12, 0.36 + h + 0.28, 0.06), Vector3(0, 0, -14))
 	# fallen column chunks on the outer apron
 	for side in [-1.0, 1.0]:
@@ -770,31 +812,42 @@ func _process(delta: float) -> void:
 func _setup_scroll_materials() -> void:
 	if _scroll_floor_mat != null:
 		return
-	_scroll_floor_mat = PixelArt.material(Color(0.94, 0.85, 0.72), {"tex": "floor", "uv": Vector3(FLOOR_WIDTH / TILE_PERIOD, SCROLL_TILE_LEN / TILE_PERIOD, 1.0), "roughness": 0.96})
-	_scroll_runner_mat = PixelArt.material(Color(1.0, 0.92, 0.78), {"tex": "floor_center", "uv": Vector3(3.16 / TILE_PERIOD, SCROLL_TILE_LEN / TILE_PERIOD, 1.0), "roughness": 0.9})
-	_scroll_cliff_mat = PixelArt.material(Color(0.52, 0.40, 0.42), {"tex": "rock", "roughness": 0.96, "specular": 0.18})
-	_scroll_cliff_far_mat = PixelArt.material(Color(0.28, 0.22, 0.34), {"tex": "rock", "roughness": 0.98, "specular": 0.10})
-	_scroll_apron_mat = PixelArt.material(Color(0.58, 0.46, 0.42), {"tex": "floor", "uv": Vector3((SCROLL_APRON_X1 - SCROLL_APRON_X0) / TILE_PERIOD, SCROLL_TILE_LEN / TILE_PERIOD, 1.0), "roughness": 0.95})
-	_scroll_wing_mat = PixelArt.material(Color(0.94, 0.85, 0.72), {"tex": "floor", "roughness": 0.96})
-	_scroll_floor_trim_mat = PixelArt.material(Color(1, 1, 1), {"tex": "speckle", "vertex_color": true, "roughness": 0.82, "double_sided": true})
+	_theme_floor_mats = []
+	_theme_runner_mats = []
+	_theme_apron_mats = []
+	_theme_terrace_mats = []
+	for ti in 7:
+		_theme_floor_mats.append(_make_pbr_floor_mat(ti, 0))
+		_theme_runner_mats.append(_make_pbr_floor_mat(ti, 1))
+		_theme_apron_mats.append(_make_pbr_floor_mat(ti, 2))
+		_theme_terrace_mats.append(_make_pbr_floor_mat(ti, 4))
+	_scroll_floor_mat = _theme_floor_mats[0]
+	_scroll_runner_mat = _theme_runner_mats[0]
+	_scroll_apron_mat = _theme_apron_mats[0]
+	_scroll_wing_mat = _theme_floor_mats[0]
+	_scroll_floor_trim_mat = _make_pbr_inlay_mat()
+	_scroll_cliff_mat = CC0Materials.pbr("rock_060", Color(1.0, 0.84, 0.88), {"triplanar": true, "uv_scale": 0.26, "roughness": 1.0, "normal_scale": 1.2})
+	_scroll_cliff_far_mat = CC0Materials.pbr("rock_058", Color(0.62, 0.52, 0.72), {"triplanar": true, "uv_scale": 0.22, "roughness": 1.0, "normal_scale": 1.0})
 	_theme_banner_mats = []
 	_theme_crystal_mats = []
+	_pbr_banner_mats = []
 	for th in ArenaKit.THEMES:
 		var bc: Color = th.banner
 		var bh: Color = th.banner_hi
-		_theme_banner_mats.append(PixelArt.material(bc.lightened(0.12), {"tex": "banner", "alpha_scissor": true, "mipmaps": false, "double_sided": true, "roughness": 0.9, "emission": bh, "energy": 0.22}))
+		var bm: ShaderMaterial = CC0Materials.banner_material(bc.lightened(0.05), (th.trim as Color).lerp(bh, 0.4), 0.2, _time_of_day)
+		_theme_banner_mats.append(bm)
+		_pbr_banner_mats.append(bm)
 		var cc: Color = th.crystal
-		_theme_crystal_mats.append(PixelArt.material(cc, {"tex": "speckle", "emission": cc, "energy": 1.2, "roughness": 0.25, "mipmaps": false}))
-	_scroll_banner_warm_mat = PixelArt.material(Color(1.0, 0.80, 0.58), {"tex": "banner", "alpha_scissor": true, "mipmaps": false, "double_sided": true, "roughness": 0.9, "emission": Color("#c98235"), "energy": 0.22})
-	_scroll_banner_violet_mat = PixelArt.material(Color(0.86, 0.68, 1.0), {"tex": "banner", "alpha_scissor": true, "mipmaps": false, "double_sided": true, "roughness": 0.9, "emission": Color("#8a4fd8"), "energy": 0.24})
-	_scroll_flame_mat = PixelArt.material(Color(1, 1, 1), {"tex": "flame", "unshaded": true, "alpha": true, "double_sided": true, "billboard": true, "mipmaps": false, "priority": 2})
-	_scroll_embers_mat = PixelArt.material(Color("#ff8a32"), {"tex": "speckle", "emission": Color("#ff7a24"), "energy": 2.3, "roughness": 0.6})
-	_scroll_energy_mat = PixelArt.material(Color("#63f1e4"), {"tex": "speckle", "emission": Color("#39d9cc"), "energy": 1.5, "roughness": 0.4, "mipmaps": false, "unshaded": true, "alpha": true, "double_sided": true})
-	_scroll_energy_mat.albedo_color = Color(0.39, 0.95, 0.9, 0.36)
+		_theme_crystal_mats.append(CC0Materials.pbr("ice_003", cc.lightened(0.12), {"triplanar": true, "uv_scale": 0.7, "roughness": 0.35, "emission": cc, "energy": 1.2}))
+	_scroll_banner_warm_mat = CC0Materials.banner_material(Color(0.94, 0.72, 0.48), Color(0.95, 0.82, 0.55), 0.22, _time_of_day)
+	_scroll_banner_violet_mat = CC0Materials.banner_material(Color(0.72, 0.55, 0.95), Color(0.9, 0.78, 0.5), 0.24, _time_of_day)
+	_scroll_flame_mat = PixelArt.material(Color(1.0, 0.62, 0.28, 1.0), {"tex": "flame", "additive": true, "double_sided": true, "billboard": true, "mipmaps": true, "priority": 2})
+	_scroll_embers_mat = CC0Materials.pbr("rock_030", Color(1.3, 0.6, 0.24), {"triplanar": true, "uv_scale": 0.8, "roughness": 0.8, "emission": Color("#ff7a24"), "energy": 2.3})
+	_scroll_energy_mat = CC0Materials.pbr("ice_003", Color(0.39, 0.95, 0.9, 0.36), {"triplanar": true, "uv_scale": 0.8, "roughness": 0.4, "unshaded": true, "alpha": true, "double_sided": true, "emission": Color("#39d9cc"), "energy": 1.5})
 	_scroll_energy_glow_mat = PixelArt.glow_material("glow_soft", Color(0.32, 0.95, 0.92, 0.12), {"vertex_color": false, "billboard": false, "priority": 2, "mipmaps": false})
-	_scroll_gate_glow_mat = PixelArt.material(Color("#b98cff"), {"tex": "speckle", "emission": Color("#8a4cf0"), "energy": 1.4, "roughness": 0.4, "mipmaps": false, "unshaded": true, "alpha": true, "double_sided": true})
-	_scroll_lantern_mat = PixelArt.material(Color("#ffd28a"), {"tex": "speckle", "emission": Color("#ff9a3d"), "energy": 3.4, "roughness": 0.35, "mipmaps": false})
-	_scroll_crystal_rose_mat = PixelArt.material(Color("#ff7ad9"), {"tex": "speckle", "emission": Color("#ff4fd8"), "energy": 1.3, "roughness": 0.25, "mipmaps": false})
+	_scroll_gate_glow_mat = CC0Materials.pbr("ice_003", Color(0.72, 0.55, 1.0), {"triplanar": true, "uv_scale": 0.9, "roughness": 0.4, "emission": Color("#8a4cf0"), "energy": 1.4, "unshaded": true, "alpha": true, "double_sided": true})
+	_scroll_lantern_mat = CC0Materials.pbr("ice_003", Color(1.0, 0.82, 0.54), {"triplanar": true, "uv_scale": 0.9, "roughness": 0.35, "emission": Color("#ff9a3d"), "energy": 3.4})
+	_scroll_crystal_rose_mat = CC0Materials.pbr("ice_003", Color(1.0, 0.48, 0.85), {"triplanar": true, "uv_scale": 0.7, "roughness": 0.35, "emission": Color("#ff4fd8"), "energy": 1.3})
 	_scroll_glow_warm_mat = PixelArt.glow_material("glow_soft", Color(1.0, 0.55, 0.22, 0.60), {"vertex_color": false, "billboard": true, "priority": 1})
 	_scroll_glow_teal_mat = PixelArt.glow_material("glow_soft", Color(0.24, 0.86, 0.84, 0.42), {"vertex_color": false, "billboard": true, "priority": 1})
 	_scroll_glow_violet_mat = PixelArt.glow_material("glow_soft", Color(0.68, 0.36, 1.0, 0.56), {"vertex_color": false, "billboard": true, "priority": 1})
@@ -925,9 +978,13 @@ func _build_scroll_tile(variant: int, _index: int) -> Node3D:
 	var half_l: float = SCROLL_TILE_LEN * 0.5
 	var hz: float = _scroll_hero_z(variant)
 	var theme: Dictionary = ArenaKit.theme_for(variant)
-	# Lane floor + center runner (texture repeats exactly 2x along 9.2u so seams vanish).
-	_tile_mi(tile, PixelArt.quad_plane(FLOOR_WIDTH, SCROLL_TILE_LEN), _scroll_floor_mat, Vector3(0, 0.0, 0), Vector3.ZERO, Vector3.ONE, "LaneFloor")
-	_tile_mi(tile, PixelArt.quad_plane(3.16, SCROLL_TILE_LEN), _scroll_runner_mat, Vector3(0, 0.015, 0), Vector3.ZERO, Vector3.ONE, "CenterRunner")
+	var floor_idx: int = variant % maxi(1, _theme_floor_mats.size())
+	var lane_floor_mat: Material = _theme_floor_mats[floor_idx] if not _theme_floor_mats.is_empty() else _scroll_floor_mat
+	var runner_mat: Material = _theme_runner_mats[floor_idx] if not _theme_runner_mats.is_empty() else _scroll_runner_mat
+	var apron_mat: Material = _theme_apron_mats[floor_idx] if not _theme_apron_mats.is_empty() else _scroll_apron_mat
+	# Anime-painted lane floor + centre runner (seamless 9.2u repeating pattern in shader).
+	_tile_mi(tile, PixelArt.quad_plane(FLOOR_WIDTH, SCROLL_TILE_LEN), lane_floor_mat, Vector3(0, 0.0, 0), Vector3.ZERO, Vector3.ONE, "LaneFloor")
+	_tile_mi(tile, PixelArt.quad_plane(3.16, SCROLL_TILE_LEN), runner_mat, Vector3(0, 0.015, 0), Vector3.ZERO, Vector3.ONE, "CenterRunner")
 	# Low-relief coloured stone inlays / mosaics / rune seams (<=0.04 high, never block sight lines).
 	var inlay_st := SurfaceTool.new()
 	inlay_st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -935,8 +992,8 @@ func _build_scroll_tile(variant: int, _index: int) -> Node3D:
 	_tile_mi(tile, inlay_st.commit(), _scroll_floor_trim_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "FloorInlays", false)
 	# Fixed extension floor strips (hidden under the shelves at base width, revealed as sides slide out).
 	_ensure_scroll_wing_meshes()
-	_tile_mi(tile, _scroll_wing_mesh_l, _scroll_wing_mat, Vector3(0.0, -0.0045, 0.0), Vector3.ZERO, Vector3.ONE, "FloorWingL")
-	_tile_mi(tile, _scroll_wing_mesh_r, _scroll_wing_mat, Vector3(0.0, -0.0045, 0.0), Vector3.ZERO, Vector3.ONE, "FloorWingR")
+	_tile_mi(tile, _scroll_wing_mesh_l, lane_floor_mat, Vector3(0.0, -0.0045, 0.0), Vector3.ZERO, Vector3.ONE, "FloorWingL")
+	_tile_mi(tile, _scroll_wing_mesh_r, lane_floor_mat, Vector3(0.0, -0.0045, 0.0), Vector3.ZERO, Vector3.ONE, "FloorWingR")
 	var left_root := Node3D.new()
 	left_root.name = "ScrollSide_L"
 	tile.add_child(left_root)
@@ -952,16 +1009,10 @@ func _build_scroll_tile(variant: int, _index: int) -> Node3D:
 		for bi in 4:
 			var bz: float = -half_l + 1.15 + float(bi) * 2.3
 			_tile_mi(host, PixelArt.box(Vector3(0.34, 0.2, 0.42)), _stone_mat, Vector3(side * 6.68, 0.1, bz), Vector3.ZERO, Vector3.ONE, "CurbBlock")
-		for ti in 4:
-			var tz: float = -half_l + 1.15 + float(ti) * 2.3
-			var tick_mat: StandardMaterial3D = _rune_teal_mat if ((ti + variant) % 4 != 3) else _rune_gold_mat
-			var w: float = 0.34 if ((ti % 2) == 0) else 0.22
-			_tile_mi(host, PixelArt.box(Vector3(0.075, 0.02, w)), tick_mat, Vector3(side * 6.4, 0.03, tz), Vector3.ZERO, Vector3.ONE, "RuneTick")
-			if ti % 2 == 0:
-				_tile_mi(host, PixelArt.box(Vector3(0.18, 0.02, 0.075)), tick_mat, Vector3(side * 6.33, 0.03, tz), Vector3.ZERO, Vector3.ONE, "RuneTickNub")
+		# (removed: RuneTick / RuneTickNub glowing markers along the lane edge)
 		# Low apron floor outside the curb (x 6.80..7.80): all ground-level clutter stands here.
 		var apron_w: float = SCROLL_APRON_X1 - SCROLL_APRON_X0
-		_tile_mi(host, PixelArt.quad_plane(apron_w, SCROLL_TILE_LEN), _scroll_apron_mat, Vector3(side * (SCROLL_APRON_X0 + apron_w * 0.5), -0.0015, 0.0), Vector3.ZERO, Vector3.ONE, "ApronFloor")
+		_tile_mi(host, PixelArt.quad_plane(apron_w, SCROLL_TILE_LEN), apron_mat, Vector3(side * (SCROLL_APRON_X0 + apron_w * 0.5), -0.0015, 0.0), Vector3.ZERO, Vector3.ONE, "ApronFloor")
 		# Two clear solid tiers: inner plateau top y=1.30 (x 7.80..12.10), outer plateau top y=2.20 (x 12.10..16.80).
 		var inner_w: float = SCROLL_INNER_SHELF_X1 - SCROLL_INNER_SHELF_X0
 		var inner_h: float = SCROLL_INNER_SHELF_TOP + 0.70
@@ -975,6 +1026,7 @@ func _build_scroll_tile(variant: int, _index: int) -> Node3D:
 		ArenaKit.cliff_facade(facade_st, side, 7.82, 0.0, SCROLL_INNER_SHELF_TOP, half_l, theme, variant, variant * 31 + (3 if side > 0.0 else 7), 4, 8)
 		ArenaKit.cliff_facade(facade_st, side, 12.12, SCROLL_INNER_SHELF_TOP, SCROLL_OUTER_SHELF_TOP, half_l, theme, variant + 2, variant * 37 + (11 if side > 0.0 else 17), 3, 8)
 		_tile_mi(host, facade_st.commit(), _rock_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "CliffFacade", false)
+		_add_scroll_terrace_tops(host, side, variant)
 		_scroll_curb_kit(host, side, variant, theme, rng)
 		# Inner plateau rocks: exactly two columns, one in each z pocket outside the hero bay.
 		for slot in 2:
@@ -1130,7 +1182,7 @@ func _add_scroll_banner_post(tile: Node3D, pos: Vector3, side: float, rng: Rando
 	pivot.name = "SideBannerPivot"
 	pivot.position = Vector3(-side * 0.42, 3.64, 0.04)
 	root.add_child(pivot)
-	var cmat: StandardMaterial3D = _theme_banner_mats[theme_idx] if not _theme_banner_mats.is_empty() else _banner_mat
+	var cmat: Material = _theme_banner_mats[theme_idx] if not _theme_banner_mats.is_empty() else _banner_mat
 	var cloth := QuadMesh.new()
 	cloth.size = Vector2(0.66, 1.05)
 	cloth.material = cmat
@@ -1565,7 +1617,7 @@ func _add_scroll_banner(tile: Node3D, top_pos: Vector3, side: float, rng: Random
 	_tile_mi(pivot, PixelArt.sphere(0.075, 6, 2), _trim_gold_mat, Vector3(0.42, 0, 0), Vector3.ZERO, Vector3.ONE, "BannerFinial")
 	var cloth := QuadMesh.new()
 	cloth.size = Vector2(0.68, 1.10)
-	var cmat: StandardMaterial3D = _scroll_banner_violet_mat if side < 0.0 else _scroll_banner_warm_mat
+	var cmat: Material = _scroll_banner_violet_mat if side < 0.0 else _scroll_banner_warm_mat
 	if theme_variant >= 0 and not _theme_banner_mats.is_empty():
 		cmat = _theme_banner_mats[theme_variant % _theme_banner_mats.size()]
 	cloth.material = cmat
@@ -1573,7 +1625,7 @@ func _add_scroll_banner(tile: Node3D, top_pos: Vector3, side: float, rng: Random
 	# layered over-tabard + two tassels for a richer cloth silhouette
 	var tab := QuadMesh.new()
 	tab.size = Vector2(0.40, 0.72)
-	var tmat: StandardMaterial3D = _banner_mat
+	var tmat: Material = _banner_mat
 	tab.material = tmat
 	_tile_mi(pivot, tab, tmat, Vector3(0, -0.48, 0.055), Vector3.ZERO, Vector3.ONE, "BannerTabard")
 	_tile_mi(pivot, PixelArt.box(Vector3(0.06, 0.14, 0.05)), _trim_gold_mat, Vector3(-0.30, -1.18, 0.04), Vector3(0, 0, 12.0), Vector3.ONE, "BannerTasselL")
@@ -1971,6 +2023,15 @@ func get_time_of_day() -> float:
 
 func _apply_time_of_day() -> void:
 	var d: float = _time_of_day
+	for fm in _pbr_floor_mats:
+		if fm is ShaderMaterial and is_instance_valid(fm):
+			fm.set_shader_parameter("night_mix", d)
+	for im in _pbr_inlay_mats:
+		if im is ShaderMaterial and is_instance_valid(im):
+			im.set_shader_parameter("night_mix", d)
+	for bm in _pbr_banner_mats:
+		if bm is ShaderMaterial and is_instance_valid(bm):
+			bm.set_shader_parameter("night_mix", d)
 	# Fireflies: faint golden specks by day, bright cyan/violet beacons at night.
 	# Petals: warm dawn confetti -> sparse pale ash/violet flakes late in the run.
 	for entry in _atmo_particles:

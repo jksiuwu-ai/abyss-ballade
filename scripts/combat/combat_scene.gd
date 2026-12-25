@@ -115,9 +115,7 @@ var _end_saved: bool = false
 # Final-boss pressure presentation (visuals only; StageDirector owns damage/bounds).
 var _pressure_ratio: float = 0.0
 var _pressure_active: bool = false
-var _pressure_line: Node3D = null
-var _pressure_core_mat: StandardMaterial3D = null
-var _pressure_glow_mat: StandardMaterial3D = null
+var _pressure_line: Node3D = null  # invisible logical marker only (no line/glow geometry; removed by request)
 var _pressure_visual_t: float = 0.0
 var atmosphere = null
 
@@ -801,6 +799,8 @@ func clear_pressure_feedback() -> void:
 # ---------------------------------------------------------------------------
 # Final-boss pressure line + arena expansion FX (visuals for StageDirector state)
 # ---------------------------------------------------------------------------
+## Final-boss pressure marker is an invisible logical anchor only; the old glowing
+## front line (PressureCore / PressureGlow) has been removed.
 func _ensure_pressure_line() -> void:
 	if _pressure_line != null and is_instance_valid(_pressure_line):
 		return
@@ -810,15 +810,9 @@ func _ensure_pressure_line() -> void:
 	_pressure_line.name = "PressureFront"
 	_pressure_line.visible = false
 	effects_root.add_child(_pressure_line)
-	_pressure_core_mat = PixelArt.material(Color("#ff526d"), {"tex": "speckle", "emission": Color("#ff2a4a"), "energy": 2.8, "roughness": 0.35, "mipmaps": false})
-	var core := PixelArt.add_mesh(_pressure_line, PixelArt.box(Vector3(1.0, 0.035, 0.18)), _pressure_core_mat, Vector3(0, 0.08, 0), Vector3.ZERO, Vector3.ONE, "PressureCore")
-	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_pressure_glow_mat = PixelArt.glow_material("glow_soft", Color(1.0, 0.25, 0.36, 0.42), {"vertex_color": false, "priority": 3, "mipmaps": false})
-	var glow := PixelArt.add_mesh(_pressure_line, PixelArt.quad_plane(1.0, 1.5), _pressure_glow_mat, Vector3(0, 0.075, 0), Vector3.ZERO, Vector3.ONE, "PressureGlow")
-	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-## StageDirector gives the live pressure boundary Z and lane width; the line spans the lane.
+## StageDirector gives the live pressure boundary Z and lane width; kept as invisible state.
 func set_pressure_line(active: bool, z_pos: float, _ratio: float, half_width: float) -> void:
 	_ensure_pressure_line()
 	if _pressure_line == null or not is_instance_valid(_pressure_line):
@@ -832,14 +826,8 @@ func set_pressure_line(active: bool, z_pos: float, _ratio: float, half_width: fl
 
 
 func _update_pressure_visual(delta: float) -> void:
+	# No visible pressure line anymore; only camera feedback (handled via _pressure_ratio) remains.
 	_pressure_visual_t += delta
-	if _pressure_line == null or not is_instance_valid(_pressure_line) or not _pressure_line.visible:
-		return
-	var pulse: float = 0.5 + 0.5 * sin(_pressure_visual_t * 6.2)
-	if _pressure_core_mat != null:
-		_pressure_core_mat.emission_energy_multiplier = 2.2 + 1.4 * pulse + 1.3 * _pressure_ratio
-	if _pressure_glow_mat != null:
-		_pressure_glow_mat.albedo_color = Color(1.0, 0.24, 0.34, 0.26 + 0.16 * pulse + 0.18 * _pressure_ratio)
 
 
 func arena_expand_fx(half_width: float) -> void:

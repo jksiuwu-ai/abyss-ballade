@@ -58,13 +58,13 @@ func _test_kit() -> void:
 	ArenaKit.chamfered_box(st, Vector3.ZERO, Vector3(1, 1, 1), Vector3(0, 20, 0), Color(0.8, 0.5, 0.3), 0.1)
 	var m1: ArrayMesh = st.commit()
 	var v1: PackedVector3Array = m1.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	_check(v1.size() == 44 * 3, "kit_chamfered_box_44_triangles", str(v1.size()))
+	_check(v1.size() == 92 * 3, "kit_chamfered_box_92_triangles", str(v1.size()))
 	st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	ArenaKit.prism(st, Vector3.ZERO, 0.5, 0.3, 1.2, 10, Vector3(0, 15, 0), Color(0.6, 0.4, 0.5), Color(0.9, 0.8, 0.7), true)
 	var m2: ArrayMesh = st.commit()
 	var v2: PackedVector3Array = m2.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	_check(v2.size() == (10 * 6 + 10 * 3 + 10 * 3), "kit_prism_10_sided_vertices", str(v2.size()))
+	_check(v2.size() == 15 * 12, "kit_prism_10_sided_scaled_to_15", str(v2.size()))
 	st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	ArenaKit.crystal_cluster(st, Vector3.ZERO, 1.0, Color(0.3, 0.9, 0.9), Color(0.9, 1.0, 1.0), 5, 5)

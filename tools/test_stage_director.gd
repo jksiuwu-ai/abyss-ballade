@@ -177,7 +177,7 @@ func _sample_pool(seg_idx: int, attempts: int) -> Dictionary:
 			out.detail = "x outside lane: %.2f" % float(e.position.x)
 		var exp_hp: float = float(base.hp) * sdef.enemy_hp_multiplier
 		var exp_dmg: float = float(base.damage) * sdef.enemy_damage_multiplier
-		var exp_spd: float = float(base.speed) * sdef.enemy_speed_multiplier
+		var exp_spd: float = float(base.speed) * sdef.enemy_speed_multiplier * 0.80  # global enemy speed scale -20%
 		if bool(e.is_elite):
 			out.elites += 1
 			out.elite_affixes[str(e.elite_affix)] = true
@@ -499,7 +499,7 @@ func _test_final_boss_push_pressure_and_defeat() -> void:
 	_sd.update(_sd.definition.boss_warning_duration - 1.0 + 0.05)
 	var fb = _combat.boss_enemy
 	_check(_sd.state == "final_boss" and fb != null and str(fb.kind) == "gravemaw" and bool(fb.is_boss) and bool(fb.push_boss), "final_boss_spawns_with_push_mode")
-	_check(fb != null and _near(float(fb.max_hp), 490.0 * 2.4, 0.05) and _near(float(fb.damage), 20.0 * 1.5, 0.05) and _near(float(fb.speed), 0.68 * 1.16, 0.01) and _near(float(fb.radius), 1.18) and _near(float(fb.bar_height), 4.85) and _near(float(fb.definition.scale), 1.05), "final_boss_uses_segment3_multipliers_and_frozen_body")
+	_check(fb != null and _near(float(fb.max_hp), 490.0 * 2.4, 0.05) and _near(float(fb.damage), 20.0 * 1.5, 0.05) and _near(float(fb.speed), 0.68 * 1.16 * 0.80, 0.01) and _near(float(fb.radius), 1.18) and _near(float(fb.bar_height), 4.85) and _near(float(fb.definition.scale), 1.05), "final_boss_uses_segment3_multipliers_and_frozen_body")
 	_check(fb != null and _near(float(fb.push_speed), 0.44, 0.001) and _near(float(fb.push_limit_z), 3.4, 0.001) and _near(float(fb.position.z), _sd.definition.boss_spawn_z, 0.01), "boss_push_speed_and_limit_come_from_stage_definition")
 	_check(_named("on_final_boss_spawned").size() == 1 and _combat.boss_enemy == fb and _sd.boss_is_final and _sd.get_live_alive_cap() == 0, "final_boss_event_and_normal_spawn_cap_zero")
 	_check(str(_combat.hud._stage_status_label(_sd)) == "最終首領" and _combat._pressure_line.visible and not _sd.pressure_started, "hud_final_boss_and_pressure_line_visible")

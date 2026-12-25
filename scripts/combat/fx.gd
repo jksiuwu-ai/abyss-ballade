@@ -320,8 +320,8 @@ static func soul_orb(parent: Node3D, pos: Vector3, color: Color, big: bool = fal
 static func base_crack(parent: Node3D, pos: Vector3, half_extents: Vector2, color: Color, big: bool = false) -> void:
 	if parent == null or not is_instance_valid(parent):
 		return
-	var mat := PixelArt.material(color.lightened(0.35), {"tex": "crack", "unshaded": true, "alpha": true, "mipmaps": false, "priority": 3})
-	mat.albedo_color = Color(1.0, 0.94, 1.0, 0.92)
+	var mat := PixelArt.material(color.lightened(0.35), {"tex": "crack", "additive": true, "mipmaps": true, "priority": 3})
+	mat.albedo_color = Color(color.r * 0.7 + 0.3, color.g * 0.7 + 0.3, color.b * 0.7 + 0.3, 0.92)
 	var mi := MeshInstance3D.new()
 	mi.name = "BaseCrack"
 	mi.set_meta("fx_kind", "base_crack")

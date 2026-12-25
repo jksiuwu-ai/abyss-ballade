@@ -1,6 +1,9 @@
 extends RefCounted
-## Original procedural pixel-art texture + low-poly material helpers.
-## Every texture in the prototype is generated here at runtime; nothing is downloaded.
+## Procedural texture + low-poly mesh helpers.
+## CC0-first policy (docs/reference/art_asset_policy.md): scene surfaces use the CC0 ambientCG
+## PBR sets via CC0Materials and VFX aliases (glow_soft/spark/flame/crack/smoke/...) resolve to
+## the CC0 Kenney Particle Pack sprites. What remains procedural here is gameplay readability
+## art (telegraph rings, blob shadows, orb sprites) and legacy fallbacks kept for tests.
 
 static var _tex_cache: Dictionary = {}
 
@@ -25,9 +28,15 @@ static func _finish(img: Image, mipmaps: bool = true) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-static func tex(name: String) -> ImageTexture:
+## CC0-first: VFX aliases (glow/spark/flame/smoke/...) resolve to the Kenney Particle Pack
+## sprites in assets/cc0/vfx/kenney via CC0Materials; remaining gameplay sprites stay procedural.
+static func tex(name: String) -> Texture2D:
 	if _tex_cache.has(name):
 		return _tex_cache[name]
+	var cc0_tex: Texture2D = CC0Materials.vfx_for_alias(name)
+	if cc0_tex != null:
+		_tex_cache[name] = cc0_tex
+		return cc0_tex
 	var img: Image
 	match name:
 		"floor":
@@ -60,22 +69,40 @@ static func tex(name: String) -> ImageTexture:
 			img = _make_banner()
 		_:
 			img = _make_placeholder()
-	var t: ImageTexture = _finish(img, name not in ["spark"])
+	var t: ImageTexture = _finish(img, name != "spark")
 	_tex_cache[name] = t
 	return t
 
 
+## True when the texture id resolves to a CC0 raster sprite (smooth filtering, no pixel grid).
+
+
+## All procedural textures are authored at +50% linear resolution (total pixels x2.25).
+## UV repeats are unchanged so the extra texels simply add finer pixel detail.
+static func _upscale_nearest_15(src: Image, new_w: int, new_h: int) -> Image:
+	var out := Image.create(new_w, new_h, false, Image.FORMAT_RGBA8)
+	var sw: int = src.get_width()
+	var sh: int = src.get_height()
+	for y in new_h:
+		for x in new_w:
+			var sx: int = clampi(int(float(x) * float(sw) / float(new_w)), 0, sw - 1)
+			var sy: int = clampi(int(float(y) * float(sh) / float(new_h)), 0, sh - 1)
+			out.set_pixel(x, y, src.get_pixel(sx, sy))
+	return out
+
+
 static func _make_placeholder() -> Image:
-	var img := _new_img(8, 8)
+	var img := _new_img(12, 12)
 	img.fill(Color(1, 0, 1, 1))
 	return img
 
 
-## Jagged radial crack decal used when an enemy's base slab breaks on death.
+## Jagged radial crack decal used when an enemy's base slab breaks on death. 64 -> 96px.
 static func _make_crack() -> Image:
-	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	var n: int = 96
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
-	var branches: Array = [
+	var raw_branches: Array = [
 		[Vector2(32, 34), Vector2(27, 27), Vector2(34, 19), Vector2(29, 8), Vector2(25, 2)],
 		[Vector2(32, 34), Vector2(40, 28), Vector2(44, 18), Vector2(54, 12)],
 		[Vector2(32, 34), Vector2(22, 38), Vector2(14, 34), Vector2(3, 40)],
@@ -84,27 +111,31 @@ static func _make_crack() -> Image:
 		[Vector2(34, 19), Vector2(44, 22), Vector2(50, 20)],
 		[Vector2(38, 41), Vector2(44, 52), Vector2(52, 63)],
 	]
-	for br in branches:
+	for raw_br in raw_branches:
+		var br: Array = []
+		for q in raw_br:
+			br.append((q as Vector2) * 1.5)
 		for i in range(br.size() - 1):
 			var a: Vector2 = br[i]
 			var b: Vector2 = br[i + 1]
-			var steps: int = maxi(2, int(ceil(a.distance_to(b) * 1.4)))
+			var steps: int = maxi(3, int(ceil(a.distance_to(b) * 1.4)))
 			for s in steps + 1:
 				var p: Vector2 = a.lerp(b, float(s) / float(steps))
-				var px: int = clampi(int(round(p.x)), 1, 62)
-				var py: int = clampi(int(round(p.y)), 1, 62)
+				var px: int = clampi(int(round(p.x)), 1, n - 2)
+				var py: int = clampi(int(round(p.y)), 1, n - 2)
 				img.set_pixel(px, py, Color(1.0, 0.94, 1.0, 1.0))
 				for off in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
-					var qx: int = clampi(px + int(off.x), 0, 63)
-					var qy: int = clampi(py + int(off.y), 0, 63)
+					var qx: int = clampi(px + int(off.x), 0, n - 1)
+					var qy: int = clampi(py + int(off.y), 0, n - 1)
 					var cur: Color = img.get_pixel(qx, qy)
 					if cur.a < 0.3:
 						img.set_pixel(qx, qy, Color(0.92, 0.72, 1.0, 0.42))
 	return img
 
 
+## Flagstone floor 32 -> 48px (same 2-period world tile).
 static func _make_floor(center: bool) -> Image:
-	var img := _new_img(32, 32)
+	var img := _new_img(48, 48)
 	var pal_normal: Array[Color] = [
 		Color("#272b47"), Color("#2e3352"), Color("#353b5d"), Color("#30365a"), Color("#3b4267")
 	]
@@ -115,54 +146,60 @@ static func _make_floor(center: bool) -> Image:
 	var grout := Color("#13152a") if center else Color("#101223")
 	var moss := Color("#1d4a58")
 	var glow_gold := Color("#6e5a35")
-	var stone_w: int = 16 if center else 8
-	for y in 32:
-		for x in 32:
-			var row: int = y / 8
+	var stone_w: int = 24 if center else 12
+	for y in 48:
+		for x in 48:
+			var row: int = y / 12
 			var off: int = (row % 2) * (stone_w / 2)
-			var xo: int = (x + off) % 32
+			var xo: int = (x + off) % 48
 			var cell: int = xo / stone_w
 			var lx: int = xo % stone_w
-			var ly: int = y % 8
+			var ly: int = y % 12
 			var h: int = _hash(cell, row, 3 if center else 11)
 			var col: Color = pal[h % pal.size()]
 			if lx == 0 or ly == 0:
 				col = grout
 				# sparse teal moss creeping through the grout
-				if _hash(x / 2, y / 2, 23) % 13 == 0:
+				if _hash(x / 3, y / 3, 23) % 13 == 0:
 					col = moss
 			else:
 				if lx == 1 and ly == 1:
 					col = col.lightened(0.16)
-				elif lx == stone_w - 1 or ly == 7:
+				elif lx == stone_w - 1 or ly == 11:
 					col = col.darkened(0.2)
-				elif ly == 1 and (lx == 2 or lx == stone_w - 2):
+				elif ly == 1 and (lx == 3 or lx == stone_w - 3):
 					col = col.lightened(0.07)
 				var h2: int = _hash(x, y, 5)
 				if h2 % 19 == 0:
 					col = col.lightened(0.10)
 				if h2 % 29 == 0:
 					col = col.darkened(0.13)
+				# fine bevel highlight along the top-left stone edge
+				if (lx == 2 and ly < 10) or (ly == 2 and lx < stone_w - 2):
+					col = col.lightened(0.045)
 				# a few cracked flagstones
-				if h % 5 == 0 and ((lx == 4 and (ly == 2 or ly == 3)) or (lx == 5 and ly == 4) or (lx == 6 and ly == 5)):
+				if h % 5 == 0 and ((lx == 6 and (ly == 3 or ly == 4)) or (lx == 7 and ly == 5) or (lx == 8 and ly == 6) or (lx == 9 and ly == 7)):
 					col = col.darkened(0.28)
-				if center and h % 7 == 0 and ly == 4 and (lx == 3 or lx == 4):
+				if h % 7 == 0 and (lx == 5 and ly == 8):
+					col = col.darkened(0.18)
+				if center and h % 7 == 0 and ly == 6 and (lx == 4 or lx == 5 or lx == 6):
 					col = glow_gold
 			img.set_pixel(x, y, col)
 	return img
 
 
+## Rock strata texture 32 -> 48px.
 static func _make_rock() -> Image:
-	var img := _new_img(32, 32)
-	for y in 32:
-		for x in 32:
+	var img := _new_img(48, 48)
+	for y in 48:
+		for x in 48:
 			# neutral lavender-grey strata: vertex colours tint this in the cliffs
-			var band: int = _hash(x / 4, y / 8, 7) % 5
+			var band: int = _hash(x / 6, y / 12, 7) % 5
 			var v: float = 0.70 + 0.055 * float(band)
 			var col := Color(v * 0.93, v * 0.91, v * 1.05)
-			if y % 8 == 0:
+			if y % 12 == 0:
 				col = col.darkened(0.34)
-			elif y % 8 == 1 and _hash(x / 2, y, 9) % 3 == 0:
+			elif y % 12 <= 2 and _hash(x / 3, y, 9) % 3 == 0:
 				col = col.darkened(0.2)
 			var h: int = _hash(x, y, 31)
 			if h % 11 == 0:
@@ -170,24 +207,25 @@ static func _make_rock() -> Image:
 			elif h % 17 == 0:
 				col = col.darkened(0.15)
 			# diagonal crack lines
-			if (x + y * 2) % 23 == 0 and _hash(x / 3, y / 3, 4) % 2 == 0:
+			if (x + y * 2) % 34 == 0 and _hash(x / 4, y / 4, 4) % 2 == 0:
 				col = col.darkened(0.3)
 			# tiny lichen / moss pixels
-			if _hash(x / 2, y / 2, 19) % 23 == 0:
+			if _hash(x / 3, y / 3, 19) % 23 == 0:
 				col = Color("#4f8774").lerp(col, 0.25)
 			img.set_pixel(x, y, col)
 	return img
 
 
+## Cut-stone texture 16 -> 24px.
 static func _make_stone() -> Image:
-	var img := _new_img(16, 16)
-	for y in 16:
-		for x in 16:
-			var v: float = 0.78 + 0.04 * float(_hash(x / 2, y / 2, 3) % 5)
+	var img := _new_img(24, 24)
+	for y in 24:
+		for x in 24:
+			var v: float = 0.78 + 0.04 * float(_hash(x / 3, y / 3, 3) % 5)
 			var col := Color(v, v * 0.97, v * 1.06)
-			if x == 0 or y == 0 or x == 8 or y == 8:
+			if x == 0 or y == 0 or x == 12 or y == 12:
 				col = col.darkened(0.28)
-			if x == 1 and y == 1:
+			if (x == 1 or x == 13) and (y == 1 or y == 13):
 				col = col.lightened(0.16)
 			if _hash(x, y, 41) % 17 == 0:
 				col = Color("#72a58e").lerp(col, 0.3)
@@ -195,11 +233,12 @@ static func _make_stone() -> Image:
 	return img
 
 
+## Speckle texture 16 -> 24px.
 static func _make_speckle(seed: int) -> Image:
-	var img := _new_img(16, 16)
-	for y in 16:
-		for x in 16:
-			var c: int = _hash(x / 2, y / 2, seed) % 7
+	var img := _new_img(24, 24)
+	for y in 24:
+		for x in 24:
+			var c: int = _hash(x / 3, y / 3, seed) % 7
 			var v: float = 0.80 + 0.04 * float(c)
 			# small clusters of light/dark pixels keep the low-poly faces readable
 			var p: int = _hash(x, y, seed + 5) % 13
@@ -211,15 +250,16 @@ static func _make_speckle(seed: int) -> Image:
 	return img
 
 
+## Soft radial glow 32 -> 48px.
 static func _make_glow_soft() -> Image:
-	var img := _new_img(32, 32)
-	for y in 32:
-		for x in 32:
-			var dx: float = (float(x) + 0.5) / 32.0 * 2.0 - 1.0
-			var dy: float = (float(y) + 0.5) / 32.0 * 2.0 - 1.0
+	var img := _new_img(48, 48)
+	for y in 48:
+		for x in 48:
+			var dx: float = (float(x) + 0.5) / 48.0 * 2.0 - 1.0
+			var dy: float = (float(y) + 0.5) / 48.0 * 2.0 - 1.0
 			var d: float = sqrt(dx * dx + dy * dy)
 			var a: float = clamp(1.0 - d, 0.0, 1.0)
-			a = floor(a * a * 6.0 + 0.25) / 6.0
+			a = floor(a * a * 9.0 + 0.25) / 9.0
 			# ordered dithering near the rim for a chunky pixel halo
 			if d > 0.58 and ((x + y) % 2 == 0):
 				a *= 0.45
@@ -227,72 +267,66 @@ static func _make_glow_soft() -> Image:
 	return img
 
 
+## Four-point spark 8 -> 12px (crisp star silhouette at the new resolution).
 static func _make_spark() -> Image:
-	var img := _new_img(8, 8)
-	var rows := [
-		"...##...",
-		"...##...",
-		"..####..",
-		"########",
-		"########",
-		"..####..",
-		"...##...",
-		"...##...",
-	]
-	for y in 8:
-		for x in 8:
-			if rows[y][x] == "#":
-				img.set_pixel(x, y, Color(1, 1, 1, 1))
-			else:
-				img.set_pixel(x, y, Color(1, 1, 1, 0))
+	var img := _new_img(12, 12)
+	for y in 12:
+		for x in 12:
+			var dx: float = absf(float(x) - 5.5)
+			var dy: float = absf(float(y) - 5.5)
+			var on: bool = (dx <= 1.5 and dy <= 5.5) or (dy <= 1.5 and dx <= 5.5) or (dx + dy <= 5.0)
+			img.set_pixel(x, y, Color(1, 1, 1, 1.0 if on else 0.0))
 	return img
 
 
+## Rune ring 64 -> 96px.
 static func _make_ring() -> Image:
-	var img := _new_img(64, 64)
-	for y in 64:
-		for x in 64:
-			var dx: float = float(x) - 31.5
-			var dy: float = float(y) - 31.5
+	var img := _new_img(96, 96)
+	for y in 96:
+		for x in 96:
+			var dx: float = float(x) - 47.5
+			var dy: float = float(y) - 47.5
 			var d: float = sqrt(dx * dx + dy * dy)
 			var a: float = 0.0
 			# crisp outer rune ring
-			if d >= 25.2 and d <= 27.8:
+			if d >= 37.8 and d <= 41.7:
 				a = 1.0
-			elif d >= 23.0 and d < 25.2:
+			elif d >= 34.5 and d < 37.8:
 				a = 0.45 if ((x + y) % 2 == 0) else 0.15
-			elif d > 27.8 and d <= 30.0:
+			elif d > 41.7 and d <= 45.0:
 				a = 0.40 if ((x + y) % 2 == 0) else 0.0
 			# soft inner dither band
-			elif d >= 17.0 and d < 23.0:
+			elif d >= 25.5 and d < 34.5:
 				a = 0.10 if ((x + y) % 2 == 0) else 0.0
 			# inner dashed ring
-			if d >= 15.0 and d <= 16.6 and (((int(atan2(dy, dx) * 8.0 / PI) % 2) + 2) % 2 == 0):
+			if d >= 22.5 and d <= 24.9 and (((int(atan2(dy, dx) * 8.0 / PI) % 2) + 2) % 2 == 0):
 				a = max(a, 0.55)
 			# four cardinal rune notches
-			if (abs(dx) < 2.2 and abs(abs(dy) - 26.4) < 3.2) or (abs(dy) < 2.2 and abs(abs(dx) - 26.4) < 3.2):
+			if (abs(dx) < 3.3 and abs(abs(dy) - 39.6) < 4.8) or (abs(dy) < 3.3 and abs(abs(dx) - 39.6) < 4.8):
 				a = 1.0
 			img.set_pixel(x, y, Color(1, 1, 1, clamp(a, 0.0, 1.0)))
 	return img
 
 
+## Soft blob shadow 32 -> 48px.
 static func _make_shadow() -> Image:
-	var img := _new_img(32, 32)
-	for y in 32:
-		for x in 32:
-			var dx: float = (float(x) + 0.5) / 32.0 * 2.0 - 1.0
-			var dy: float = (float(y) + 0.5) / 32.0 * 2.0 - 1.0
+	var img := _new_img(48, 48)
+	for y in 48:
+		for x in 48:
+			var dx: float = (float(x) + 0.5) / 48.0 * 2.0 - 1.0
+			var dy: float = (float(y) + 0.5) / 48.0 * 2.0 - 1.0
 			var d: float = sqrt(dx * dx + dy * dy)
 			var a: float = clamp(1.0 - d, 0.0, 1.0)
 			a = clamp(a * 1.4, 0.0, 1.0)
 			# quantize for a chunky pixel shadow
-			a = floor(a * 5.0) / 5.0
+			a = floor(a * 7.0) / 7.0
 			img.set_pixel(x, y, Color(1, 1, 1, a))
 	return img
 
 
+## Pixel flame 16 -> 24px (authored at 16x16 and nearest-upscaled x1.5).
 static func _make_flame() -> Image:
-	var img := _new_img(16, 16)
+	var src := _new_img(16, 16)
 	var rows := [
 		"......#.........",
 		".....###....#...",
@@ -321,12 +355,13 @@ static func _make_flame() -> Image:
 		for x in 16:
 			var ch: String = rows[y][x]
 			if cmap.has(ch):
-				img.set_pixel(x, y, cmap[ch])
+				src.set_pixel(x, y, cmap[ch])
 			else:
-				img.set_pixel(x, y, Color(1, 1, 1, 0))
-	return img
+				src.set_pixel(x, y, Color(1, 1, 1, 0))
+	return _upscale_nearest_15(src, 24, 24)
 
 
+## Orb texture 16 -> 24px.
 static func _make_orb(name: String) -> Image:
 	var amber_pal := [Color("#9c4c14"), Color("#e88922"), Color("#ffbf3f"), Color("#ffe680"), Color("#fff8d6")]
 	var palettes := {
@@ -350,10 +385,10 @@ static func _make_orb(name: String) -> Image:
 		"orb_pyrebloom": [Color("#4a1830"), Color("#8a2c6b"), Color("#e04a6a"), Color("#ffb04d"), Color("#fff0b0")],
 	}
 	var pal: Array = palettes.get(name, amber_pal)
-	var img := _new_img(16, 16)
-	for y in 16:
-		for x in 16:
-			var swirl: int = _hash(x / 2 + (y / 4), y / 2, 53) % 9
+	var img := _new_img(24, 24)
+	for y in 24:
+		for x in 24:
+			var swirl: int = _hash(x / 3 + (y / 6), y / 3, 53) % 9
 			var idx: int = 2
 			if swirl >= 7:
 				idx = 4
@@ -370,33 +405,34 @@ static func _make_orb(name: String) -> Image:
 	return img
 
 
+## Banner texture 16x24 -> 24x36px.
 static func _make_banner() -> Image:
-	var img := _new_img(16, 24)
+	var img := _new_img(24, 36)
 	var teal := Color("#1a7b83")
 	var teal_d := Color("#12535c")
 	var teal_l := Color("#2aa6a4")
 	var gold := Color("#e9ab45")
 	var dark := Color("#10293a")
-	for y in 24:
-		for x in 16:
+	for y in 36:
+		for x in 24:
 			var c := teal
-			if x == 0 or x == 15:
+			if x == 0 or x == 23:
 				c = teal_d
-			if y == 0 or y == 23:
+			if y == 0 or y == 35:
 				c = gold
-			if y == 2 or y == 21:
-				c = teal_l if (x % 2 == 0) else c
+			if y == 3 or y == 32:
+				c = teal_l if (x % 3 == 0) else c
 			# notched swallow-tail bottom
-			if y >= 20 and abs(x - 7.5) < float(y - 19):
+			if y >= 30 and absf(float(x) - 11.5) < float(y - 29) * 1.5:
 				c = Color(0, 0, 0, 0)
 			# original lantern sigil
-			var dx: float = float(x) - 7.5
-			var dy: float = float(y) - 10.5
-			if abs(dx) + abs(dy) <= 4.2 and abs(dx) + abs(dy) >= 2.2:
+			var dx: float = float(x) - 11.5
+			var dy: float = float(y) - 15.75
+			if absf(dx) + absf(dy) <= 6.3 and absf(dx) + absf(dy) >= 3.3:
 				c = gold
-			if abs(dx) + abs(dy) < 2.2:
+			if absf(dx) + absf(dy) < 3.3:
 				c = dark
-			if abs(dx) + abs(dy) < 1.1:
+			if absf(dx) + absf(dy) < 1.65:
 				c = gold.lightened(0.3)
 			img.set_pixel(x, y, c)
 	return img
@@ -416,7 +452,11 @@ static func material(color: Color, opts: Dictionary = {}) -> StandardMaterial3D:
 	m.roughness = float(opts.get("roughness", 0.86))
 	m.metallic = float(opts.get("metallic", 0.0))
 	m.metallic_specular = float(opts.get("specular", 0.35))
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS if bool(opts.get("mipmaps", true)) else BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	var is_cc0_tex: bool = opts.has("tex") and CC0Materials.VFX_ALIASES.has(str(opts["tex"]))
+	if is_cc0_tex:
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if bool(opts.get("mipmaps", true)) else BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	else:
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS if bool(opts.get("mipmaps", true)) else BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	if opts.has("tex"):
 		m.albedo_texture = tex(str(opts["tex"]))
 	if opts.has("uv"):
@@ -441,6 +481,9 @@ static func material(color: Color, opts: Dictionary = {}) -> StandardMaterial3D:
 		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		# Additive black-background sprites (CC0 Kenney pack) must not receive scene fog on
+		# their opaque black texels, otherwise the whole quad shows up as a fog-coloured square.
+		m.disable_fog = true
 	if bool(opts.get("billboard", false)):
 		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 		m.billboard_keep_scale = true

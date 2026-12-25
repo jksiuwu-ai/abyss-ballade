@@ -572,7 +572,7 @@ func _test_boss_phases() -> void:
 	var skitters: Array = _collect_kind("skitter")
 	_check(skitters.size() == 2, "boss_phase2_enter_summon_2_skitters", "count=%d" % skitters.size())
 	var p2def: Dictionary = boss.definition.boss_phases[1]
-	_check(boss.get_phase_color() == p2def.bar_color and _near(float(boss.speed), 0.68, 0.001), "boss_phase2_colour_and_timers", "bar=%s" % str(boss.get_phase_color()))
+	_check(boss.get_phase_color() == p2def.bar_color and _near(float(boss.speed), 0.68 * 0.80, 0.001), "boss_phase2_colour_and_timers", "bar=%s speed=%.3f" % [str(boss.get_phase_color()), float(boss.speed)])
 	_check(boss._core_mat != null and boss._core_mat.emission == p2def.core_color, "boss_phase2_core_recolour")
 	_check(boss.special_timer <= 3.3 and float(boss.attack_timer) >= 0.35, "boss_phase2_resets_attack_and_special_timers", "special=%.2f attack=%.2f" % [float(boss.special_timer), float(boss.attack_timer)])
 

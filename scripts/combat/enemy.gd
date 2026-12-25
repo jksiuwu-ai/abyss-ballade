@@ -6,9 +6,9 @@ extends Node3D
 
 const HitShape = preload("res://scripts/combat/hit_shape.gd")
 const PixelArt = preload("res://scripts/combat/pixel_art.gd")
-const EnemyPolyVisual = preload("res://scripts/combat/enemy_poly_visual.gd")
 const EnemyBaseVisual = preload("res://scripts/combat/enemy_base_visual.gd")
 const CombatData = preload("res://scripts/combat/combat_data.gd")
+const ENEMY_SPEED_SCALE := 0.80
 const Fx = preload("res://scripts/combat/fx.gd")
 const GridLayout = preload("res://scripts/combat/grid_layout.gd")
 
@@ -90,6 +90,7 @@ var _sprite_tex: Texture2D
 var _poly_viewport: SubViewport
 var _poly_visual = null
 var _poly_px: int = 512
+var _rig: EnemyRig25D = null
 var _base_visual = null
 var _phase_glow: Sprite3D
 var _phase_glow_base: Color = Color(1, 1, 1, 0.55)
@@ -130,7 +131,7 @@ func setup(type_key: String, combat_ref: Node, opts: Dictionary = {}) -> void:
 	if opts.has("hp"):
 		max_hp = float(opts["hp"])
 	hp = max_hp
-	speed = definition.speed * float(opts.get("speed_mult", 1.0))
+	speed = definition.speed * float(opts.get("speed_mult", 1.0)) * ENEMY_SPEED_SCALE
 	damage = definition.damage * _damage_mult
 	radius = definition.radius
 	size_class = definition.size_class
@@ -163,30 +164,18 @@ func setup(type_key: String, combat_ref: Node, opts: Dictionary = {}) -> void:
 
 
 ## Build the convex ground-base polygon used by ball bounces and the BasePolygon visual.
-## Data `base_shape` / `base_size` define the shape; it is guaranteed to fit inside the
-## enemy's footprint rectangle so grid placement, lane clamping and separation stay valid.
+## The polygon mechanism lives in EnemyRig25D (rig owns the base); this mirrors the result
+## for the enemy's gameplay fields. Guaranteed to fit inside the footprint rectangle.
 func _setup_base_polygon() -> void:
 	var fw_world: float = float(footprint_tiles.x) * visual_scale * CombatData.TILE_WIDTH
 	var fd_world: float = float(footprint_tiles.y) * visual_scale * CombatData.TILE_WIDTH
-	base_shape_kind = HitShape.normalize_kind(definition.base_shape if definition != null else "rect")
-	if base_shape_kind == HitShape.KIND_CIRCLE:
-		base_shape_kind = HitShape.KIND_RECT
-	base_size = definition.base_size if definition != null else Vector2.ZERO
-	if base_size.x <= 0.01 or base_size.y <= 0.01:
-		base_size = Vector2(fw_world, fd_world) * 0.62
-	var poly: PackedVector2Array = HitShape.local_polygon(base_shape_kind, base_size)
-	if poly.size() < 3:
-		base_shape_kind = HitShape.KIND_RECT
-		poly = HitShape.local_polygon(base_shape_kind, base_size)
-	var ext: Vector2 = HitShape.polygon_extents(poly)
-	var lim_x: float = maxf(0.05, fw_world * 0.5 - 0.02)
-	var lim_z: float = maxf(0.05, fd_world * 0.5 - 0.02)
-	var fit: float = minf(1.0, minf(lim_x / maxf(ext.x, 0.0001), lim_z / maxf(ext.y, 0.0001)))
-	if fit < 0.9999:
-		for i in poly.size():
-			poly[i] *= fit
-		base_size *= fit
-	base_polygon_local = poly
+	var bp: Dictionary = EnemyRig25D.compute_base_polygon(
+		definition.base_shape if definition != null else "rect",
+		definition.base_size if definition != null else Vector2.ZERO,
+		fw_world, fd_world)
+	base_shape_kind = str(bp["kind"])
+	base_size = bp["size"]
+	base_polygon_local = bp["polygon"]
 
 
 func _ready() -> void:
@@ -199,97 +188,51 @@ func _ready() -> void:
 
 
 func _build_sprite_rig() -> void:
-	_pivot = Node3D.new()
-	_pivot.name = "ModelPivot"
-	add_child(_pivot)
-
-	# Pure Polygon2D layered enemy character rendered in a transparent SubViewport and shown on the
-	# billboard Sprite3D (no external sprite images).  Minibosses/bosses render at 768px for crispness.
-	_poly_px = 768 if maxi(footprint_tiles.x, footprint_tiles.y) >= 3 else 512
-	_poly_viewport = SubViewport.new()
-	_poly_viewport.name = "PolyViewport"
-	_poly_viewport.size = Vector2i(_poly_px, _poly_px)
-	_poly_viewport.transparent_bg = true
-	_poly_viewport.disable_3d = true
-	_poly_viewport.gui_disable_input = true
-	_poly_viewport.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
-	_poly_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	add_child(_poly_viewport)
-	var vis := EnemyPolyVisual.new()
-	vis.name = "PolyVisual"
-	var scale_f: float = float(_poly_px) / 512.0
-	vis.scale = Vector2(scale_f, scale_f)
-	vis.build({
-		"body_color": body_color, "bar_color": bar_color,
-		"accent_color": accent_color, "base_color": definition.base_color if definition != null else Color("#9B6CFF"),
-		"kind": kind, "model_id": str(definition.model_id) if definition != null else kind,
-		"size_class": size_class, "is_boss": is_boss, "is_elite": is_elite,
-	}, scale_f)
-	_poly_viewport.add_child(vis)
-	_poly_visual = vis
-	_sprite_tex = _poly_viewport.get_texture()
-
-	_sprite = Sprite3D.new()
-	_sprite.name = "MonsterSprite"
-	_sprite.texture = _sprite_tex
-	_sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_sprite.shaded = false
-	_sprite.double_sided = true
-	_sprite.centered = true
-	_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
-	_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_sprite.modulate = Color(1, 1, 1, 1)
-	_pivot.add_child(_sprite)
-
+	# Unified enemy rig: species 2D Polygon2D rig (SubViewport -> billboard) + rig-owned
+	# convex polygon base (BasePolygon) + shadow / telegraph ring / boss phase glow.
 	var fw: float = float(footprint_tiles.x) * visual_scale * CombatData.TILE_WIDTH
 	var fd: float = float(footprint_tiles.y) * visual_scale * CombatData.TILE_WIDTH
-	# Content occupies 85% of canvas width in final sprites; scale so the rendered base fills
-	# exactly footprint_tiles.x * visual_scale tiles. Depth comes from grid footprint.
-	_tex_world_w = fw / 0.85
-	_tex_world_h = _tex_world_w * float(_sprite_tex.get_height()) / float(maxi(1, _sprite_tex.get_width()))
-	_sprite.pixel_size = _tex_world_w / float(maxi(1, _sprite_tex.get_width()))
-	# Bottom aligned: content bottom sits 3% of canvas above texture bottom; put it at ground.
-	_sprite.position = Vector3(0.0, _tex_world_h * 0.5 - 0.03 * _tex_world_h, 0.0)
-	visual_top_y = _tex_world_h * 0.97
-
-	# Subtle ground shadow under the slab footprint.
-	_shadow = PixelArt.shadow_quad(self, 2.0, 0.035, 0.52)
-	_shadow.position = Vector3(0.0, 0.035, 0.0)
-	_shadow.scale = Vector3(fw * 0.56, 1.0, fd * 0.56)
-
-	# Coloured polygon base: exact collision outline on the ground (does not inherit _pivot bob/pop).
-	var base_vis = EnemyBaseVisual.new()
-	base_vis.name = "BasePolygon"
-	add_child(base_vis)
-	base_vis.build(base_polygon_local, accent_color, definition.base_color if definition != null else Color("#9B6CFF"))
-	_base_visual = base_vis
-
-	# Attack windup telegraph ring (attack range, not body footprint).
-	_ring_mat = PixelArt.glow_material("ring", Color(1.0, 0.28, 0.2, 0.0), {"vertex_color": false, "priority": 2})
-	_ring = PixelArt.add_mesh(self, PixelArt.quad_plane(2.0, 2.0), _ring_mat, Vector3(0, 0.06, 0), Vector3.ZERO, Vector3.ONE, "AttackTelegraph")
-	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_ring.visible = false
-	_ring.scale = Vector3(_ring_radius * 1.15, _ring_radius * 1.15, _ring_radius * 1.15)
-
-	if ai == "boss":
+	_rig = EnemyRig25D.new()
+	_rig.name = "EnemyRig"
+	add_child(_rig)
+	_rig.build(self, {
+		"kind": kind,
+		"model_id": str(definition.model_id) if definition != null else kind,
+		"base_shape": definition.base_shape if definition != null else "rect",
+		"base_size": definition.base_size if definition != null else Vector2.ZERO,
+		"footprint_tiles": footprint_tiles,
+		"visual_scale": visual_scale,
+		"fw_world": fw,
+		"fd_world": fd,
+		"body_color": body_color,
+		"bar_color": bar_color,
+		"accent_color": accent_color,
+		"base_color": definition.base_color if definition != null else Color("#9B6CFF"),
+		"size_class": size_class,
+		"is_boss": is_boss,
+		"is_elite": is_elite,
+		"ring_radius": _ring_radius,
+	})
+	_pivot = _rig.model_pivot
+	_poly_viewport = _rig.viewport
+	_poly_visual = _rig.visual
+	_sprite_tex = _rig.sprite_tex
+	_sprite = _rig.sprite
+	_poly_px = _rig.poly_px
+	_tex_world_w = _rig.tex_world_w
+	_tex_world_h = _rig.tex_world_h
+	visual_top_y = _rig.visual_top_y
+	_shadow = _rig.shadow
+	_base_visual = _rig.base_visual
+	base_polygon_local = _rig.base_polygon_local
+	_ring_mat = _rig.telegraph_mat
+	_ring = _rig.telegraph_ring
+	if is_boss:
+		_phase_glow = _rig.phase_glow
+		_phase_glow_base = _rig.phase_glow_base
+		if _phase_glow != null:
+			_phase_glow.modulate = _phase_glow_base
 		_core_mat = PixelArt.material(Color("#ff4fd8"), {"emission": Color("#ff4fd8"), "energy": 2.4, "roughness": 0.4})
-		_phase_glow = Sprite3D.new()
-		_phase_glow.name = "PhaseGlow"
-		_phase_glow.texture = PixelArt.tex("glow_soft")
-		_phase_glow.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		_phase_glow.shaded = false
-		_phase_glow.double_sided = true
-		_phase_glow.centered = true
-		_phase_glow.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
-		_phase_glow.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		_phase_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_phase_glow.render_priority = 2
-		var gsize: float = _tex_world_w * (0.42 if kind == "gravemaw" else 0.34)
-		_phase_glow.pixel_size = gsize / float(maxi(1, _phase_glow.texture.get_width()))
-		_phase_glow.position = Vector3(0.0, _tex_world_h * (0.50 if kind == "gravemaw" else 0.47), 0.08)
-		_phase_glow.modulate = _phase_glow_base
-		_pivot.add_child(_phase_glow)
 
 
 func attack_range() -> float:
@@ -640,6 +583,11 @@ func _apply_boss_phase_visual(phase: Dictionary) -> void:
 		_poly_visual.set_accent(core_col)
 	if _base_visual != null and is_instance_valid(_base_visual):
 		_base_visual.set_accent(core_col)
+	if _rig != null and is_instance_valid(_rig):
+		var pidx: int = 0
+		if definition != null:
+			pidx = maxi(0, definition.boss_phases.find(phase))
+		_rig.set_boss_phase(pidx, core_col)
 
 
 func _update_boss_phase_from_ratio() -> void:

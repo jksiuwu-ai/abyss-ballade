@@ -1,0 +1,745 @@
+{
+  "generated": "2026-12-25",
+  "policy": "All external assets under assets/cc0/ are CC0-1.0 (public domain). See docs/reference/art_asset_policy.md.",
+  "textures": [
+    {
+      "id": "paving_138",
+      "asset": "PavingStones138",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=PavingStones138",
+      "license": "CC0-1.0",
+      "author": "ambientCG / Lennart Demes",
+      "note": "mossy flagstones - Sunken Garden floor + terrace tops",
+      "files": {
+        "albedo.jpg": {
+          "sha256": "f93c7d510c11f2ec2dc3552e76088e79bafc7c1f1faca6538e1ed8c8861cf2cc",
+          "bytes": 188433
+        },
+        "ao.jpg": {
+          "sha256": "407f5af82f7559ac5aac36736b795ae4180277fcca8ef901a17e6faf2ab33397",
+          "bytes": 94692
+        },
+        "normal.jpg": {
+          "sha256": "babaf3ed502cdb8f34d3c3b0d7ba1cda31f8d10afadbe92515055e33c8c5052e",
+          "bytes": 146571
+        },
+        "roughness.jpg": {
+          "sha256": "319d132c8aa8ae060b2c843fe3a1b416f1e6e2264fb0d04db7d4ecacaa2276b0",
+          "bytes": 71862
+        }
+      }
+    },
+    {
+      "id": "bricks_112a",
+      "asset": "Bricks112A",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=Bricks112A",
+      "license": "CC0-1.0",
+      "author": "ambientCG / Lennart Demes",
+      "note": "warm stone blocks - Ember Forge floor",
+      "files": {
+        "albedo.jpg": {
+          "sha256": "30c5fc14cbeb925d3eabf8b1e056f22ddd98ff860a32c610dc5544ab9d257674",
+          "bytes": 236286
+        },
+        "ao.jpg": {
+          "sha256": "26e4e8237f78f1029bdde0ab0ff9a7c4766b7db99ff2562ef5239a7548497083",
+          "bytes": 234023
+        },
+        "normal.jpg": {
+          "sha256": "10c3deed075faac207b80c3eac06994a4cde229e7954c50262d6526aa1b8fbae",
+          "bytes": 269612
+        },
+        "roughness.jpg": {
+          "sha256": "a5235ba5b3024a632b997c6aedf9188b166e6566a5f03abbf725943f6adc72eb",
+          "bytes": 220861
+        }
+      }
+    },
+    {
+      "id": "tiles_141",
+      "asset": "Tiles141",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=Tiles141",
+      "license": "CC0-1.0",
+      "author": "ambientCG / Lennart Demes",
+      "note": "pale stone tiles - Astral Shrine floor",
+      "files": {
+        "albedo.jpg": {
+          "sha256": "c20e7ed5f483d61fb0c8ae133d27e26ed52cca264558f569aa778577b25d7610",
+          "bytes": 232099
+        },
+        "normal.jpg": {
+          "sha256": "812efc840330da1c947d899cf1fc765fb64bb40d86d3d95ca249400aea5123e2",
+          "bytes": 59124
+        },
+        "roughness.jpg": {
+          "sha256": "45df83acfb66afc57c85a25cc553e78186afad8d2a4003aeb7f80e712f8cfe17",
+          "bytes": 154552
+        }
+      }
+    },
+    {
+      "id": "paving_146",
+      "asset": "PavingStones146",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=PavingStones146",
+      "license": "CC0-1.0",
+      "author": "ambientCG / Lennart Demes",
+      "note": "small stone pavers - Bone Colonnade floor",
+      "files": {
+        "albedo.jpg": {
+          "sha256": "294af9d99b97388f0bc1c1aae9680d9b5e396564e924903a4bfa351b67c5867e",
+          "bytes": 342982
+        },
+        "ao.jpg": {
+          "sha256": "37cd0e9ffface6d267150a1836d6974f9a82f8c504c003c142fa680a4a34ab2d",
+          "bytes": 306916
+        },
+        "normal.jpg": {
+          "sha256": "696174bc944c8f74f1d0dce8a247b7dc4e8097caa434a41da754961ff0bd7168",
+          "bytes": 348641
+        },
+        "roughness.jpg": {
+          "sha256": "1db0f730515b91d82c9cf3d677b369bcf68e9ad841b8db0fcd81ec826a8416b7",
+          "bytes": 259194
+        }
+      }
+    },
+    {
+      "id": "paving_070",
+      "asset": "PavingStones070",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=PavingStones070",
+      "license": "CC0-1.0",
+      "author": "ambientCG / Lennart Demes",
+      "note": "cool cobbles - Crystal Grotto floor + apron",
+      "files": {
+        "albedo.jpg": {
+          "sha256": "3fdd6b226bbe3f5262c2986538777229a10d2d760ada39da7956ddc7bad23bf0",
+          "bytes": 454392
+        },
+        "ao.jpg": {
+          "sha256": "0386b672dc38e52dc735d6c28db41312609c8bb7c273ea432c758a87a0ff6840",
+          "bytes": 182084
+        },
+        "normal.jpg": {
+          "sha256": "f283d43cf794494bdf5ac226213904e16b50f1eb17bd59ba08f3638c9ca14316",
+          "bytes": 481349
+        },
+        "roughness.jpg": {
+          "sha256": "77fb760bbf66094f32f84de83815a19462f9f216587435ec25bd5e0f3d662841",
+          "bytes": 149456
+        }
+      }
+    },
+    {
+      "id": "paving_150",
+      "asset": "PavingStones150",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=PavingStones150",
+      "license": "CC0-1.0",
+      "author": "ambientCG / Lennart Demes",
+      "note": "large flagstones - Royal Processional floor",
+      "files": {
+        "albedo.jpg": {
+          "sha256": "d395de1c669719407bedf0d8110c8007ab30bacef4c5cd2a9111b9e77af48c3b",
+          "bytes": 143956
+        },
+        "ao.jpg": {
+          "sha256": "ab19073bac2dcce785fb9511ab8623cc324b15b24686df4dcde284d679e16316",
+          "bytes": 152337
+        },
+        "normal.jpg": {
+          "sha256": "1f78ba3c2022947c142eee2d5722dacb25967c08c82b995aa4fa8504529f7b7d",
+          "bytes": 220301
+        },
+        "roughness.jpg": {
+          "sha256": "244f5cd16db3509b226dab65af020c4755dac5c80ea48d066fe4e22a14d95344",
+          "bytes": 122603
+        }
+      }
+    },
+    {
+      "id": "paving_153",
+      "asset": "PavingStones153",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=PavingStones153",
+      "license": "CC0-1.0",
+      "author": "ambientCG / Lennart Demes",
+      "note": "cobble paving - Fungal Terrace floor",
+      "files": {
+        "albedo.jpg": {
+          "sha256": "3e5b8e350244e7650a22676816a6326e031ec068126645dbcc611f86f0920960",
+          "bytes": 165663
+        },
+        "ao.jpg": {
+          "sha256": "ebe576063d1b219a1790e006b2b64c31cef7b75398825daf9600428068e2dfb2",
+          "bytes": 104748
+        },
+        "normal.jpg": {
+          "sha256": "cb8d98a6a20c0ef51b810cf46ddb5e68a058c5421d6bf9b1f1ecacbd4170280c",
+          "bytes": 155299
+        },
+        "roughness.jpg": {
+          "sha256": "dc56eaa2571e42836e1e01f664c1c83e3ca47e55f4e7199fe592b54d62d66d87",
+          "bytes": 115784
+        }
+      }
+    },
+    {
+      "id": "tiles_140",
+      "asset": "Tiles140",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=Tiles140",
+      "license": "CC0-1.0",
+      "author": "ambientCG / Lennart Demes",
+      "note": "dark stone slabs - centre runner",
+      "files": {
+        "albedo.jpg": {
+          "sha256": "36697cc2f431c31eafbf847c4b15c3c0ab94b4fcc651a5f921e447f498c09ea1",
+          "bytes": 223929
+        },
+        "normal.jpg": {
+          "sha256": "75d897570d34c18f62422197004b601a91109bbbc2c2c8258b2d4afc3ddb9fbe",
+          "bytes": 53558
+        },
+        "roughness.jpg": {
+          "sha256": "f53aa08f245889611b7ba1a1da56f33f2aeb03bc1769d196669166c07dedb07e",
+          "bytes": 155408
+        }
+      }
+    },
+    {
+      "id": "bricks_108a",
+      "asset": "Bricks108A",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=Bricks108A",
+      "license": "CC0-1.0",
+      "author": "ambientCG / Lennart Demes",
+      "note": "grey stone blocks - ruins, columns, curbs, cliff facades",
+      "files": {
+        "albedo.jpg": {
+          "sha256": "ec5814599e4091b81d35944a7d201064fd30e4f03cdc5c254964e4be64b4d23f",
+          "bytes": 216596
+        },
+        "ao.jpg": {
+          "sha256": "2323269da70e620da880da150041c0ab6219a321c7155cdaa3f5c00729539323",
+          "bytes": 251288
+        },
+        "normal.jpg": {
+          "sha256": "b6366f419ef99d231492207aa11c9c35075acc5488b2c55cadfec815701810c5",
+          "bytes": 288427
+        },
+        "roughness.jpg": {
+          "sha256": "783194b061f011d7bc34190cd478a268e550d3bc12c0a40aceaa863c1fb24861",
+          "bytes": 224147
+        }
+      }
+    },
+    {
+      "id": "rock_060",
+      "asset": "Rock060",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=Rock060",
+      "license": "CC0-1.0",
+      "author": "ambientCG / Lennart Demes",
+      "note": "craggy grey rock - inner cliffs",
+      "files": {
+        "albedo.jpg": {
+          "sha256": "19023023203e6e286eb710868704fdc6ad377d7b3dfc6a55b2664c44643c510c",
+          "bytes": 195897
+        },
+        "ao.jpg": {
+          "sha256": "b97c33d1b83aa95f7866e74527f49ef166cfc1559812f55cdc2b7fa98776efd2",
+          "bytes": 183281
+        },
+        "normal.jpg": {
+          "sha256": "a257279e9fe0b24a7a5903cc4345736413d1ed1e45e423f2ab3a5d48ca6bfa25",
+          "bytes": 412342
+        },
+        "roughness.jpg": {
+          "sha256": "ed4dc8bcc37daf5714bc5a38bd3fb6c9ca7540dbd0e516fee90d50b42abd69ea",
+          "bytes": 316410
+        }
+      }
+    },
+    {
+      "id": "rock_058",
+      "asset": "Rock058",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=Rock058",
+      "license": "CC0-1.0",
+      "author": "ambientCG / Lennart Demes",
+      "note": "blue-grey fractured rock - outer cliffs",
+      "files": {
+        "albedo.jpg": {
+          "sha256": "4eac4ee0a7689eb68e7d4cc9f7263bbfffcc4a74ff472aba9a638337317476fb",
+          "bytes": 211817
+        },
+        "ao.jpg": {
+          "sha256": "7e0cc005b4cec86cf4f2eb5bbe30e5bdceb9e67b4c6b3786fbc506eaeb19845e",
+          "bytes": 172836
+        },
+        "normal.jpg": {
+          "sha256": "39ca5c6a9e01bd1879483f058a303171b39ae5314d989ef07276609c9a5ba409",
+          "bytes": 400749
+        },
+        "roughness.jpg": {
+          "sha256": "154686fa4f4ae8908e4facf86d4d9d26d8cef5554b062fdd8020bfb666fea5a0",
+          "bytes": 328956
+        }
+      }
+    },
+    {
+      "id": "rock_051",
+      "asset": "Rock051",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=Rock051",
+      "license": "CC0-1.0",
+      "author": "ambientCG / Lennart Demes",
+      "note": "layered slate rock - far ridges",
+      "files": {
+        "albedo.jpg": {
+          "sha256": "3926dbb51f78fda0c0ed35e8d3b321398b955b79167f3cbf77f963a8d15359de",
+          "bytes": 367603
+        },
+        "ao.jpg": {
+          "sha256": "7a584164dcbd1c18735e4cdb82cda50869e5e01ff15ca9dd07623dd90d937ed1",
+          "bytes": 225899
+        },
+        "metalness.jpg": {
+          "sha256": "e16fd9f1acb5a65715fdef59e5cb41a1d6db611f7b8dd9de76b31bd96673887e",
+          "bytes": 6428
+        },
+        "normal.jpg": {
+          "sha256": "a70614250503fbb79121dbe484e7d10bdd7acec92c70925b9ff95fea6bb85346",
+          "bytes": 475210
+        },
+        "roughness.jpg": {
+          "sha256": "e37e5d6eb74ae0c2822d3407f184e3e4f1e3f9cba0de94fe446da684503180db",
+          "bytes": 168876
+        }
+      }
+    },
+    {
+      "id": "rock_030",
+      "asset": "Rock030",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=Rock030",
+      "license": "CC0-1.0",
+      "author": "ambientCG / Lennart Demes",
+      "note": "rough boulder rock - rubble / lumps",
+      "files": {
+        "albedo.jpg": {
+          "sha256": "961b754d4eb21bc0caab3b216acd0e016af37ef60a247aab0cfc32e2e773fd99",
+          "bytes": 383273
+        },
+        "ao.jpg": {
+          "sha256": "703c1bcc383e2d290ce62d9e0b0166feb31739590cacbc8a4d33ac06e18f2c93",
+          "bytes": 163343
+        },
+        "normal.jpg": {
+          "sha256": "e2bb019b9823bee90d5a86bac99811d44ebd1f366bbcfe944cfc505e69c8bc22",
+          "bytes": 707986
+        },
+        "roughness.jpg": {
+          "sha256": "6744d15dacff9a20a857d09846fdcd85e724ee1a96be4b4446b83e0c17a9939a",
+          "bytes": 222427
+        }
+      }
+    },
+    {
+      "id": "wood_096",
+      "asset": "Wood096",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=Wood096",
+      "license": "CC0-1.0",
+      "author": "ambientCG / Lennart Demes",
+      "note": "planks - beams, poles, wood props / banners backdrop",
+      "files": {
+        "albedo.jpg": {
+          "sha256": "478f82c52f3bc31ded8e65adcbb0aa9ebea1515afa5c2e9c3c1a44a68a1cb2ea",
+          "bytes": 127474
+        },
+        "normal.jpg": {
+          "sha256": "336b0f5152429201a1343d030a47f073a291c1390366601b4b8190bba325cc86",
+          "bytes": 66007
+        },
+        "roughness.jpg": {
+          "sha256": "0c03caf4034cf1ece439b364bc858a76fd7373cdfc1290bf252f87e30184c99d",
+          "bytes": 181899
+        }
+      }
+    },
+    {
+      "id": "metal_048a",
+      "asset": "Metal048A",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=Metal048A",
+      "license": "CC0-1.0",
+      "author": "ambientCG / Lennart Demes",
+      "note": "brass/gold trim, floor inlays",
+      "files": {
+        "albedo.jpg": {
+          "sha256": "d6c316389edfcb0d5fcfc876b5b24435f6735395706129293373f32cd447c8aa",
+          "bytes": 47698
+        },
+        "metalness.jpg": {
+          "sha256": "7863eb0c99cf95a4da914f39af23a34997f677ca26f1d090b0f415c9b263e43c",
+          "bytes": 6501
+        },
+        "normal.jpg": {
+          "sha256": "7b0c85c8a2c04ee0575fe98f994e08c01fd9e68aad693cc4951eda722a5f8439",
+          "bytes": 6926
+        },
+        "roughness.jpg": {
+          "sha256": "91022495d18f8ec473114af221ba9b766e05d37e6980a038293e642d43571991",
+          "bytes": 15010
+        }
+      }
+    },
+    {
+      "id": "metal_055a",
+      "asset": "Metal055A",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=Metal055A",
+      "license": "CC0-1.0",
+      "author": "ambientCG / Lennart Demes",
+      "note": "brushed steel / iron",
+      "files": {
+        "albedo.jpg": {
+          "sha256": "13c12b8b8551cda7f02873fcbbea1b5d1e6d6746941ead0f9e163654dd8e9c57",
+          "bytes": 126570
+        },
+        "metalness.jpg": {
+          "sha256": "6d80169e3bc29f03abd660e943f672da61bb32ad502ca6f5dacade1a1be9b22a",
+          "bytes": 18721
+        },
+        "normal.jpg": {
+          "sha256": "9a11a802d1a7070d7cea201fac2ca014a82c53854bfbe75d113fe48b02b67241",
+          "bytes": 35273
+        },
+        "roughness.jpg": {
+          "sha256": "7d93111d18a8302f364d33f348bc030ff77f6b1244bf049e5377a98ba92e3f8a",
+          "bytes": 127458
+        }
+      }
+    },
+    {
+      "id": "fabric_061",
+      "asset": "Fabric061",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=Fabric061",
+      "license": "CC0-1.0",
+      "author": "ambientCG / Lennart Demes",
+      "note": "woven cloth - banners",
+      "files": {
+        "albedo.jpg": {
+          "sha256": "deddba7f4ab3b55e7b64864549c54523e17909a94b7773f7ea34f60cd837e434",
+          "bytes": 360292
+        },
+        "ao.jpg": {
+          "sha256": "acc9189bd2193a96cc0e92a32c8d0a02c70b9055eb2c9cebee1d03513b0dfd5a",
+          "bytes": 239205
+        },
+        "normal.jpg": {
+          "sha256": "a339f99a280c465fbfd806b81c543f5fee2d2bbe3e18c85aa915eb42384aa9d0",
+          "bytes": 406056
+        },
+        "roughness.jpg": {
+          "sha256": "2bec0b78f8fd661ec6778233a435977c6a6185994a86f70a121fe930fbe3cf06",
+          "bytes": 147360
+        }
+      }
+    },
+    {
+      "id": "ice_003",
+      "asset": "Ice003",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=Ice003",
+      "license": "CC0-1.0",
+      "author": "ambientCG / Lennart Demes",
+      "note": "crystal / ice detail",
+      "files": {
+        "albedo.jpg": {
+          "sha256": "3d64486e92847d6a6f02a09cba4c6ced78a8628093886dfe69501aa0c2554e89",
+          "bytes": 184382
+        },
+        "normal.jpg": {
+          "sha256": "c3cadba20f44215ffc80c1d837a6d34c07e25e18004592077398e35f732c4c40",
+          "bytes": 85032
+        },
+        "roughness.jpg": {
+          "sha256": "584f7e1f64a79b71dd2770da52d8b49ae03201751381d6d7ba71242f3ef15b7c",
+          "bytes": 120206
+        }
+      }
+    }
+  ],
+  "sprite_packs": [
+    {
+      "id": "kenney_particle_pack",
+      "source": "opengameart",
+      "page": "https://opengameart.org/content/particle-pack-80-sprites",
+      "url": "https://opengameart.org/sites/default/files/kenney_particlePack.zip",
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "dest": "assets/cc0/vfx/kenney",
+      "files": {
+        "circle_01.png": {
+          "sha256": "06f7db17cccbe850f22c937669fd4dc262e066f8cdbd2ae44fc54891c83062a4",
+          "bytes": 35915
+        },
+        "circle_02.png": {
+          "sha256": "697e6fa5948cc35cc779ae0b22995f5b17f0e02746406d05ec8548921e82ad1b",
+          "bytes": 30403
+        },
+        "circle_03.png": {
+          "sha256": "ecd5e1328a591878c9ad6055e551ff76a390ed5ca1a5bebee28dd850f875c00e",
+          "bytes": 47065
+        },
+        "circle_04.png": {
+          "sha256": "bc666371666459a513bedf2824c9fe9b420f2ca05fd1936d318ad2672373e274",
+          "bytes": 30231
+        },
+        "circle_05.png": {
+          "sha256": "05e87b80ad4e65ddc0904f91f8520bb22059ca05c053ec7f5c780118e1294012",
+          "bytes": 27583
+        },
+        "dirt_01.png": {
+          "sha256": "2bfbb14d4f99982db4712d224bcef3157e7035d09d3b76cb09b64e19946be6d7",
+          "bytes": 46644
+        },
+        "dirt_02.png": {
+          "sha256": "64c4d7d7f529e9ce78929ebf5b312b664ac177cfb63b943f5f2fa2b9bffe9452",
+          "bytes": 53980
+        },
+        "dirt_03.png": {
+          "sha256": "48d4d27e804be46f6031652820987d92567eaa66da924260cd0cc9aa179f4e2f",
+          "bytes": 113946
+        },
+        "fire_01.png": {
+          "sha256": "35fc73c16895d11e6782aba8d4a9b374cd09fad914429cef12d1f6612a38851b",
+          "bytes": 96339
+        },
+        "fire_02.png": {
+          "sha256": "79e656b11d3a0ac9caee1c5961295f1590b9281c53b7ed624d8fff3b888d5681",
+          "bytes": 86394
+        },
+        "flame_01.png": {
+          "sha256": "dc6b5decd0e7e99900b0493fa1496f80e34d272f5603081634d0e99235ea9d2b",
+          "bytes": 35189
+        },
+        "flame_02.png": {
+          "sha256": "ba416e354fb714a45dc665640b8df00d3f5458f45474eeb0db223a78fce0fda9",
+          "bytes": 45366
+        },
+        "flame_03.png": {
+          "sha256": "195f614a39a40b3e03961887e2d817f19bf4ec47f7091a42977c9923b55d8ccf",
+          "bytes": 34261
+        },
+        "flame_04.png": {
+          "sha256": "abc25d707440796489d42e53315b89aa3da54b1b72338e0a0b708ccde78fc0a7",
+          "bytes": 43388
+        },
+        "flame_05.png": {
+          "sha256": "3c3dcda87c882027e268cc7dbae9aa121eb6af6ef24a51b140a794a7212d183a",
+          "bytes": 11404
+        },
+        "flame_06.png": {
+          "sha256": "174a44ab516a969b1b4bf4dfa75d9bb370de5b567bf8fb64966bf89862d6a45f",
+          "bytes": 13722
+        },
+        "flare_01.png": {
+          "sha256": "439a58c4e3486031996af880a841067961218cb7f7cc513ded25dc480f50f840",
+          "bytes": 17953
+        },
+        "LICENSE.txt": {
+          "sha256": "dabd7cc9f78caf9dd0e0c2dbf27eca9c22383bed5bf035bc26341a246b748cc6",
+          "bytes": 645
+        },
+        "light_01.png": {
+          "sha256": "c9e0e947892b87cb71e110e60d85798810142b11aed154542c50b17dc93033b0",
+          "bytes": 60764
+        },
+        "light_02.png": {
+          "sha256": "9ec3befd7a9fa4ef78d503fbb90a633a52a504eee1d57c5859a93226e09e9ddc",
+          "bytes": 60327
+        },
+        "light_03.png": {
+          "sha256": "adbef8446fe55f8a5ad1fe8423e2683f8102bca792164c95f276ab77abefeb5f",
+          "bytes": 62268
+        },
+        "magic_01.png": {
+          "sha256": "ba25d57c52ba4bfe83953acac9ef697135ecdf75aa27b75811380f9771070c36",
+          "bytes": 60113
+        },
+        "magic_02.png": {
+          "sha256": "5aa9465da6c2ca15620e4f1f8f94cf141feb02b8274689d6ae36796484339ae5",
+          "bytes": 68717
+        },
+        "magic_03.png": {
+          "sha256": "d6d41342a586c223c057d0f4000725e639787d31d8ec9ec72c58948b58177c75",
+          "bytes": 43622
+        },
+        "magic_04.png": {
+          "sha256": "db52cb9014be1bb580eaca82ae17e7e01fa28ee29c7325d68274d98152f02baa",
+          "bytes": 31286
+        },
+        "magic_05.png": {
+          "sha256": "1342389b347925ebbc395e0e7c1ef7fef030d2303ff020c6b9ffa07d2a206b63",
+          "bytes": 48663
+        },
+        "scorch_01.png": {
+          "sha256": "bae15192478d1db2cf6da8bccc3e7fad43a87d4354725d66e7d8d33987b8802c",
+          "bytes": 59486
+        },
+        "scorch_02.png": {
+          "sha256": "7c2422ab6a6e2ea940b8feec702058ee6500d8fb881461323d20677700c42ab0",
+          "bytes": 71227
+        },
+        "scorch_03.png": {
+          "sha256": "38898576e04201b6cd211fa87616e4a0f73596a37958b5ef24b541ad208b1fdc",
+          "bytes": 88181
+        },
+        "slash_01.png": {
+          "sha256": "09d9e92bafef8d20d08f58b181bc3daebbe0396afd90cee3e5c7b1a4dff23e49",
+          "bytes": 16775
+        },
+        "slash_02.png": {
+          "sha256": "4c226fe5bcc428ad8859f49832c1a933e31450dc0bafca8ab33610d15d3ea876",
+          "bytes": 28122
+        },
+        "slash_03.png": {
+          "sha256": "4769866a5afc40b61835c4b9f8ee910b2560893a506802a57d35286a03b66a9f",
+          "bytes": 14700
+        },
+        "slash_04.png": {
+          "sha256": "74a2c6f8c91a237287ceca611d6710c88f226ed1a6784bae7aaa34eddcee721b",
+          "bytes": 13373
+        },
+        "smoke_01.png": {
+          "sha256": "288b7a29b659030fe7da333159c641e2325e41e704c05b8c6db1531b59c09897",
+          "bytes": 86344
+        },
+        "smoke_02.png": {
+          "sha256": "34e8306ddf2ab493e58ea36b0e83db2b621a6296fe6ee72aa7ebb4f4554e099e",
+          "bytes": 86644
+        },
+        "smoke_03.png": {
+          "sha256": "588255cfa015d2fd44488cf9a03d15edd73b2f5777dbf0301f431835b49eacc4",
+          "bytes": 33642
+        },
+        "smoke_04.png": {
+          "sha256": "5a529ca033f2ea99f49cead4cb6618acf534d19d4472ca34e879776bd18c9cd3",
+          "bytes": 77863
+        },
+        "smoke_05.png": {
+          "sha256": "d45c9fb99de978e0558492e0a3517ca5f3d8fb4530724c22b1ede6c2f85b16b2",
+          "bytes": 67943
+        },
+        "spark_01.png": {
+          "sha256": "d74634d80aed77812c69e071c92f6ea7e81e54b86e8d4310407a15fcc8a0afb7",
+          "bytes": 82487
+        },
+        "spark_02.png": {
+          "sha256": "13950760bbc53b24d70226c55b9dd658278806f0cc0a03370af1af6b54466998",
+          "bytes": 100419
+        },
+        "spark_03.png": {
+          "sha256": "89c6159f0a532c3d2409e20e36f9885435ceaa42817da40f5f37112527ffd869",
+          "bytes": 72740
+        },
+        "spark_04.png": {
+          "sha256": "542198dcb07aab51469cdb6211c87583ebc2516e6b03238fafbf92c6c8966707",
+          "bytes": 77451
+        },
+        "spark_05.png": {
+          "sha256": "173bcf3e75969a08d8db3e64ec4f5e78ffe11fee156186e30076baea649f673d",
+          "bytes": 44785
+        },
+        "spark_06.png": {
+          "sha256": "b615e988e12bbff49ad061c59d8d08f976fab9f72ceac0224b67b4558e336857",
+          "bytes": 42423
+        },
+        "spark_07.png": {
+          "sha256": "1f1f798a6f969349da9cdbc87738ab8bc26542149f3a421cf9b64726491e01e1",
+          "bytes": 27522
+        },
+        "star_01.png": {
+          "sha256": "fa4440aefefcf5eea5cb816194a216d865e241fc1c8794ed526dc006ac9bd397",
+          "bytes": 29258
+        },
+        "star_02.png": {
+          "sha256": "48b61d81a78523361d51a0c190ead189851501ef752e441c2c63c8a0335ec33c",
+          "bytes": 37858
+        },
+        "star_03.png": {
+          "sha256": "28b6321aa328c31d7aed18d866e9adaa35965cd168e32b66b3b10d6bbe94d620",
+          "bytes": 32321
+        },
+        "star_04.png": {
+          "sha256": "4c8429d19fb97165a3702ac7ff7e7b41d292c8fb9956d674db7028243d86c8f3",
+          "bytes": 21740
+        },
+        "star_05.png": {
+          "sha256": "3c017dd5e0d6f81b6a18ca5541de30216398aaaec1929cbfbf235497a5eb91aa",
+          "bytes": 39630
+        },
+        "star_06.png": {
+          "sha256": "4b55a5f4e03ab541b3d6b81a1b0f41c1e30f700144e1fcf204e4bec31fa1ae73",
+          "bytes": 25156
+        },
+        "star_07.png": {
+          "sha256": "ae3e59099231a3daf031a56b5e0c841aad60ec2fb7549df79412da4c75bb3bcf",
+          "bytes": 25846
+        },
+        "star_08.png": {
+          "sha256": "83e451b6a931f968216196f39e00949c26bfeccea5257f859a944d735266d48d",
+          "bytes": 22840
+        },
+        "star_09.png": {
+          "sha256": "e7536e5457e7b45f6c8e45201c0de4c9109fbc747a9666e99db11e975383c580",
+          "bytes": 32629
+        },
+        "trace_01.png": {
+          "sha256": "fb5857094cacdfaed6886ab48f545a13a64d6fe646030b124b2e334705d7f408",
+          "bytes": 17369
+        },
+        "trace_02.png": {
+          "sha256": "590bf09870a76e840068cd84333d14cde0666d1816e5636efac6201440dc66c7",
+          "bytes": 20280
+        },
+        "trace_03.png": {
+          "sha256": "1226d3973ec9c785a40e89bedc5abc282edc2bb403f756c1a60ef3c694687cf5",
+          "bytes": 24429
+        },
+        "trace_04.png": {
+          "sha256": "a7c0e60352eebe0cdbb7a02e98b14c4558097bda5c86a7a2ae58eede56798143",
+          "bytes": 24865
+        },
+        "trace_05.png": {
+          "sha256": "89ec5d9a02676f5fe83f398a1b869c15e91dc65bef01d2c5f7c67b59bd2a9d8b",
+          "bytes": 22660
+        },
+        "trace_06.png": {
+          "sha256": "b65687a581ee9f8f653378da7c98b97647fc5186661f6be69e6b1eee130e1705",
+          "bytes": 21552
+        },
+        "trace_07.png": {
+          "sha256": "f7c49230d65b38613493a9eea60950a76e7378e7a42ca34f60288ae18a837cc7",
+          "bytes": 18802
+        },
+        "twirl_01.png": {
+          "sha256": "18137131f93a9f97dbe9ba6f405a6c89236759875635c97be8c4859617a6a5f7",
+          "bytes": 31267
+        },
+        "twirl_02.png": {
+          "sha256": "e74be64a75891e88188f4f8e3726835d796837972ab0571d7de88086d7df8ac0",
+          "bytes": 45770
+        }
+      }
+    }
+  ]
+}

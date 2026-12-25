@@ -587,7 +587,7 @@ func _test_enemy_lifecycle_and_pool() -> void:
 		if _combat.projectiles.entries.size() > 0:
 			saw_shot = true
 	var scroll_r: float = float(_sm.distance_travelled) - d_r0
-	var ranged_want_z: float = -2.0 + scroll_r + 0.92 * float(r_frames) * dt
+	var ranged_want_z: float = -2.0 + scroll_r + float(e_ranged.speed) * float(r_frames) * dt
 	_check(saw_shot, "ranged_fires_while_marching")
 	_check(_near(float(e_ranged.position.x), 0.0, 0.001) and _near(float(e_ranged.position.z), ranged_want_z, 0.04), "ranged_march_never_stops_retreats_or_strafes", "x=%.3f z=%.3f want=%.3f" % [float(e_ranged.position.x), float(e_ranged.position.z), ranged_want_z])
 	_combat.projectiles.reset(_combat)
@@ -606,7 +606,7 @@ func _test_enemy_lifecycle_and_pool() -> void:
 	for i in 36:
 		_sm.tick(dt)
 		e_melee._process(dt)
-	var melee_want_z: float = 3.1 + (float(_sm.distance_travelled) - d_ml0) + 1.12 * 36.0 * dt
+	var melee_want_z: float = 3.1 + (float(_sm.distance_travelled) - d_ml0) + float(e_melee.speed) * 36.0 * dt
 	var melee_atk: Array = _named("on_enemy_attack")
 	_check(melee_atk.size() >= 1 and str(melee_atk[0].payload.get("attack", "")) == "melee", "melee_strikes_when_player_is_in_range_while_marching", "attacks=%d" % melee_atk.size())
 	_check(_near(float(e_melee.position.x), 0.4, 0.001) and _near(float(e_melee.position.z), melee_want_z, 0.04), "melee_never_stops_or_chases_to_strike", "x=%.3f z=%.3f want=%.3f" % [float(e_melee.position.x), float(e_melee.position.z), melee_want_z])
@@ -622,7 +622,7 @@ func _test_enemy_lifecycle_and_pool() -> void:
 	for i in 60:
 		_sm.tick(dt)
 		e_sp._process(dt)
-	var sp_want_z: float = -6.0 + (float(_sm.distance_travelled) - d_sp0) + 0.42 * 1.0
+	var sp_want_z: float = -6.0 + (float(_sm.distance_travelled) - d_sp0) + float(e_sp.speed) * 1.0
 	_check(_named("on_enemy_summon").size() >= 1, "spawner_spawns_adds_while_marching")
 	_check(_near(float(e_sp.position.x), -2.0, 0.001) and _near(float(e_sp.position.z), sp_want_z, 0.04), "spawner_march_never_holds_or_chases", "x=%.3f z=%.3f want=%.3f" % [float(e_sp.position.x), float(e_sp.position.z), sp_want_z])
 	# ---- Scroll-mode separation/obstacles never deflect non-boss columns.

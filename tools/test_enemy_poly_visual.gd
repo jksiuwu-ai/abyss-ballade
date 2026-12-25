@@ -1,18 +1,33 @@
 extends SceneTree
-## Gate test for the pure-Polygon2D enemy visual (EnemyPolyVisual wired into enemy.gd):
-## - no external sprites: Sprite3D shows a ViewportTexture; ModelPivot/MonsterSprite invariants kept
-## - layered named parts exist (ShadowBase, Cloak, TailL/R, LegL/R, Torso, ArmL/R, ShoulderL/R, Head, Eyes, Weapon, Grip)
-## - many custom multi-vertex polygons (>= 30 with >= 8 verts, max verts >= 16), outline polygons present
-## - custom shaders: enemy_poly (flash/top light) + enemy_poly_glow (intensity)
-## - procedural animation changes cloak / weapon / breathing / eyes blink; windup raises weapon; hit flash
-## - palettes differ per kind; boss viewport 768; pool/reactivate toggles viewport; boss phase accent
+## Gate test for the redesigned enemy rigs (EnemyRig25D + per-species 2D layered Polygon2D rigs
+## with the convex polygon base integrated):
+## - all 11 enemy identities build through EnemyRig25D: own 2D rig script / skeleton parts,
+##   SubViewport (512, boss/miniboss 768) -> billboard Sprite3D (ModelPivot/MonsterSprite)
+## - base polygon mechanism is owned by the rig: EnemyRig25D.compute_base_polygon() matches
+##   enemy.base_polygon_local and the BasePolygon visual layers (EnemyBaseVisual) exactly
+## - BasePolygon is attached to the host (not the bob pivot); bob/windup never moves the base
+## - every species animates (idle vs windup/move transforms differ), flash + accent propagate
+## - boss phase switches accent on rig glow + base; pool/reactivate toggles viewport update
 ## Usage: godot --headless --path . --script res://tools/test_enemy_poly_visual.gd
 
 const Data = preload("res://scripts/combat/combat_data.gd")
 
+const SPECIES := {
+	"mireling": {"species": "mireling", "variant": "", "kind": "mireling", "vp": 512, "base": 5, "parts": ["ShadowBase", "Body", "Head", "ArmL", "ArmR", "Club", "LegL", "LegR"], "min_polys": 60},
+	"skitter": {"species": "skitter", "variant": "", "kind": "skitter", "vp": 512, "base": 3, "parts": ["ShadowBase", "LegL0", "LegL1", "LegL2", "LegR0", "LegR1", "LegR2", "SpineRidge", "Carapace", "Head", "MandibleL", "MandibleR"], "min_polys": 60},
+	"brute": {"species": "brute", "variant": "", "kind": "brute", "vp": 512, "base": 8, "parts": ["ShadowBase", "Torso", "Head", "Crown", "ShoulderL", "ShoulderR", "ArmL", "ArmR", "LegL", "LegR", "BackSpires"], "min_polys": 60},
+	"thorncast": {"species": "thorncast", "variant": "", "kind": "thorncast", "vp": 512, "base": 4, "parts": ["ShadowBase", "Cloak", "Hood", "Staff", "SeedOrb", "ArmL", "ArmR"], "min_polys": 55},
+	"gloamjelly": {"species": "gloamjelly", "variant": "gloam", "kind": "jelly", "vp": 512, "base": 7, "parts": ["ShadowBase", "Tendril0", "Bell", "Skirt", "Crown"], "min_polys": 50},
+	"motejelly": {"species": "motejelly", "variant": "mote", "kind": "jelly", "vp": 512, "base": 4, "parts": ["ShadowBase", "Tendril0", "Bell", "Skirt", "Crown"], "min_polys": 36},
+	"sporevent": {"species": "sporevent", "variant": "", "kind": "sporevent", "vp": 768, "base": 9, "parts": ["ShadowBase", "Roots", "Stem", "Cap", "Vent", "PodL", "PodR", "SporePuff0"], "min_polys": 60},
+	"sporeling": {"species": "sporeling", "variant": "", "kind": "sporeling", "vp": 512, "base": 6, "parts": ["ShadowBase", "Body", "Cap", "Sprout", "SporePuff", "LegL", "LegR", "ArmL", "ArmR"], "min_polys": 36},
+	"gravemaw": {"species": "gravemaw", "variant": "", "kind": "gravemaw", "vp": 768, "base": 10, "parts": ["ShadowBase", "Skull", "Jaw", "MawCore", "CrystalCrown", "ClawL", "ClawR", "TendrilL0", "TendrilR0"], "min_polys": 100},
+	"bog_tyrant": {"species": "brute", "variant": "tyrant", "kind": "brute", "vp": 768, "base": 4, "parts": ["ShadowBase", "Torso", "Head", "Crown", "ShoulderL", "ShoulderR", "ArmL", "ArmR", "BackSpires"], "min_polys": 60},
+	"thorn_oracle": {"species": "thorncast", "variant": "oracle", "kind": "thorncast", "vp": 768, "base": 4, "parts": ["ShadowBase", "Cloak", "Hood", "Staff", "SeedOrb", "Halo", "OracleOrb0", "OracleOrb1", "OracleOrb2"], "min_polys": 70},
+}
+
 var _scene
 var _combat
-var _hud
 var _pass: int = 0
 var _fail: int = 0
 
@@ -24,13 +39,13 @@ func _initialize() -> void:
 func _check(cond: bool, label: String, detail: String = "") -> void:
 	if cond:
 		_pass += 1
-		print("PASS ", label, (" | " + detail) if detail != "" else "")
+		print("PASS ", label, ((" | " + detail) if detail != "" else ""))
 	else:
 		_fail += 1
-		print("FAIL ", label, (" | " + detail) if detail != "" else "")
+		print("FAIL ", label, ((" | " + detail) if detail != "" else ""))
 
 
-func _near(a: float, b: float, eps: float = 0.01) -> bool:
+func _near(a: float, b: float, eps: float = 0.001) -> bool:
 	return absf(a - b) <= eps
 
 
@@ -39,25 +54,24 @@ func _frames(n: int) -> void:
 		await process_frame
 
 
-func _spawn(kind: String, opts: Dictionary = {}) -> Node:
-	var e = _combat._spawn_enemy(kind, 0.0, -6.0, opts)
+func _spawn(kind: String):
+	var opts: Dictionary = {"with_fx": false, "director_spawn": false}
+	if Data.MINIBOSS_DEFS.has(kind):
+		opts["custom_def"] = Data.miniboss_def(kind)
+	var e = _combat._spawn_enemy(kind, 0.0, -4.0, opts)
 	if e != null:
 		e.set_process(false)
-		e._spawn_t = e._spawn_dur
-		e._spawn_pulse = 0.0
+		e.position = Vector3(0.0, 0.0, -4.0)
 	return e
 
 
-func _all_polys(root: Node) -> Array:
-	var out: Array = []
-	var stack: Array = [root]
-	while not stack.is_empty():
-		var n = stack.pop_back()
-		if n is Polygon2D:
-			out.append(n)
-		for c in n.get_children():
-			stack.append(c)
-	return out
+func _transform_sig(vis) -> float:
+	var acc: float = 0.0
+	for n in vis._reg_nodes:
+		if is_instance_valid(n):
+			acc += n.position.x * 0.013 + n.position.y * 0.017 + n.rotation * 3.1 + n.scale.x * 0.7 + n.scale.y * 1.3
+	acc += vis._root.scale.x * 0.5
+	return acc
 
 
 func _run() -> void:
@@ -65,180 +79,179 @@ func _run() -> void:
 	_scene = packed.instantiate()
 	root.add_child(_scene)
 	current_scene = _scene
-	await _frames(3)
+	await _frames(4)
 	_combat = _scene
-	_hud = _combat.hud
 	_combat.start_run("wanderer")
-	if _combat.stage_director != null:
-		_combat.stage_director.set_director_paused(true)
-	await _frames(2)
+	_combat.set_layout_mode("fixed")
+	_combat.stage_director.set_director_paused(true)
+	await _frames(3)
 
-	# 1) spawn default mireling & inspect visual structure
-	var e = _spawn("mireling")
-	_check(e != null, "spawn_mireling")
-	var spr = e.get_node_or_null("ModelPivot/MonsterSprite")
-	_check(spr != null and spr is Sprite3D, "monster_sprite_is_sprite3d")
-	_check(spr.texture is ViewportTexture, "monster_sprite_uses_viewport_texture")
-	_check(spr.billboard == BaseMaterial3D.BILLBOARD_ENABLED and not spr.shaded and spr.double_sided and spr.visible, "sprite_billboard_unshaded_double_sided")
-	_check(e.get_node_or_null("ModelPivot/ShapeBody") == null and e.get_node_or_null("HitOutline") == null, "no_legacy_prism_nodes")
-	var vp = e.get_node_or_null("PolyViewport")
-	_check(vp != null and vp is SubViewport and vp.size == Vector2i(512, 512), "poly_viewport_512")
-	_check(vp.transparent_bg and vp.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "poly_viewport_transparent_always")
-	var vis = e.get_node_or_null("PolyViewport/PolyVisual")
-	_check(vis != null and vis.has_method("count_polygons"), "poly_visual_node_present")
-	var base_node = e.get_node_or_null("BasePolygon")
-	_check(base_node != null and base_node.get_parent() == e and e._base_visual != null and e._base_visual.polygon == e.base_polygon_local and e.base_polygon_local.size() == 5, "base_polygon_ground_visual_matches_collision")
-	# footprint invariants preserved
-	var d = Data.enemy("mireling")
-	var fw_exp: float = float(d.footprint_tiles.x) * d.visual_scale * Data.TILE_WIDTH
-	_check(_near(float(e._tex_world_w) * 0.85, fw_exp, 0.002), "footprint_world_width_unchanged")
-	_check(_near(float(e.hit_half_extents.x), fw_exp * 0.5, 0.002), "hit_half_extents_unchanged")
-	_check(_near(float(e.visual_top_y), float(e._tex_world_h) * 0.97, 0.002), "visual_top_y_ratio")
-	_check(_near(float(spr.position.y), float(e._tex_world_h) * 0.5 - 0.03 * float(e._tex_world_h), 0.002), "sprite_base_aligned")
+	var palette_sigs := {}
+	var layout_sigs := {}
+	var flashes_ok := true
+	var anim_ok := true
+	var anim_detail := ""
+	var base_ok := true
+	var base_detail := ""
+	var viewports_ok := true
+	var parts_ok := true
+	var parts_detail := ""
 
-	# 2) layered parts & polygon quality
-	var part_names := ["Cloak", "ShadowBase", "TailL", "TailR", "LegL", "LegR", "Torso", "ArmL", "ArmR", "ShoulderL", "ShoulderR", "Head", "Eyes", "Weapon", "Grip"]
-	for nm in part_names:
-		var nd = vis.find_child(nm, true, false)
-		_check(nd != null and nd is Node2D, "part_exists_%s" % nm)
-	var polys: Array = _all_polys(vis)
-	_check(polys.size() >= 100, "many_polygon_layers", str(polys.size()))
-	var rich := 0
-	var max_v := 0
-	var outl := 0
-	var rect_like := 0
-	for p in polys:
-		var v: int = p.polygon.size()
-		max_v = maxi(max_v, v)
-		if v >= 8:
-			rich += 1
-		if v == 4:
-			# count axis-aligned rectangle polygons (should be none)
-			var bb := true
-			for i in v:
-				var a: Vector2 = p.polygon[i]
-				var b: Vector2 = p.polygon[(i + 1) % v]
-				if absf(a.x - b.x) > 0.01 and absf(a.y - b.y) > 0.01:
-					bb = false
-					break
-			if bb:
-				rect_like += 1
-		if str(p.name).ends_with("_Out") or str(p.name) == "Outline":
-			outl += 1
-	_check(rich >= 30, "rich_multi_vertex_polygons_ge_30", str(rich))
-	_check(max_v >= 16, "max_polygon_vertices_ge_16", str(max_v))
-	_check(rect_like == 0, "no_axis_aligned_rectangle_polys", str(rect_like))
-	_check(outl >= 25, "outline_polygons_present", str(outl))
-	# key parts own enough polygons: cloak(>=5), torso(>=8), head(>=8), eyes(>=6), weapon(>=5)
-	var part_counts := {"Cloak": 0, "Torso": 0, "Head": 0, "Eyes": 0, "Weapon": 0}
-	for p in polys:
-		var cur: Node = p
-		while cur != null and cur != vis:
-			if part_counts.has(str(cur.name)):
-				part_counts[str(cur.name)] += 1
-				break
-			cur = cur.get_parent()
-	_check(part_counts["Cloak"] >= 5 and part_counts["Torso"] >= 8 and part_counts["Head"] >= 8 and part_counts["Eyes"] >= 6 and part_counts["Weapon"] >= 5, "key_part_polygon_budgets", str(part_counts))
+	for kind in SPECIES.keys():
+		var spec: Dictionary = SPECIES[kind]
+		var e = _spawn(str(kind))
+		_check(e != null, "spawn_%s" % str(kind))
+		if e == null:
+			continue
+		var rig = e._rig
+		var rig_ok: bool = rig != null and rig is EnemyRig25D and rig == e.get_node_or_null("EnemyRig")
+		_check(rig_ok, "rig_node_owned_%s" % str(kind))
+		if not rig_ok:
+			continue
+		# --- visual pipeline ---
+		var spr = e.get_node_or_null("ModelPivot/MonsterSprite")
+		var vp = e.get_node_or_null("PolyViewport")
+		var vis = e.get_node_or_null("PolyViewport/PolyVisual")
+		var pipe_ok: bool = (
+			spr != null and spr is Sprite3D and spr.texture is ViewportTexture and spr.billboard == BaseMaterial3D.BILLBOARD_ENABLED
+			and not spr.shaded and spr.double_sided and spr.visible
+			and vp != null and vp is SubViewport and vp.size == Vector2i(int(spec.vp), int(spec.vp)) and vp.transparent_bg
+			and vp.render_target_update_mode == SubViewport.UPDATE_ALWAYS
+			and vis != null and vis is EnemyRig2DBase and vis.built
+		)
+		_check(pipe_ok, "species_viewport_sprite_rig_%s" % str(kind), "vp=%s" % (str(vp.size) if vp != null else "null"))
+		viewports_ok = viewports_ok and spr != null and spr.texture is ViewportTexture and vp != null and vp.transparent_bg
+		if vis == null:
+			continue
+		_check(vis.rig_kind == str(spec.kind) and str(rig.species_key) == str(spec.species) and str(rig.variant) == str(spec.variant), "species_rig_mapping_%s" % str(kind), "%s/%s/%s" % [str(vis.rig_kind), str(rig.species_key), str(rig.variant)])
+		var polys: int = int(vis.count_polygons())
+		_check(polys >= int(spec.min_polys), "species_polygon_budget_%s" % str(kind), "polys=%d min=%d" % [polys, int(spec.min_polys)])
+		var dp: Array = vis.direct_parts()
+		var missing := []
+		for pn in spec.parts:
+			if not dp.has(pn):
+				missing.append(str(pn))
+		if not missing.is_empty():
+			parts_ok = false
+			parts_detail += "%s missing %s; " % [str(kind), str(missing)]
+		layout_sigs[str(dp)] = true
+		palette_sigs[(vis.palette["metal_mid"] as Color).to_html() + "|" + (vis.palette["cloth_dark"] as Color).to_html()] = true
 
-	# 3) shaders
-	var fill_mat: ShaderMaterial = null
-	var glow_mat: ShaderMaterial = null
-	for p in polys:
-		var m = p.material
-		if m is ShaderMaterial:
-			var sp := str(m.shader.resource_path)
-			if sp.ends_with("enemy_poly.gdshader"):
-				fill_mat = m
-			elif sp.ends_with("enemy_poly_glow.gdshader"):
-				glow_mat = m
-	_check(fill_mat != null, "fill_shader_enemy_poly")
-	_check(glow_mat != null, "glow_shader_enemy_poly_glow")
-	if fill_mat != null:
-		var has_flash: bool = fill_mat.get_shader_parameter("flash") != null
-		var has_top: bool = fill_mat.get_shader_parameter("top_strength") != null
-		var has_light_y: bool = fill_mat.get_shader_parameter("light_top_y") != null
-		_check(has_flash and has_top and has_light_y, "shader_has_flash_toplight_params")
-	if glow_mat != null:
-		_check(glow_mat.get_shader_parameter("intensity") != null, "glow_shader_intensity_param")
+		# --- integrated base polygon ---
+		var def = e.definition
+		var fw: float = float(e.footprint_tiles.x) * float(e.visual_scale) * float(Data.TILE_WIDTH)
+		var fd: float = float(e.footprint_tiles.y) * float(e.visual_scale) * float(Data.TILE_WIDTH)
+		var bp: Dictionary = EnemyRig25D.compute_base_polygon(def.base_shape, def.base_size, fw, fd)
+		var base_node = e.get_node_or_null("BasePolygon")
+		var ok: bool = (
+			base_node != null and base_node == e._base_visual and base_node.get_parent() == e
+			and e._base_visual != null and e._base_visual.built and e._base_visual.get_parent() == e
+			and e._base_visual.count_base_meshes() == 6
+			and e.base_polygon_local == e._rig.base_polygon_local
+			and e.base_polygon_local == bp["polygon"]
+			and e._base_visual.polygon == e.base_polygon_local
+			and e.base_polygon_local.size() == int(spec.base)
+			and e.base_shape_kind == str(bp["kind"])
+		)
+		if not ok:
+			base_ok = false
+			base_detail += "%s(base=%d want=%d, rig_eq=%s, parent=%s); " % [str(kind), e.base_polygon_local.size(), int(spec.base), str(e.base_polygon_local == e._rig.base_polygon_local), str(base_node.get_parent().name if base_node != null else "null")]
+		# BasePolygon must not be a descendant of the bob pivot ModelPivot.
+		var node_walk: Node = base_node
+		var under_pivot := false
+		while node_walk != null:
+			if node_walk == e._pivot:
+				under_pivot = true
+			node_walk = node_walk.get_parent()
+		if under_pivot:
+			base_ok = false
+			base_detail += "%s base_under_pivot; " % str(kind)
 
-	# 4) procedural animation
-	var cloak = vis.find_child("Cloak", true, false)
-	var torso = vis.find_child("Torso", true, false)
-	var head = vis.find_child("Head", true, false)
-	var eyes = vis.find_child("Eyes", true, false)
-	var weapon = vis.find_child("Weapon", true, false)
-	var tail_l = vis.find_child("TailL", true, false)
-	vis.reset_state()
-	vis.update_anim(0.30, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, false)
-	var c0: float = cloak.rotation_degrees
-	var w0: float = weapon.rotation_degrees
-	var t0y: float = torso.scale.y
-	var tl0: float = tail_l.rotation_degrees
-	var e0y: float = eyes.scale.y
-	vis.update_anim(1.60, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, false)
-	_check(absf(cloak.rotation_degrees - c0) > 1.0, "cloak_sways", "%.2f -> %.2f" % [c0, cloak.rotation_degrees])
-	_check(absf(tail_l.rotation_degrees - tl0) > 1.0, "cloak_tail_sways", "%.2f -> %.2f" % [tl0, tail_l.rotation_degrees])
-	vis.update_anim(1.80, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, false)
-	_check(absf(torso.scale.y - t0y) > 0.02, "breathing_changes_torso_scale", "%.4f -> %.4f" % [t0y, torso.scale.y])
-	vis.update_anim(0.95, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, false)
-	_check(absf(weapon.rotation_degrees - w0) > 0.5, "weapon_idle_sways", "%.2f -> %.2f" % [w0, weapon.rotation_degrees])
-	# blink: cyc = fmod(t + 1.1, 3.7); at t=2.45 cyc=3.55 -> eyes squashed
-	vis.update_anim(2.45, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, false)
-	_check(eyes.scale.y < 0.5, "eyes_blink", "%.2f (from %.2f)" % [eyes.scale.y, e0y])
-	vis.update_anim(0.42, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, false)
-	_check(eyes.scale.y > 0.9, "eyes_open_again", str(eyes.scale.y))
-	# moving animation faster/different
-	vis.update_anim(0.55, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, false)
-	var w_move: float = weapon.rotation_degrees
-	vis.update_anim(0.95, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, false)
-	_check(absf(weapon.rotation_degrees - w_move) > 1.0, "moving_vs_idle_weapon_diff")
-	# windup raises weapon (more negative rotation)
-	vis.reset_state()
-	vis.update_anim(0.42, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, false)
-	var w_idle: float = weapon.rotation_degrees
-	vis.update_anim(0.42, 0.0, 1.0, 0.85, 0.0, 0.0, 1.0, false)
-	_check(weapon.rotation_degrees < w_idle - 6.0, "windup_raises_weapon", "%.2f vs %.2f" % [w_idle, weapon.rotation_degrees])
+		# --- animation, flash, accent ---
+		e._anim_t = 0.55
+		e._update_visual(0.0, 0.0, 1.0, true)
+		var sig_idle: float = _transform_sig(vis)
+		var base_y0: float = e._base_visual.position.y
+		e._pivot.position = Vector3(0.0, 0.42, 0.0)
+		if not _near(e._base_visual.position.y, base_y0, 0.0001):
+			base_ok = false
+			base_detail += "%s base_moved_with_pivot; " % str(kind)
+		e._update_visual(0.0, 1.0, 1.0, false)
+		e._anim_t = 0.9
+		e._update_visual(0.016, 1.0, 1.0, false)
+		var sig_move: float = _transform_sig(vis)
+		e._lunge_left = 0.2
+		e._hit_punch = 0.8
+		e._update_visual(0.016, 1.0, 1.0, false)
+		var sig_hit: float = _transform_sig(vis)
+		if absf(sig_move - sig_idle) < 0.02 and absf(sig_hit - sig_idle) < 0.02:
+			anim_ok = false
+			anim_detail += "%s static; " % str(kind)
+		e._lunge_left = 0.0
+		e._hit_punch = 0.0
+		e._update_visual(0.0, 0.0, 1.0, true)
+		# every rig exposes at least one glow polygon that follows set_accent
+		if vis._glow_polys.size() < 1:
+			flashes_ok = false
+		vis.set_accent(Color("#ff22aa"))
+		if not (vis._glow_polys[0].color as Color).is_equal_approx(Color("#ff22aa")):
+			flashes_ok = false
+		vis.set_flash(0.7)
+		if not _near(float(vis._flash_value), 0.7, 0.01):
+			flashes_ok = false
+		vis.set_flash(0.0)
+		# restore accent colour
+		vis.set_accent(e.accent_color)
+		e.queue_free()
+		await _frames(1)
 
-	# 5) hit flash through enemy.gd hooks
-	_check(float(fill_mat.get_shader_parameter("flash")) <= 0.01, "flash_idle_zero")
-	e.take_damage(1.0)
-	_check(e.hit_flash_left > 0.0, "take_damage_starts_flash")
-	await _frames(1)
-	# drive _update_visual manually with full flash timer
-	e.hit_flash_left = 0.06
-	e._update_visual(0.0, 0.0, 1.0, false)
-	var fl: float = float(fill_mat.get_shader_parameter("flash"))
-	_check(fl > 0.7, "hit_flash_shader_param_high", str(fl))
-	e._clear_flash()
-	_check(float(fill_mat.get_shader_parameter("flash")) <= 0.01, "clear_flash_resets_shader")
+	_check(parts_ok, "species_skeleton_parts_present", parts_detail)
+	_check(base_ok, "rig_owns_base_polygon_and_base_visual_matches", base_detail)
+	_check(anim_ok, "every_species_rig_animates_states", anim_detail)
+	_check(flashes_ok, "flash_and_accent_propagate_to_rig_glow_polys")
+	_check(layout_sigs.size() >= 9, "nine_distinct_skeleton_layouts_across_species", str(layout_sigs.size()))
+	_check(palette_sigs.size() >= 8, "palettes_differ_across_species", str(palette_sigs.size()))
+	_check(viewports_ok, "all_species_sprites_use_viewport_textures")
 
-	# 6) palette variations & boss viewport
-	var e_sk = _spawn("skitter")
-	var vis_sk = e_sk.get_node("PolyViewport/PolyVisual")
-	_check(vis_sk.palette["metal_mid"] != vis.palette["metal_mid"] and vis_sk.palette["cloth_dark"] != vis.palette["cloth_dark"], "palette_differs_per_kind")
+	# Boss / miniboss special checks.
 	var gm = _spawn("gravemaw")
-	var vp_gm = gm.get_node("PolyViewport")
-	_check(vp_gm.size == Vector2i(768, 768), "boss_viewport_768", str(vp_gm.size))
-	var vis_gm = gm.get_node("PolyViewport/PolyVisual")
-	_check(vis_gm.palette["metal_mid"] != vis.palette["metal_mid"], "boss_palette_distinct")
-	# boss phase accent override
-	gm._apply_boss_phase_visual({"core_color": Color("#ff22aa")})
-	_check(vis_gm._accent.is_equal_approx(Color("#ff22aa")), "boss_phase_accent_updates_glow", str(vis_gm._accent))
+	_check(gm != null and gm.get_node("PolyViewport").size == Vector2i(768, 768), "boss_gravemaw_viewport_768")
+	if gm != null:
+		var vis_gm = gm.get_node("PolyViewport/PolyVisual")
+		_check(vis_gm.rig_kind == "gravemaw" and vis_gm.direct_parts().has("Jaw") and vis_gm.direct_parts().has("MawCore") and vis_gm.direct_parts().has("CrystalCrown"), "gravemaw_maw_jaw_crown_parts")
+		gm._apply_boss_phase_visual({"core_color": Color("#ff22aa")})
+		_check(vis_gm._accent.is_equal_approx(Color("#ff22aa")) and gm._base_visual.accent_color.is_equal_approx(Color("#ff22aa")), "boss_phase_accent_updates_rig_and_base")
+		var has_maw_glow := false
+		for p in vis_gm._glow_polys:
+			if (p.color as Color).is_equal_approx(Color("#ff22aa")):
+				has_maw_glow = true
+		_check(has_maw_glow and gm._rig.base_polygon_local == gm.base_polygon_local, "boss_phase_accent_reaches_glow_polys_and_polygon_matches")
+		gm.queue_free()
+		await _frames(1)
+	var ty = _spawn("bog_tyrant")
+	var orc = _spawn("thorn_oracle")
+	_check(ty != null and ty._rig.variant == "tyrant" and ty.get_node("PolyViewport").size == Vector2i(768, 768), "bog_tyrant_variant_rig_768")
+	var ty_crown = ty.get_node("PolyViewport/PolyVisual")._find("CrownGold") if ty != null else null
+	_check(ty_crown != null, "bog_tyrant_golden_crown_geometry")
+	_check(orc != null and orc._rig.variant == "oracle" and orc.get_node("PolyViewport").size == Vector2i(768, 768), "thorn_oracle_variant_rig_768")
+	var orc_mask = orc.get_node("PolyViewport/PolyVisual")._find("OracleMask") if orc != null else null
+	_check(orc_mask != null and orc.get_node("PolyViewport/PolyVisual")._find("HaloRing") != null, "thorn_oracle_mask_and_halo_geometry")
+	if ty != null:
+		ty.queue_free()
+	if orc != null:
+		orc.queue_free()
+	await _frames(1)
 
-	# 7) pool / reactivate viewport update
-	e.prepare_for_pool()
-	_check(vp.render_target_update_mode == SubViewport.UPDATE_DISABLED, "pool_disables_viewport_update")
-	e.reactivate("mireling", _combat)
-	_check(vp.render_target_update_mode == SubViewport.UPDATE_ALWAYS and e.get_node_or_null("PolyViewport/PolyVisual") != null, "reactivate_reenables_viewport_and_visual")
+	# Pool / reactivate viewport update.
+	var e_pool = _spawn("mireling")
+	if e_pool != null:
+		e_pool.prepare_for_pool()
+		_check(e_pool.get_node("PolyViewport").render_target_update_mode == SubViewport.UPDATE_DISABLED, "pool_disables_viewport_update")
+		e_pool.reactivate("mireling", _combat)
+		_check(e_pool.get_node("PolyViewport").render_target_update_mode == SubViewport.UPDATE_ALWAYS and e_pool.get_node_or_null("PolyViewport/PolyVisual") != null and e_pool.get_node_or_null("ModelPivot/MonsterSprite") != null, "reactivate_reenables_viewport_and_visual")
+		e_pool.queue_free()
+		await _frames(1)
 
-	# 8) all kinds instantiate
-	for k in ["mireling", "skitter", "brute", "thorncast", "gloamjelly", "motejelly", "sporevent", "sporeling", "gravemaw"]:
-		var ek = _spawn(str(k))
-		var ok := ek != null and ek.get_node_or_null("PolyViewport/PolyVisual") != null and ek.get_node_or_null("ModelPivot/MonsterSprite") != null
-		_check(ok, "kind_instantiate_%s" % str(k))
-
-	_combat.get_tree().paused = false
-	_hud._release_all_joysticks()
 	_combat.queue_free()
 	await _frames(2)
 	print("ENEMY_POLY_TEST_DONE pass=%d fail=%d" % [_pass, _fail])
