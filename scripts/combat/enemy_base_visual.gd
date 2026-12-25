@@ -1,10 +1,6 @@
 extends Node3D
-## Enemy ground base (3D XZ plane): layered flat polygons whose outer rim follows the
-## exact collision polygon in enemy.base_polygon_local, so players can read bounce angles.
-## Built from PixelArt.polygon_plate / polygon_ring helpers with unshaded materials.
-## Visual layers (low -> high): BaseFill (tinted plate), BaseInset (inset plate),
-## BaseInsetRing (inset accent line), BaseOutline (dark thick outer band),
-## BaseRim (accent band on the collision edge), BasePip0..N (vertex diamonds).
+## Enemy ground base: either layered markers or a low stone plate, built from the
+## exact collision polygon in enemy.base_polygon_local so players can read bounce angles.
 
 const PixelArt = preload("res://scripts/combat/pixel_art.gd")
 const HitShape = preload("res://scripts/combat/hit_shape.gd")
@@ -15,6 +11,7 @@ const Y_INSET_RING := 0.0445
 const Y_OUTLINE := 0.046
 const Y_RIM := 0.048
 const Y_PIP := 0.050
+const STONE_TOP_Y := 0.135
 
 var polygon: PackedVector2Array = PackedVector2Array()
 var accent_color: Color = Color("#ffe35a")
@@ -33,6 +30,7 @@ var _inset_ring_mat: StandardMaterial3D
 var _outline_mat: StandardMaterial3D
 var _rim_mat: StandardMaterial3D
 var _pip_mat: StandardMaterial3D
+var _stone_plate: bool = false
 var _fill_base: Color = Color("#2b2147", 0.68)
 var _t: float = 0.0
 var _windup: float = 0.0
@@ -40,12 +38,17 @@ var _flash: float = 0.0
 var _spawn_w: float = 1.0
 
 
-func build(poly: PackedVector2Array, accent: Color, base_col: Color) -> void:
+func build(poly: PackedVector2Array, accent: Color, base_col: Color, use_stone_plate: bool = false) -> void:
 	if built or poly.size() < 3:
 		return
 	polygon = poly.duplicate()
 	accent_color = accent
 	base_color = base_col
+	_stone_plate = use_stone_plate
+	if _stone_plate:
+		_build_stone_plate()
+		built = true
+		return
 	var ext: Vector2 = HitShape.polygon_extents(polygon)
 	var max_ext: float = maxf(ext.x, ext.y)
 	var dark_hw: float = clampf(max_ext * 0.045, 0.050, 0.100)
@@ -75,6 +78,52 @@ func build(poly: PackedVector2Array, accent: Color, base_col: Color) -> void:
 	_pips = _mk_mesh("BasePips", _build_pips_mesh(polygon, pip_r), _pip_mat)
 	built = true
 	_apply_colors()
+
+
+func _build_stone_plate() -> void:
+	const FLOOR_Y := 0.012
+	const CONTACT_Y := 0.065
+	const TOP_SCALE := 0.78
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var bevel := SurfaceTool.new()
+	bevel.begin(Mesh.PRIMITIVE_TRIANGLES)
+	bevel.set_smooth_group(-1)
+	# Bevel inwards: the upper edge of each side wall is still the real bounce edge.
+	var top := PackedVector3Array()
+	for p in polygon:
+		top.append(Vector3(p.x * TOP_SCALE, STONE_TOP_Y, p.y * TOP_SCALE))
+	for i in polygon.size():
+		var j := (i + 1) % polygon.size()
+		var a := Vector3(polygon[i].x, CONTACT_Y, polygon[i].y)
+		var b := Vector3(polygon[j].x, CONTACT_Y, polygon[j].y)
+		var foot_a := Vector3(a.x, FLOOR_Y, a.z)
+		var foot_b := Vector3(b.x, FLOOR_Y, b.z)
+		st.set_color(Color("#666b85"))
+		for v in [foot_a, foot_b, b, foot_a, b, a]:
+			st.add_vertex(v)
+		# Hold the stone facets at a readable value in Abyss lighting, without emission.
+		var normal_x := (polygon[j] - polygon[i]).normalized().y
+		var facet := Color("#9296ae").lerp(Color("#666d89"), (1.0 - normal_x) * 0.5)
+		bevel.set_color(facet)
+		for v in [a, b, top[j], a, top[j], top[i]]:
+			bevel.add_vertex(v)
+	st.set_color(Color("#868ba8"))
+	for i in range(1, top.size() - 1):
+		st.add_vertex(top[0])
+		st.add_vertex(top[i])
+		st.add_vertex(top[i + 1])
+	st.generate_normals()
+	st.set_material(CC0Materials.pbr("rock_051", Color.WHITE, {
+		"vertex_color": true, "triplanar": true, "uv_scale": 1.1,
+		"normal_scale": 0.18, "specular": 0.16,
+	}))
+	bevel.generate_normals()
+	bevel.set_material(CC0Materials.pbr("rock_051", Color.WHITE, {
+		"vertex_color": true, "triplanar": true, "uv_scale": 1.1, "unshaded": true,
+	}))
+	_mk_mesh("StonePlate", bevel.commit(st.commit()), null)
 
 
 ## One combined mesh for every vertex diamond (keeps each base at 6 MeshInstance3D total).
@@ -118,18 +167,20 @@ func set_flash(amount: float) -> void:
 
 
 func update_visual(t: float, windup_w: float, flash: float, spawn_w: float) -> void:
+	if not built or _stone_plate:
+		return
 	_t = t
 	_windup = clampf(windup_w, 0.0, 1.0)
 	_flash = clampf(flash, 0.0, 1.0)
 	_spawn_w = clampf(spawn_w, 0.0, 1.0)
-	if not built:
-		return
 	var pop: float = 0.82 + 0.18 * (1.0 - pow(1.0 - _spawn_w, 3.0))
 	scale = Vector3(pop, 1.0, pop)
 	_apply_colors()
 
 
 func _apply_colors() -> void:
+	if _stone_plate:
+		return
 	var pulse: float = 0.5 + 0.5 * sin(_t * 2.6)
 	var w: float = _windup
 	var fl: float = _flash

@@ -33,7 +33,10 @@ var _is_tyrant: bool = false
 func _build_rig() -> void:
 	rig_kind = "brute"
 	_is_tyrant = variant == "tyrant"
-	_build_ground_shadow(184.0, 494.0)
+	if _is_tyrant:
+		_build_ground_shadow(184.0, 494.0)
+	else:
+		_build_ground_shadow(112.0, 489.0, 0.32)
 	var rock: Color = palette["metal_mid"]
 	var rock_d: Color = palette["metal_dark"]
 	var rock_l: Color = palette["metal_light"]
@@ -111,17 +114,19 @@ func _build_rig() -> void:
 	_add(_shoulder_r, _pv_sh_r, PackedVector2Array([Vector2(448, 250), Vector2(464, 226), Vector2(440, 204), Vector2(430, 232)]), rock_l, 3.0, true, "PauldronRFel")
 	_add(_shoulder_r, _pv_sh_r, _oval(408, 256, 12, 12, 10), (gold if _is_tyrant else rune.darkened(0.15)), 3.0, true, "PauldronRStud")
 
-	# Pillar forearms + knuckle fists.
+	# Lift Brute's forearm artwork above the bevels without moving its animation pivots.
+	var arm_l_origin := _pv_arm_l + (Vector2.ZERO if _is_tyrant else Vector2(-10, 38))
+	var arm_r_origin := _pv_arm_r + (Vector2.ZERO if _is_tyrant else Vector2(10, 38))
 	_arm_l = _reg(_mk_node(_root, "ArmL", _pv_arm_l, Vector2.ZERO))
-	_add(_arm_l, _pv_arm_l, PackedVector2Array([Vector2(100, 326), Vector2(162, 318), Vector2(176, 372), Vector2(168, 424), Vector2(104, 434), Vector2(62, 398), Vector2(68, 350)]), rock_d, 4.8, true, "ForearmL")
-	_add(_arm_l, _pv_arm_l, PackedVector2Array([Vector2(60, 408), Vector2(96, 392), Vector2(142, 400), Vector2(152, 446), Vector2(128, 486), Vector2(72, 482), Vector2(46, 448)]), rock, 4.8, true, "FistL")
-	_add(_arm_l, _pv_arm_l, PackedVector2Array([Vector2(64, 440), Vector2(92, 428), Vector2(118, 442), Vector2(102, 470), Vector2(70, 468)]), rock_l, 0.0, false, "FistLHi")
-	_add(_arm_l, _pv_arm_l, PackedVector2Array([Vector2(136, 434), Vector2(160, 430), Vector2(164, 448), Vector2(140, 456)]), rune.darkened(0.2), 0.0, false, "FistLRune")
+	_add(_arm_l, arm_l_origin, PackedVector2Array([Vector2(100, 326), Vector2(162, 318), Vector2(176, 372), Vector2(168, 424), Vector2(104, 434), Vector2(62, 398), Vector2(68, 350)]), rock_d, 4.8, true, "ForearmL")
+	_add(_arm_l, arm_l_origin, PackedVector2Array([Vector2(60, 408), Vector2(96, 392), Vector2(142, 400), Vector2(152, 446), Vector2(128, 486), Vector2(72, 482), Vector2(46, 448)]), rock, 4.8, true, "FistL")
+	_add(_arm_l, arm_l_origin, PackedVector2Array([Vector2(64, 440), Vector2(92, 428), Vector2(118, 442), Vector2(102, 470), Vector2(70, 468)]), rock_l, 0.0, false, "FistLHi")
+	_add(_arm_l, arm_l_origin, PackedVector2Array([Vector2(136, 434), Vector2(160, 430), Vector2(164, 448), Vector2(140, 456)]), rune.darkened(0.2), 0.0, false, "FistLRune")
 	_arm_r = _reg(_mk_node(_root, "ArmR", _pv_arm_r, Vector2.ZERO))
-	_add(_arm_r, _pv_arm_r, PackedVector2Array([Vector2(412, 326), Vector2(350, 318), Vector2(336, 372), Vector2(344, 424), Vector2(408, 434), Vector2(450, 398), Vector2(444, 350)]), rock_d, 4.8, true, "ForearmR")
-	_add(_arm_r, _pv_arm_r, PackedVector2Array([Vector2(452, 408), Vector2(416, 392), Vector2(370, 400), Vector2(360, 446), Vector2(384, 486), Vector2(440, 482), Vector2(466, 448)]), rock, 4.8, true, "FistR")
-	_add(_arm_r, _pv_arm_r, PackedVector2Array([Vector2(448, 440), Vector2(420, 428), Vector2(394, 442), Vector2(410, 470), Vector2(442, 468)]), rock_l, 0.0, false, "FistRHi")
-	_add(_arm_r, _pv_arm_r, PackedVector2Array([Vector2(376, 434), Vector2(352, 430), Vector2(348, 448), Vector2(372, 456)]), rune.darkened(0.2), 0.0, false, "FistRRune")
+	_add(_arm_r, arm_r_origin, PackedVector2Array([Vector2(412, 326), Vector2(350, 318), Vector2(336, 372), Vector2(344, 424), Vector2(408, 434), Vector2(450, 398), Vector2(444, 350)]), rock_d, 4.8, true, "ForearmR")
+	_add(_arm_r, arm_r_origin, PackedVector2Array([Vector2(452, 408), Vector2(416, 392), Vector2(370, 400), Vector2(360, 446), Vector2(384, 486), Vector2(440, 482), Vector2(466, 448)]), rock, 4.8, true, "FistR")
+	_add(_arm_r, arm_r_origin, PackedVector2Array([Vector2(448, 440), Vector2(420, 428), Vector2(394, 442), Vector2(410, 470), Vector2(442, 468)]), rock_l, 0.0, false, "FistRHi")
+	_add(_arm_r, arm_r_origin, PackedVector2Array([Vector2(376, 434), Vector2(352, 430), Vector2(348, 448), Vector2(372, 456)]), rune.darkened(0.2), 0.0, false, "FistRRune")
 
 
 func _animate() -> void:

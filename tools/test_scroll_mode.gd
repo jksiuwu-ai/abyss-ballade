@@ -1700,7 +1700,7 @@ func _test_low_hp_warning_effect() -> void:
 	_check(_hud.has_method("_draw_enemy_bars") and _near(float(Hud.LOW_HP_WARN_RATIO), 0.30, 0.001), "hud_keeps_telegraph_hook_and_30_percent_low_hp_threshold")
 	var hud_src: String = str(_hud.get_script().source_code)
 	var f0: int = hud_src.find("func _draw_enemy_bars")
-	var f1: int = hud_src.find("\nfunc _draw_floats", f0 + 1)
+	var f1: int = hud_src.find("\nfunc _draw_elite_overlays", f0 + 1)
 	var bar_fn_src: String = hud_src.substr(f0, maxi(0, f1 - f0))
 	_check(f0 >= 0 and f1 > f0 and not bar_fn_src.contains("e.hp") and not bar_fn_src.contains("bar_color") and not bar_fn_src.contains("is_slowed") and bar_fn_src.contains("windup_left") and bar_fn_src.contains("\"!\""), "enemy_overhead_health_bars_removed_attack_telegraph_kept")
 	var ef0: int = hud_src.find("func _draw_elite_overlays")
@@ -1708,7 +1708,7 @@ func _test_low_hp_warning_effect() -> void:
 	var elite_fn_src: String = hud_src.substr(ef0, maxi(0, ef1 - ef0))
 	var df0: int = hud_src.find("\nfunc _draw() -> void:")
 	var draw_fn_src: String = hud_src.substr(df0, maxi(0, ef0 - df0))
-	_check(ef0 >= 0 and ef1 > ef0 and elite_fn_src.contains("is_elite") and elite_fn_src.contains("hit_half_extents") and elite_fn_src.contains("#FFD166") and not elite_fn_src.contains(".hp") and draw_fn_src.contains("_draw_elite_overlays()"), "elite_gold_base_and_crown_overlay_hook_without_hp_bars")
+	_check(ef0 >= 0 and ef1 > ef0 and elite_fn_src.contains("is_elite") and elite_fn_src.contains("#FFD166") and elite_fn_src.contains("draw_colored_polygon(crown") and elite_fn_src.count("unproject_position(") == 1 and elite_fn_src.count("draw_polyline(") == 1 and not elite_fn_src.contains(".hp") and draw_fn_src.contains("_draw_elite_overlays()"), "elite_crown_kept_without_square_rim_or_hp_bar")
 
 
 func _test_draft_input_guard() -> void:
@@ -2358,8 +2358,14 @@ func _test_phasef_sprite_animation_and_death_fx() -> void:
 		e.set_process(false)
 		e._spawn_t = e._spawn_dur
 		e._spawn_pulse = 0.0
-		var spr = e.get_node_or_null("ModelPivot/MonsterSprite")
-		if spr == null or not spr is Sprite3D or not _near(float(spr.position.y) - e._tex_world_h * 0.5, -0.03 * e._tex_world_h, 0.002) or not _near(float(e.visual_top_y), e._tex_world_h * 0.97, 0.002):
+		var spr: Sprite3D = e.get_node_or_null("ModelPivot/MonsterSprite")
+		var base_aligned := false
+		if spr != null:
+			if k == "brute":
+				base_aligned = _near(spr.position.y, 0.135, 0.002) and _near(spr.offset.y / spr.texture.get_height(), 0.46, 0.002)
+			else:
+				base_aligned = _near(spr.position.y, e._tex_world_h * 0.47, 0.002) and _near(float(e.visual_top_y), e._tex_world_h * 0.97, 0.002)
+		if not base_aligned:
 			anim_ok = false
 			anim_detail += "%s base-align; " % str(k)
 		for step in 72:

@@ -146,7 +146,7 @@ func _run() -> void:
 		var ok: bool = (
 			base_node != null and base_node == e._base_visual and base_node.get_parent() == e
 			and e._base_visual != null and e._base_visual.built and e._base_visual.get_parent() == e
-			and e._base_visual.count_base_meshes() == 6
+			and e._base_visual.count_base_meshes() == (1 if kind == "brute" else 6)
 			and e.base_polygon_local == e._rig.base_polygon_local
 			and e.base_polygon_local == bp["polygon"]
 			and e._base_visual.polygon == e.base_polygon_local

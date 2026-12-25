@@ -236,6 +236,34 @@ func _test_data() -> void:
 	_check(fit_ok, "base_sizes_fit_inside_footprint_and_remain_substantial", fit_detail)
 
 
+func _stone_base_matches_polygon(base_node: Node3D, poly: PackedVector2Array) -> bool:
+	var plate: MeshInstance3D = base_node.get_node_or_null("StonePlate")
+	if base_node.get_child_count() != 1 or plate == null or not plate.mesh is ArrayMesh:
+		return false
+	if plate.mesh.get_surface_count() != 2:
+		return false
+	for i in plate.mesh.get_surface_count():
+		var mat := plate.get_active_material(i) as StandardMaterial3D
+		if mat == null or mat.albedo_texture != CC0Materials.tex("rock_051", "albedo"):
+			return false
+		if mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or mat.emission_enabled:
+			return false
+	var vertices: PackedVector3Array = plate.mesh.surface_get_arrays(1)[Mesh.ARRAY_VERTEX]
+	for i in poly.size():
+		var a := Vector3(poly[i].x, 0.065, poly[i].y)
+		var next := poly[(i + 1) % poly.size()]
+		var b := Vector3(next.x, 0.065, next.y)
+		var found := false
+		for j in range(0, vertices.size(), 3):
+			var triangle := vertices.slice(j, j + 3)
+			if triangle.has(a) and triangle.has(b):
+				found = true
+				break
+		if not found:
+			return false
+	return true
+
+
 func _test_enemy_visuals() -> void:
 	var all_ok: bool = true
 	var detail: String = ""
@@ -259,13 +287,16 @@ func _test_enemy_visuals() -> void:
 		ok = ok and base_node != null and base_node.get_parent() == e
 		ok = ok and e._base_visual != null and bool(e._base_visual.built)
 		ok = ok and e._base_visual.polygon == poly
-		var needed: Array = ["BaseFill", "BaseInset", "BaseInsetRing", "BaseOutline", "BaseRim", "BasePips"]
-		for nm in needed:
-			var nd = base_node.get_node_or_null(str(nm)) if base_node != null else null
-			ok = ok and nd != null and nd is MeshInstance3D
-			if nd != null and nd is MeshInstance3D:
-				ok = ok and nd.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if base_node != null:
+		if base_node != null and kind == "brute":
+			ok = ok and _stone_base_matches_polygon(base_node, poly)
+			base_node.update_visual(0.3, 1.0, 1.0, 0.4)
+			ok = ok and base_node.scale == Vector3.ONE
+			base_node.reset_state()
+		elif base_node != null:
+			var needed: Array = ["BaseFill", "BaseInset", "BaseInsetRing", "BaseOutline", "BaseRim", "BasePips"]
+			for nm in needed:
+				var nd: MeshInstance3D = base_node.get_node_or_null(nm)
+				ok = ok and nd != null and nd.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			ok = ok and base_node.get_child_count() == 6
 			ok = ok and e._base_visual.count_base_meshes() == 6
 			var pips_mi: MeshInstance3D = base_node.get_node_or_null("BasePips")

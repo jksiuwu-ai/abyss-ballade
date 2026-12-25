@@ -104,6 +104,7 @@ func build(host: Node3D, cfg: Dictionary) -> void:
 	var fp: Vector2i = cfg.get("footprint_tiles", Vector2i.ONE)
 	var accent: Color = cfg.get("accent_color", Color("#ffe35a"))
 	var base_col: Color = cfg.get("base_color", Color("#9B6CFF"))
+	var use_stone_plate: bool = cfg.get("kind", "") == "brute"
 
 	# 1) Polygon base mechanism lives in the rig.
 	var bp: Dictionary = compute_base_polygon(str(cfg.get("base_shape", "rect")), cfg.get("base_size", Vector2.ZERO), fw, fd)
@@ -161,8 +162,7 @@ func build(host: Node3D, cfg: Dictionary) -> void:
 	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sprite.modulate = Color(1, 1, 1, 1)
-	# Drawn after the ground base layers (priority 1..6) so the rig body stays clean above
-	# its own base polygon fill; the base rim/pips still read around the feet.
+	# Draw after any translucent base layers (priority 1..6).
 	sprite.render_priority = 7
 	model_pivot.add_child(sprite)
 
@@ -172,6 +172,12 @@ func build(host: Node3D, cfg: Dictionary) -> void:
 	sprite.pixel_size = tex_world_w / float(maxi(1, sprite_tex.get_width()))
 	sprite.position = Vector3(0.0, tex_world_h * 0.5 - 0.03 * tex_world_h, 0.0)
 	visual_top_y = tex_world_h * 0.97
+	if use_stone_plate:
+		# Billboard around the feet: tilting the camera no longer swings the feet out
+		# in front of the plate. The visual offset lives on the sprite, not ModelPivot.
+		sprite.position.y = EnemyBaseVisual.STONE_TOP_Y
+		sprite.offset.y = float(poly_px) * 0.46
+		visual_top_y += tex_world_h * 0.12 # Keep the crown and windup indicator above the horns.
 
 	# 3) Soft ground shadow (direct child of the host, not the bob pivot).
 	shadow = PixelArt.shadow_quad(host, 2.0, 0.035, 0.52)
@@ -183,7 +189,7 @@ func build(host: Node3D, cfg: Dictionary) -> void:
 	base_visual = EnemyBaseVisual.new()
 	base_visual.name = "BasePolygon"
 	host.add_child(base_visual)
-	base_visual.build(base_polygon_local, accent, base_col)
+	base_visual.build(base_polygon_local, accent, base_col, use_stone_plate)
 
 	# 5) Attack windup telegraph ring.
 	telegraph_mat = PixelArt.glow_material("ring", Color(1.0, 0.28, 0.2, 0.0), {"vertex_color": false, "priority": 2})
