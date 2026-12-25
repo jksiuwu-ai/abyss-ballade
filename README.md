@@ -562,6 +562,56 @@ godot --headless --path . --script res://tools/test_cutout_2d.gd
 godot --path . --resolution 1280x720 --script res://tools/qa_vesper3d.gd -- <output_dir>
 ```
 
+## 3D 場景重製 + 漸進式戰鬥氣氛 / VFX（報告：`docs/reference/scene_atmosphere_report.md`）
+
+- **模型庫**：新 `scripts/combat/arena_kit.gd`（SurfaceTool、vertex colour、零外部模型）— 7 套 tile 主題色盤（Garden／Forge／Astral／Bone／Crystal／Royal／Fungal）、倒角方塊、凹槽柱、分段拱門、多面水晶／簇、多層屋頂、符文石碑、地台浮雕、崖壁地層板、遠景塔樓；5 個新 Hero Landmark（太陽祭壇、大拱門、守衛巨像、水晶管風琴、符文鍛爐、巨型菌樹）＋舊 7 個 hero 換主題色。
+- **Scroll arena**：7 tiles 不變（spacing／wrap／pivots／背景 7 clusters／FloorWing 全部保留）；每 tile 加 `FloorInlays`、每 flank 加 `CliffFacade`、`CurbBalustrade`、`SideBatch` 新 hero＋主題色道具（火盆／凹槽柱／旗杆／雙層旗）、遠景 `FarCitadel`、`GateSealKit`、`ObstacleKit` 路面障礙；`FixedArena` 加 `FixedFloorInlays`／`FixedCurbBalustrade`／`FixedPropKit` 同暖色材質。
+- **漸進氣氛**：`RunAtmosphere`（`scripts/combat/run_atmosphere.gd`）＋ `shaders/run_sky.gdshader`（天空漸層／日月／雲／星／星雲／極光）＋ HUD vignette `depth`；跟 `combat.elapsed` 約 8 分鐘由 **破曉暖金** → 金午 → 玫瑰暮色 → 藍昏 → 星夜深淵（Boss warning／segment 再加 depth）；太陽角度／色溫、ambient、霧、glow、曝光、飽和度、火盆／水晶燈、螢火／花瓣粒子全部聯動。只影響視覺，reset／draft pause／victory hold 全部處理。
+- **測試**：`tools/test_scene_atmosphere.gd` 40/0；全套 gates 通過（scroll_mode 306/0、scroll_sides 16/0、telephoto 12/0、phase1–5 等）。
+- **QA 圖**：`docs/renders/scene_redesign/` — `sheet_overview.png`、`sheet_scroll_variants_dawn.png`、`sheet_timeline_dawn_to_abyss.png`、`16_gameplay_readability_abyss.png`；`tools/qa_scene_redesign.gd`。
+
+## 敵人多邊形底座 + 瞄準預覽反彈 + 玩家體型 -30%（報告：`docs/reference/enemy_base_polygon_report.md`）
+
+- **敵人底座**：11 種敵人全部有獨一無二嘅凸多邊形地面底座（`base_shape` / `base_size`，共 64 條反彈邊）：
+  - mireling pentagon 1.50×1.20、skitter triangle 1.00×1.02、brute octagon 2.50×1.55、thorncast diamond 1.55×1.60、gloamjelly heptagon 2.30×1.55、motejelly trapezoid 0.92×0.88、sporevent nonagon 3.40×1.55、sporeling hexagon 1.05×1.05、gravemaw decagon 5.20×3.60、bog_tyrant rect 3.20×2.00、thorn_oracle kite 3.60×2.30（世界單位）。
+  - `scripts/combat/hit_shape.gd` 新增 convex 形狀 trapezoid / kite / pentagon / heptagon / nonagon / decagon、`local_polygon` 包圍盒語意、`edge_normals`、`sweep_circle_vs_polygon`；`combat_data.gd` + `enemy_definition.gd` 用 `base_shape` / `base_size` 取代 legacy hit 欄位。
+  - 視覺：`scripts/combat/enemy_base_visual.gd`（`PixelArt.polygon_plate` / `polygon_ring`）喺 enemy root 直接子節點 `BasePolygon` 畫 6 層地面底座（fill、inset、inset ring、深色外框、accent rim、頂點菱形 pips），外框**精確等於碰撞多邊形**；有脈動 / windup / 受擊白閃 / spawn pop / boss 相位色 / pool / 死亡狀態。
+  - 碰撞：`ball.gd` 改用 `HitShape.circle_vs_polygon(..., e.base_polygon_local)`（原本只撞 footprint 長方形）；反彈公式、cooldown、sub-step、footprint 排位 / lane clamp / `hit_half_extents` 全部不變 → 波會按斜邊真實偏折，footprint 角落唔再無形反彈。
+  - 瞄準預覽：`ball_pool.gd::build_aim_preview` 加入敵人底座 swept-circle 反彈（牆 + 敵人最早碰撞），`hud.gd` 畫出反射後續虛線（較淡）＋ bounce 菱形標記；dead 敵人忽略。
+- **玩家體型 -30%（純視覺）**：`player.gd` 新增 `PLAYER_VISUAL_SCALE := 0.70`；`CUTOUT_WORLD_HEIGHT = 3.90×0.7 = 2.73`（2.5D Rigby2D 預設 + v2 cutout）、`BASE_PIVOT_SCALE = 1.08×0.7 = 0.756`（3D 模型）、地面影 / 光 anchor / 塵埃同步縮；`catch_radius` 保持 1.32、aim origin / 移動 / 數值全部不變。
+- **測試**：`tools/test_enemy_base_polygon.gd` 32/0（11 形狀幾何、每邊 contact/sweep、11 底座 runtime 視覺、真實波 64 條邊反彈、高速不穿透、預覽反彈）、`tools/test_player_visual_scale.gd` 24/0；`qa_phasef_bounce.gd` 64/64；`test_scroll_mode` 第 19 節改為 polygon 邊反彈；`test_enemy_poly_visual` 65/0。
+- **QA 圖**：`docs/renders/demon_girl/enemy_base/` — `sheet_base_shapes.png`（11 底座 annotated）、`sheet_ingame.png`（lineup / 預覽 facet 反彈 / 玩家縮細 / GRAVEMAW 底座）、`07_base_shapes_topdown.png` 等；`tools/qa_enemy_base.gd`。
+
+## 2.5D 方向式骨架 Rig（Phase P0–P1.5 完成：**5 方向** final + 2048² 對位 frames）
+
+- 方向：**Godot 原生免費 2D 骨架**（`Skeleton2D`／`Bone2D`／`Polygon2D` mesh 權重／`SkeletonModification2D` IK+Jiggle）＋ **5 方向**（**-72 / -48 / 0 / +48 / +72**，每 24–48°；原 7 方向嘅 ±24 經 Qwen 重繪後同 ±48 視覺重複 → 棄用，留檔唔入 rig）＋ 2D 插畫分層切件，目標商業 2D 動作遊戲水準；3D GLB 保留作 F6 對比。
+- **Phase P0/P1 已完成**：
+  - 用現有 3D VESPER rig 出齊 7 方向 2048×2048 導航模板（flat 色、normal、depth、線稿、13 個 solo 部件 RGBA pass、43 骨 2D 錨點 manifest）→ `build/rig25d/templates/`。
+  - 本地 ComfyUI **Qwen-Image-Edit-2511** 重繪：v1 prompt 會轉正面（棄用）；v2「鎖死背面」prompt 跑 7 方向，5 個 OK；`p48` 雙 orb／`p72` 右轉唔夠 → v3 專用 prompt 修正。
+  - 逐層重繪測試（aim_0 Hair／Dress／Staff）：畫質達標、solo pass 遮住位完整；但 AI 會重新設計輪廓，量產前要再加 silhouette 鎖／對位。
+- **Phase P1.5（統一修正＋對位＋方向精簡）已完成**：
+  - 舊 `aim_0` 係短髮細翼版、`p48/p72` 底部裁切 → v4 多參考失控、v5 照抄 m24 側面（棄用）；**v6 成功**：`aim_0` 用原畫正背格單圖 polish（裁黑邊補白）、`p48/p72` 用 padded outpaint 補齊靴底／杖尖。
+  - `normalize_finals.py`：去背 RGBA → 以「頭頂→靴底高度 1700px、top y=200、靴帶中線」對位到 2048² 模板座標（manifest 43 骨錨點同一座標系）。
+  - **方向精簡 7→5**：正式方向 `aim_m72, aim_m48, aim_0, aim_p48, aim_p72`（角度 -72/-48/0/+48/+72）；狀態機 bin 邊界 **-60 / -24 / +24 / +60**、hysteresis **3°**、上半身 lean ±12° 補償中點殘餘角（aim ±24° → 0° sprite + lean ±12°）。
+  - **法杖統一（P1.6）**：建 canonical 法杖（`canon/staff_ref.png`：新月爪＋粉紅 orb＋寶石＋尖尾）→ 每方向 Qwen masked inpaint 移除舊杖（`--mask`；m48 彎曲高杖要 v3 遮罩）→ `unify_props.py staff-comp` 沿舊軸線合成（杖尖錨定舊杖尖、長度 0.8×3D guide 杖長、手指保留在杖前）→ 5 方向法杖同一設計、貼地比例一致。
+  - **大小平衡**：Qwen 原始 final framing 差 17% → `normalize_finals.py`（來源 `unify/staffed`）以 horn-top→sole landmark 對齊 + **size-balance k**（head_width/body_height 相對比例，±3%）→ `build/rig25d/frames5/`：body height **1687–1712px**、head width **632–641px**、sole y 全 **1900**。
+  - **翼統一（P1.6）**：全圖 Qwen edit 失敗；改用 masked inpaint 局部重畫翼區（`masks/<view>_wings_redraw.png` + `canon/wings_ref.png` 設計參考）→ 遮罩外 ≤0.03% 改變；m48 翼色／指骨邊統一為深紫＋洋紅；aim_0／p48／p72 微調；m72 翼仍偏粉紅（未完全一致）。最終 1024 圖：`build/rig25d/unify/staffed_final/`。QA：`docs/renders/demon_girl/rig25d/unify/sheet_staff_unify_compare.png`、`sheet_wings_inpaint_compare.png`。
+- **P2a Godot 原生 2.5D rig（`VesperRig25D`）已完成**：
+  - `scripts/combat/rig25d/vesper_rig25d.gd`（`class_name VesperRig25D extends Node2D`）：載入 `assets/characters/demon_girl/rig25d/frames/` 5 張 2048² frame＋`rig25d_manifest.json`（per-view orb 中心／半徑、feet center、sole y、key angle）；單一可見 view、方向狀態機（boundaries -60/-24/+24/+60、3° hysteresis、`view_changed` signal）、residual lean（±12° clamp、×0.55 繞腳 pivot）、procedural **idle / run / cast / hit**、additive orb glow 錨定每方向 orb、hit 白閃光 shader overlay；API 鏡像舊 `DemonGirlCutoutRig`（`set_aim_deg / set_motion / play_cast / play_hit / force_animation / reset_state / get_*`）。
+  - 測試：`tools/test_rig25d.gd` → **92 pass / 0 fail**（`godot --headless --path . --script res://tools/test_rig25d.gd`）。
+  - QA 渲染：`tools/qa_rig25d.gd`（非 headless 行）→ 11 張 512² PNG 喺 `docs/renders/demon_girl/rig25d/qa/`＋總表 `sheet_rig25d_qa.png`（5 方向 idle、lean×2、run、cast、hit×2）。
+  - 資產工具：`tools/rig25d/build_rig25d_assets.py`（frames5 → Godot assets + manifest）。
+- **P2b Rigby2D 2.5D rig（已完成 5 方向 + Desktop runtime + Web flipbook bake）**：
+  - Addon `addons/rigby2d/`（Rigby2D 0.6.2 Godot runtime，GDExtension；Godot 4.8 實測 OK）；CLI 喺 temp（node `rigby`）。
+  - 5 方向分層（`tools/rigby25d/split_layers.py`）：`wing_l, wing_r, leg_l, leg_r, body, hair, horns, staff`（8 層）；`build_rigby_rig.py` 自動 pivot + atlas + skeleton JSON → `rigby convert`；`anim_vesper25d.py`（`rigby run`）建 `idle/run/cast/hit` 4 clips；export → `assets/characters/demon_girl/rigby25d/<view>/`；manifest `rigby25d_manifest.json`。
+  - **Desktop wrapper** `scripts/combat/rigby25d/vesper_rigby25d.gd`（`VesperRigby25D`）：5 個 `RigbySkeleton2D`、單一可見、方向狀態機（-60/-24/+24/+60、3° hysteresis）、lean（±12×0.55）、orb glow（additive、cast boost）、hit tint、cast/hit override；API 同 `VesperRig25D` 一致。`tools/test_rigby25d.gd` → **103 pass / 0 fail**；QA `docs/renders/demon_girl/rig25d/rigby_qa/sheet_rigby25d_qa.png`（11 張）。
+  - **Web flipbook bake**：`tools/bake_rigby25d_frames.gd` 逐幀截 180 幀（idle 10 / run 10 / cast 10 / hit 6 × 5 dirs）→ `tools/rigby25d/pack_web_frames.py` → 256² tiles 3 張 2048² sheet（**8.65 MB**）＋ `web_frames.json` → `assets/characters/demon_girl/rigby25d/web/`；**Web player** `scripts/combat/rigby25d/vesper_web25d.gd`（`VesperWeb25D`，純 GDScript，同 API）；`tools/test_web25d.gd` → **53 pass / 0 fail**；QA `docs/renders/demon_girl/rig25d/web_qa/sheet_web25d_qa.png`。
+  - **分層瑕疵修復**：`tools/rigby25d/refine_layers.py` — hair hole／散髮絲 cleanup＋underlap 補底（wings 18 / legs 46 / body 26 / hair 14 px，3×3 鄰居顏色傳播填色；rest composite 0.00% 差異）→ 重砌 5 rig → anim → export → re-bake 180 幀 → pack（8.38 MB）；QA 新 sheet 唔再見 cast/run 白洞 ghost。
+  - **Player 整合＋預設 flip（已完成）**：`player.gd` 預設 `rig25d_enabled = true`、`cutout_2d_enabled = true` → **VESPER 預設＝2.5D Rigby2D rig**（桌面 `VesperRigby25D`／`OS.has_feature("web")` → `VesperWeb25D`，`_ready` 建 512² SubViewport + billboard Sprite3D）；**F6 = 3D ↔ 2.5D**；舊 v2 cutout 留 `set_rig25d_enabled(false)` fallback；aim/motion/cast/hit/reset 全部 route；`tools/test_player_rig25d.gd` → **58 pass / 0 fail**；舊 gates 加 `set_rig25d_enabled(false)` 後全過：cutout_2d 323/0、vesper3d 243/0、vesper_facing 114/0、phase1–5 46/166/137/130/219、arena 30/0、web_joystick 82/0、combat_hud_layout 46/0、enemy_no_knockback 22/0、speed_controls 60/0、stage_director 130/0、telephoto_camera 12/0、input_melee exit 0；實機 QA `docs/renders/demon_girl/rig25d/rigby_qa/player_default_combat.png`。
+- 工具：`tools/rig25d/...`（見上）＋ `tools/rigby25d/{split_layers,build_rigby_rig,anim_vesper25d,build_rigby25d_assets,pack_web_frames}.py`；Godot：`scripts/combat/rig25d/vesper_rig25d.gd`、`scripts/combat/rigby25d/{vesper_rigby25d,vesper_web25d}.gd`、`tools/{test_rig25d,qa_rig25d,test_rigby25d,qa_rigby25d,test_web25d,qa_web25d,test_player_rig25d,bake_rigby25d_frames}.gd`。
+- QA 圖：`docs/renders/demon_girl/rig25d/{templates,restyle,frames5,unify,qa,rigby,rigby_qa,web_qa}/`；報告：`docs/reference/demon_girl_rig25d_report.md`。
+- 未完成（P2 剩餘）：Web export 實測、m72 翼色、atlas 記憶體／perf 收尾（分層 underlap 已完成）。
+
 ## 2D 拆骨 VESPER v2（F6 備用；報告：`docs/reference/demon_girl_2d_report.md`）
 
 - 2D v2 現在係 **F6 備用模式**（唔再係預設）：五個後視方向 view（bin keys **-72°、-40°、0°、+40°、+72°**）＋ `front` 正面參考，全部由同一張 Nano Banana 3 sheet（`docs/reference/demon_girl_turnaround_sheet.png`）切出。

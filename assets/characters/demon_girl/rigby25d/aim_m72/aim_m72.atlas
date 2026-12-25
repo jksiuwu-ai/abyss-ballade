@@ -1,0 +1,19 @@
+aim_m72.png
+size: 1024, 2048
+filter: Linear, Linear
+body
+bounds: 2, 2, 598, 729
+hair
+bounds: 2, 733, 463, 463
+horns
+bounds: 2, 1198, 268, 139
+leg_l
+bounds: 816, 606, 161, 352
+leg_r
+bounds: 659, 960, 159, 344
+staff
+bounds: 602, 2, 265, 602
+wing_l
+bounds: 602, 606, 212, 288
+wing_r
+bounds: 467, 896, 190, 296

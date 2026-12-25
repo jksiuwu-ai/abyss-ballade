@@ -6,6 +6,8 @@ extends Node3D
 
 const HitShape = preload("res://scripts/combat/hit_shape.gd")
 const PixelArt = preload("res://scripts/combat/pixel_art.gd")
+const EnemyPolyVisual = preload("res://scripts/combat/enemy_poly_visual.gd")
+const EnemyBaseVisual = preload("res://scripts/combat/enemy_base_visual.gd")
 const CombatData = preload("res://scripts/combat/combat_data.gd")
 const Fx = preload("res://scripts/combat/fx.gd")
 const GridLayout = preload("res://scripts/combat/grid_layout.gd")
@@ -53,10 +55,10 @@ var footprint_tiles: Vector2i = Vector2i(1, 1)
 var visual_scale: float = 1.0
 var hit_half_extents: Vector2 = Vector2(0.94, 0.94)
 var visual_top_y: float = 2.0
-# Legacy fields kept for compatibility with older tools.
-var hit_shape_kind: String = "circle"
-var hit_polygon_local: PackedVector2Array = PackedVector2Array()
-var hit_size: Vector2 = Vector2.ZERO
+# Ground base polygon: balls bounce off this convex shape (visual base rim matches it).
+var base_shape_kind: String = "rect"
+var base_size: Vector2 = Vector2.ZERO
+var base_polygon_local: PackedVector2Array = PackedVector2Array()
 
 # Phase 3 AI state
 var boss_phase: int = 1
@@ -85,6 +87,10 @@ var _hit_punch: float = 0.0
 var _pivot: Node3D
 var _sprite: Sprite3D
 var _sprite_tex: Texture2D
+var _poly_viewport: SubViewport
+var _poly_visual = null
+var _poly_px: int = 512
+var _base_visual = null
 var _phase_glow: Sprite3D
 var _phase_glow_base: Color = Color(1, 1, 1, 0.55)
 var _tex_world_w: float = 2.0
@@ -131,9 +137,7 @@ func setup(type_key: String, combat_ref: Node, opts: Dictionary = {}) -> void:
 	footprint_tiles = definition.footprint_tiles
 	visual_scale = definition.visual_scale
 	hit_half_extents = Vector2(footprint_tiles) * visual_scale * CombatData.TILE_WIDTH * 0.5
-	hit_shape_kind = HitShape.normalize_kind(definition.hit_shape)
-	hit_size = definition.hit_size
-	hit_polygon_local = PackedVector2Array()
+	_setup_base_polygon()
 	bar_height = definition.height
 	bar_color = opts.get("bar_color", definition.bar_color)
 	accent_color = opts.get("accent_color", definition.accent_color)
@@ -158,6 +162,33 @@ func setup(type_key: String, combat_ref: Node, opts: Dictionary = {}) -> void:
 	_ring_radius = definition.ring_radius()
 
 
+## Build the convex ground-base polygon used by ball bounces and the BasePolygon visual.
+## Data `base_shape` / `base_size` define the shape; it is guaranteed to fit inside the
+## enemy's footprint rectangle so grid placement, lane clamping and separation stay valid.
+func _setup_base_polygon() -> void:
+	var fw_world: float = float(footprint_tiles.x) * visual_scale * CombatData.TILE_WIDTH
+	var fd_world: float = float(footprint_tiles.y) * visual_scale * CombatData.TILE_WIDTH
+	base_shape_kind = HitShape.normalize_kind(definition.base_shape if definition != null else "rect")
+	if base_shape_kind == HitShape.KIND_CIRCLE:
+		base_shape_kind = HitShape.KIND_RECT
+	base_size = definition.base_size if definition != null else Vector2.ZERO
+	if base_size.x <= 0.01 or base_size.y <= 0.01:
+		base_size = Vector2(fw_world, fd_world) * 0.62
+	var poly: PackedVector2Array = HitShape.local_polygon(base_shape_kind, base_size)
+	if poly.size() < 3:
+		base_shape_kind = HitShape.KIND_RECT
+		poly = HitShape.local_polygon(base_shape_kind, base_size)
+	var ext: Vector2 = HitShape.polygon_extents(poly)
+	var lim_x: float = maxf(0.05, fw_world * 0.5 - 0.02)
+	var lim_z: float = maxf(0.05, fd_world * 0.5 - 0.02)
+	var fit: float = minf(1.0, minf(lim_x / maxf(ext.x, 0.0001), lim_z / maxf(ext.y, 0.0001)))
+	if fit < 0.9999:
+		for i in poly.size():
+			poly[i] *= fit
+		base_size *= fit
+	base_polygon_local = poly
+
+
 func _ready() -> void:
 	if definition == null:
 		setup(kind, combat)
@@ -167,22 +198,36 @@ func _ready() -> void:
 		_apply_boss_phase_visual(definition.phase_def(0))
 
 
-func _placeholder_texture() -> ImageTexture:
-	var img: Image = Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	img.fill(definition.base_color if definition != null else Color("#9B6CFF"))
-	return ImageTexture.create_from_image(img)
-
-
 func _build_sprite_rig() -> void:
 	_pivot = Node3D.new()
 	_pivot.name = "ModelPivot"
 	add_child(_pivot)
 
-	var path: String = definition.sprite_path() if definition != null else ""
-	if path != "" and ResourceLoader.exists(path):
-		_sprite_tex = load(path)
-	if _sprite_tex == null:
-		_sprite_tex = _placeholder_texture()
+	# Pure Polygon2D layered enemy character rendered in a transparent SubViewport and shown on the
+	# billboard Sprite3D (no external sprite images).  Minibosses/bosses render at 768px for crispness.
+	_poly_px = 768 if maxi(footprint_tiles.x, footprint_tiles.y) >= 3 else 512
+	_poly_viewport = SubViewport.new()
+	_poly_viewport.name = "PolyViewport"
+	_poly_viewport.size = Vector2i(_poly_px, _poly_px)
+	_poly_viewport.transparent_bg = true
+	_poly_viewport.disable_3d = true
+	_poly_viewport.gui_disable_input = true
+	_poly_viewport.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
+	_poly_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(_poly_viewport)
+	var vis := EnemyPolyVisual.new()
+	vis.name = "PolyVisual"
+	var scale_f: float = float(_poly_px) / 512.0
+	vis.scale = Vector2(scale_f, scale_f)
+	vis.build({
+		"body_color": body_color, "bar_color": bar_color,
+		"accent_color": accent_color, "base_color": definition.base_color if definition != null else Color("#9B6CFF"),
+		"kind": kind, "model_id": str(definition.model_id) if definition != null else kind,
+		"size_class": size_class, "is_boss": is_boss, "is_elite": is_elite,
+	}, scale_f)
+	_poly_viewport.add_child(vis)
+	_poly_visual = vis
+	_sprite_tex = _poly_viewport.get_texture()
 
 	_sprite = Sprite3D.new()
 	_sprite.name = "MonsterSprite"
@@ -212,6 +257,13 @@ func _build_sprite_rig() -> void:
 	_shadow = PixelArt.shadow_quad(self, 2.0, 0.035, 0.52)
 	_shadow.position = Vector3(0.0, 0.035, 0.0)
 	_shadow.scale = Vector3(fw * 0.56, 1.0, fd * 0.56)
+
+	# Coloured polygon base: exact collision outline on the ground (does not inherit _pivot bob/pop).
+	var base_vis = EnemyBaseVisual.new()
+	base_vis.name = "BasePolygon"
+	add_child(base_vis)
+	base_vis.build(base_polygon_local, accent_color, definition.base_color if definition != null else Color("#9B6CFF"))
+	_base_visual = base_vis
 
 	# Attack windup telegraph ring (attack range, not body footprint).
 	_ring_mat = PixelArt.glow_material("ring", Color(1.0, 0.28, 0.2, 0.0), {"vertex_color": false, "priority": 2})
@@ -296,6 +348,12 @@ func prepare_for_pool() -> void:
 		_phase_glow.modulate = _phase_glow_base
 	if _outline != null:
 		_outline.visible = false
+	if _poly_viewport != null:
+		_poly_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	if _poly_visual != null and is_instance_valid(_poly_visual):
+		_poly_visual.reset_state()
+	if _base_visual != null and is_instance_valid(_base_visual):
+		_base_visual.reset_state()
 	for mi in _flash_parts:
 		if is_instance_valid(mi):
 			mi.material_override = mi.get_meta("base_mat")
@@ -339,6 +397,14 @@ func reactivate(type_key: String, combat_ref: Node, opts: Dictionary = {}) -> vo
 		_pivot.position = Vector3.ZERO
 		_pivot.rotation_degrees = Vector3.ZERO
 		_pivot.scale = Vector3.ONE
+	if _poly_viewport != null:
+		_poly_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	if _poly_visual != null and is_instance_valid(_poly_visual):
+		_poly_visual.reset_state()
+	if _base_visual != null and is_instance_valid(_base_visual):
+		_base_visual.reset_state()
+		_base_visual.set_accent(accent_color)
+		_base_visual.visible = true
 	visible = true
 	set_process(true)
 
@@ -494,12 +560,20 @@ func _trigger_flash() -> void:
 	_flash_on = true
 	if _sprite != null:
 		_sprite.modulate = Color(4.0, 4.0, 4.0, 1.0)
+	if _poly_visual != null and is_instance_valid(_poly_visual):
+		_poly_visual.set_flash(1.0)
+	if _base_visual != null and is_instance_valid(_base_visual):
+		_base_visual.set_flash(1.0)
 
 
 func _clear_flash() -> void:
 	_flash_on = false
 	if _sprite != null and is_instance_valid(_sprite):
 		_sprite.modulate = Color(1, 1, 1, 1)
+	if _poly_visual != null and is_instance_valid(_poly_visual):
+		_poly_visual.set_flash(0.0)
+	if _base_visual != null and is_instance_valid(_base_visual):
+		_base_visual.set_flash(0.0)
 	for mi in _flash_parts:
 		if is_instance_valid(mi):
 			mi.material_override = mi.get_meta("base_mat")
@@ -518,6 +592,8 @@ func _die() -> void:
 		_outline.visible = false
 	if _phase_glow != null:
 		_phase_glow.visible = false
+	if _base_visual != null and is_instance_valid(_base_visual):
+		_base_visual.visible = false
 	died.emit(self)
 	var tw := create_tween()
 	tw.set_parallel(true)
@@ -560,6 +636,10 @@ func _apply_boss_phase_visual(phase: Dictionary) -> void:
 		_core_light.light_color = core_col
 	if _phase_glow != null:
 		_phase_glow.modulate = Color(core_col.r, core_col.g, core_col.b, _phase_glow_base.a)
+	if _poly_visual != null and is_instance_valid(_poly_visual):
+		_poly_visual.set_accent(core_col)
+	if _base_visual != null and is_instance_valid(_base_visual):
+		_base_visual.set_accent(core_col)
 
 
 func _update_boss_phase_from_ratio() -> void:
@@ -1098,8 +1178,10 @@ func _update_visual(delta: float, moving: float, speed_mult: float, idle_only: b
 			var rs: float = _ring_radius * 1.15 * (0.65 + 0.35 * windup_w)
 			_ring.scale = Vector3(rs, rs, rs)
 
+	var lunge_w: float = 0.0
 	if _lunge_left > 0.0:
 		var l: float = clampf(_lunge_left / 0.24, 0.0, 1.0)
+		lunge_w = l
 		z_off += (0.16 if is_boss else 0.13) * l
 
 	if _hit_punch > 0.0:
@@ -1117,6 +1199,16 @@ func _update_visual(delta: float, moving: float, speed_mult: float, idle_only: b
 		var flash: float = clampf(hit_flash_left / 0.06, 0.0, 1.0)
 		var bright: float = 1.0 + 0.22 * windup_w + 2.8 * flash
 		_sprite.modulate = Color(bright, bright, bright, 1.0)
+
+	var flash_v: float = clampf(hit_flash_left / 0.06, 0.0, 1.0)
+	var spawn_w: float = clampf(_spawn_t / _spawn_dur, 0.0, 1.0)
+	if _base_visual != null and is_instance_valid(_base_visual):
+		_base_visual.update_visual(t, windup_w, flash_v, spawn_w)
+	if _poly_visual != null and is_instance_valid(_poly_visual):
+		var move_f: float = 0.0 if idle_only else clampf(moving, 0.0, 1.0)
+		var sp_m: float = (maxf(0.35, speed_mult) if move_f > 0.01 else 1.0)
+		_poly_visual.update_anim(t, move_f, sp_m, windup_w, lunge_w, _hit_punch, spawn_w, is_dead)
+		_poly_visual.set_flash(flash_v)
 
 	if _phase_glow != null and not is_dead:
 		var pulse: float = 1.0 + 0.10 * sin(t * 4.2) + 0.12 * _spawn_pulse

@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "canvas_px": 2048,
+  "view_order": [
+    "aim_m72",
+    "aim_m48",
+    "aim_0",
+    "aim_p48",
+    "aim_p72"
+  ],
+  "key_angles_deg": [
+    -72.0,
+    -48.0,
+    0.0,
+    48.0,
+    72.0
+  ],
+  "bin_boundaries_deg": [
+    -60.0,
+    -24.0,
+    24.0,
+    60.0
+  ],
+  "hysteresis_deg": 3.0,
+  "lean_max_deg": 12.0,
+  "anim_names": [
+    "idle",
+    "run",
+    "cast",
+    "hit"
+  ],
+  "views": {
+    "aim_m72": {
+      "view_id": "aim_m72",
+      "texture": "res://assets/characters/demon_girl/rig25d/frames/aim_m72.png",
+      "key_angle_deg": -72.0,
+      "orb_center_px": [
+        1467.4,
+        983.3
+      ],
+      "orb_radius_px": 61.6,
+      "feet_center_x_px": 1011.3,
+      "sole_y_px": 1902,
+      "content_top_y_px": 188,
+      "body_height_px": 1714,
+      "frame_bbox": [
+        575,
+        188,
+        1585,
+        1902
+      ],
+      "staff_len_px": 917.7
+    },
+    "aim_m48": {
+      "view_id": "aim_m48",
+      "texture": "res://assets/characters/demon_girl/rig25d/frames/aim_m48.png",
+      "key_angle_deg": -48.0,
+      "orb_center_px": [
+        1386.5,
+        947.5
+      ],
+      "orb_radius_px": 62.2,
+      "feet_center_x_px": 1017.0,
+      "sole_y_px": 1901,
+      "content_top_y_px": 213,
+      "body_height_px": 1688,
+      "frame_bbox": [
+        588,
+        213,
+        1503,
+        1901
+      ],
+      "staff_len_px": 925.9
+    },
+    "aim_0": {
+      "view_id": "aim_0",
+      "texture": "res://assets/characters/demon_girl/rig25d/frames/aim_0.png",
+      "key_angle_deg": 0.0,
+      "orb_center_px": [
+        1572.3,
+        994.4
+      ],
+      "orb_radius_px": 62.8,
+      "feet_center_x_px": 1052.2,
+      "sole_y_px": 1901,
+      "content_top_y_px": 213,
+      "body_height_px": 1688,
+      "frame_bbox": [
+        478,
+        213,
+        1692,
+        1901
+      ],
+      "staff_len_px": 935.0
+    },
+    "aim_p48": {
+      "view_id": "aim_p48",
+      "texture": "res://assets/characters/demon_girl/rig25d/frames/aim_p48.png",
+      "key_angle_deg": 48.0,
+      "orb_center_px": [
+        1563.1,
+        1019.9
+      ],
+      "orb_radius_px": 61.9,
+      "feet_center_x_px": 1057.0,
+      "sole_y_px": 1901,
+      "content_top_y_px": 190,
+      "body_height_px": 1711,
+      "frame_bbox": [
+        519,
+        190,
+        1683,
+        1901
+      ],
+      "staff_len_px": 921.5
+    },
+    "aim_p72": {
+      "view_id": "aim_p72",
+      "texture": "res://assets/characters/demon_girl/rig25d/frames/aim_p72.png",
+      "key_angle_deg": 72.0,
+      "orb_center_px": [
+        1563.8,
+        1042.1
+      ],
+      "orb_radius_px": 61.4,
+      "feet_center_x_px": 1051.6,
+      "sole_y_px": 1901,
+      "content_top_y_px": 190,
+      "body_height_px": 1711,
+      "frame_bbox": [
+        481,
+        190,
+        1682,
+        1901
+      ],
+      "staff_len_px": 915.1
+    }
+  }
+}

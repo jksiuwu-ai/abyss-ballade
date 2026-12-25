@@ -31,9 +31,10 @@ var hp_multiplier: float = 1.0
 var base_color: Color = Color("#9B6CFF")     # base slab rim glow colour
 var spawn_weight: float = 0.0
 
-# Legacy convex hit footprint fields kept for backwards data compatibility.
-var hit_shape: String = "circle"
-var hit_size: Vector2 = Vector2.ZERO
+# Enemy ground base: convex polygon used for ball bounces (visual + collision).
+# base_size is the world-space bounding box (width x depth) of the base polygon.
+var base_shape: String = "rect"
+var base_size: Vector2 = Vector2.ZERO
 var windup: float = 0.3
 var attack_range: float = 1.3
 var attack_interval: float = 1.0
@@ -98,16 +99,18 @@ static func from_dict(data: Dictionary) -> EnemyDefinition:
 	d.radius = float(data.get("radius", 0.5))
 	d.height = float(data.get("height", 2.0))
 	d.scale = float(data.get("scale", 1.0))
-	d.hit_shape = HitShape.normalize_kind(str(data.get("hit_shape", "circle")))
-	var raw_size = data.get("hit_size", null)
+	d.base_shape = HitShape.normalize_kind(str(data.get("base_shape", "rect")))
+	if d.base_shape == HitShape.KIND_CIRCLE:
+		d.base_shape = HitShape.KIND_RECT
+	var raw_size = data.get("base_size", null)
 	if raw_size is Vector2:
-		d.hit_size = raw_size
+		d.base_size = raw_size
 	elif raw_size is Array and raw_size.size() >= 2:
-		d.hit_size = Vector2(float(raw_size[0]), float(raw_size[1]))
+		d.base_size = Vector2(float(raw_size[0]), float(raw_size[1]))
 	elif raw_size is String:
 		var parts: PackedStringArray = str(raw_size).split(",")
 		if parts.size() >= 2:
-			d.hit_size = Vector2(float(parts[0]), float(parts[1]))
+			d.base_size = Vector2(float(parts[0]), float(parts[1]))
 	d.windup = float(data.get("windup", 0.3))
 	d.attack_range = float(data.get("attack_range", 1.3))
 	d.attack_interval = float(data.get("attack_interval", 1.0))
@@ -145,10 +148,6 @@ static func from_dict(data: Dictionary) -> EnemyDefinition:
 
 func footprint_world() -> Vector2:
 	return Vector2(footprint_tiles) * visual_scale * CombatData.TILE_WIDTH
-
-
-func sprite_path() -> String:
-	return "res://assets/monsters/monster_%s_%s.png" % [id, size_class]
 
 
 func ring_radius() -> float:

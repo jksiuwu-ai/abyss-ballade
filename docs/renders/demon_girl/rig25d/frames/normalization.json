@@ -1,0 +1,198 @@
+{
+  "aim_m72": {
+    "source": "C:\\Users\\user\\abyss-ballade\\build\\rig25d\\restyle_final\\aim_m72.png",
+    "scale_rst_to_canvas_px": 1.6792,
+    "tx": 221.73,
+    "ty": 188.25,
+    "iou_vs_guide": 0.6672,
+    "init_scale": 1.6792,
+    "init_tx": 221.73,
+    "init_ty": 188.25,
+    "frame_bbox": [
+      585,
+      200,
+      1584,
+      1899
+    ],
+    "guide_bbox": [
+      670,
+      200,
+      1403,
+      1900
+    ],
+    "frame_height_px": 1700,
+    "frame_center_x": 1084.5,
+    "bottom_margin_px": 148,
+    "top_margin_px": 200,
+    "left_margin_px": 585,
+    "right_margin_px": 463
+  },
+  "aim_m48": {
+    "source": "C:\\Users\\user\\abyss-ballade\\build\\rig25d\\restyle_final\\aim_m48.png",
+    "scale_rst_to_canvas_px": 1.6808,
+    "tx": 238.9,
+    "ty": 189.92,
+    "iou_vs_guide": 0.6994,
+    "init_scale": 1.6808,
+    "init_tx": 238.9,
+    "init_ty": 189.92,
+    "frame_bbox": [
+      590,
+      200,
+      1621,
+      1900
+    ],
+    "guide_bbox": [
+      625,
+      200,
+      1488,
+      1900
+    ],
+    "frame_height_px": 1701,
+    "frame_center_x": 1105.5,
+    "bottom_margin_px": 147,
+    "top_margin_px": 200,
+    "left_margin_px": 590,
+    "right_margin_px": 426
+  },
+  "aim_m24": {
+    "source": "C:\\Users\\user\\abyss-ballade\\build\\rig25d\\restyle_final\\aim_m24.png",
+    "scale_rst_to_canvas_px": 1.6818,
+    "tx": 259.19,
+    "ty": 188.91,
+    "iou_vs_guide": 0.7356,
+    "init_scale": 1.6818,
+    "init_tx": 259.19,
+    "init_ty": 188.91,
+    "frame_bbox": [
+      610,
+      199,
+      1642,
+      1900
+    ],
+    "guide_bbox": [
+      637,
+      199,
+      1578,
+      1900
+    ],
+    "frame_height_px": 1702,
+    "frame_center_x": 1126.0,
+    "bottom_margin_px": 147,
+    "top_margin_px": 199,
+    "left_margin_px": 610,
+    "right_margin_px": 405
+  },
+  "aim_0": {
+    "source": "C:\\Users\\user\\abyss-ballade\\build\\rig25d\\restyle_final\\aim_0.png",
+    "scale_rst_to_canvas_px": 1.9619,
+    "tx": 86.43,
+    "ty": 45.01,
+    "iou_vs_guide": 0.6957,
+    "init_scale": 1.9619,
+    "init_tx": 86.43,
+    "init_ty": 45.01,
+    "frame_bbox": [
+      480,
+      200,
+      1696,
+      1900
+    ],
+    "guide_bbox": [
+      527,
+      200,
+      1658,
+      1900
+    ],
+    "frame_height_px": 1701,
+    "frame_center_x": 1088.0,
+    "bottom_margin_px": 147,
+    "top_margin_px": 200,
+    "left_margin_px": 480,
+    "right_margin_px": 351
+  },
+  "aim_p24": {
+    "source": "C:\\Users\\user\\abyss-ballade\\build\\rig25d\\restyle_final\\aim_p24.png",
+    "scale_rst_to_canvas_px": 1.9308,
+    "tx": 93.99,
+    "ty": 62.92,
+    "iou_vs_guide": 0.6773,
+    "init_scale": 1.9308,
+    "init_tx": 93.99,
+    "init_ty": 62.92,
+    "frame_bbox": [
+      571,
+      200,
+      1701,
+      1901
+    ],
+    "guide_bbox": [
+      500,
+      200,
+      1632,
+      1900
+    ],
+    "frame_height_px": 1702,
+    "frame_center_x": 1136.0,
+    "bottom_margin_px": 146,
+    "top_margin_px": 200,
+    "left_margin_px": 571,
+    "right_margin_px": 346
+  },
+  "aim_p48": {
+    "source": "C:\\Users\\user\\abyss-ballade\\build\\rig25d\\restyle_final\\aim_p48.png",
+    "scale_rst_to_canvas_px": 1.9756,
+    "tx": 106.21,
+    "ty": 85.41,
+    "iou_vs_guide": 0.6863,
+    "init_scale": 1.9756,
+    "init_tx": 106.21,
+    "init_ty": 85.41,
+    "frame_bbox": [
+      532,
+      200,
+      1707,
+      1900
+    ],
+    "guide_bbox": [
+      559,
+      200,
+      1504,
+      1900
+    ],
+    "frame_height_px": 1701,
+    "frame_center_x": 1119.5,
+    "bottom_margin_px": 147,
+    "top_margin_px": 200,
+    "left_margin_px": 532,
+    "right_margin_px": 340
+  },
+  "aim_p72": {
+    "source": "C:\\Users\\user\\abyss-ballade\\build\\rig25d\\restyle_final\\aim_p72.png",
+    "scale_rst_to_canvas_px": 1.9802,
+    "tx": 82.54,
+    "ty": 87.13,
+    "iou_vs_guide": 0.661,
+    "init_scale": 1.9802,
+    "init_tx": 82.54,
+    "init_ty": 87.13,
+    "frame_bbox": [
+      493,
+      200,
+      1708,
+      1900
+    ],
+    "guide_bbox": [
+      644,
+      200,
+      1377,
+      1900
+    ],
+    "frame_height_px": 1701,
+    "frame_center_x": 1100.5,
+    "bottom_margin_px": 147,
+    "top_margin_px": 200,
+    "left_margin_px": 493,
+    "right_margin_px": 339
+  }
+}

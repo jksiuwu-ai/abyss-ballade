@@ -37,7 +37,7 @@ func _snap(tag: String) -> void:
 
 
 func _hide_new_side_decor() -> void:
-	var prefixes: Array = ["SideBatch_", "SideCrystal", "SideBannerPivot", "SideLanternPivot", "Colossus", "Spine", "Keystone", "Altar", "Obelisk", "Skull", "Bell", "TowerRune"]
+	var prefixes: Array = ["SideBatch_", "SideCrystal", "SideBannerPivot", "SideLanternPivot", "Colossus", "Spine", "Keystone", "Altar", "Obelisk", "Skull", "Bell", "TowerRune", "FloorInlays", "CliffFacade", "CurbBalustrade", "CurbKit", "HeroAuraGlow", "HeroGlowLight"]
 	for tile in _arena._scroll_tiles:
 		for ch in tile.find_children("*", "", true, false):
 			var nm: String = str(ch.name)

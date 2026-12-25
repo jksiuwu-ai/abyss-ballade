@@ -64,7 +64,7 @@ func _fresh(character_id: String = "wanderer", release_anim: bool = true) -> voi
 	_player.set_process(false)
 	if release_anim:
 		_player._process(0.05)
-		_player._pivot.scale = Vector3.ONE * 1.08
+		_player._pivot.scale = Vector3.ONE * _player.BASE_PIVOT_SCALE
 	_pool.enabled = false
 	_hud._banner = {}
 	_hud._floats.clear()

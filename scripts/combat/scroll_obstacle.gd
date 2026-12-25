@@ -4,6 +4,7 @@ extends Node3D
 ## out of its XZ circle, and recycles at the despawn line. No external assets.
 
 const PixelArt = preload("res://scripts/combat/pixel_art.gd")
+const ArenaKit = preload("res://scripts/combat/arena_kit.gd")
 
 var radius: float = 0.68
 var active: bool = false
@@ -47,6 +48,24 @@ func _ensure_built() -> void:
 	# violet crystal shard core crowning the heap
 	PixelArt.add_mesh(_pivot, PixelArt.cone(0.21, 0.55, 5), _core_mat, Vector3(0.08, 2.02, 0.0), Vector3(0, 0, -12), Vector3.ONE, "CoreShard")
 	PixelArt.add_mesh(_pivot, PixelArt.cone(0.13, 0.38, 5), _rune_mat, Vector3(-0.24, 1.88, 0.08), Vector3(0, 0, 24), Vector3.ONE, "SideShard")
+	# Rich chamfered monolith upgrade + crystal crown (vertex-coloured kit batch).
+	var th: Dictionary = ArenaKit.theme_for(4)
+	var kit_mat := PixelArt.material(Color(1, 1, 1), {"tex": "rock", "vertex_color": true, "double_sided": true, "roughness": 0.95, "specular": 0.2})
+	var kst := SurfaceTool.new()
+	kst.begin(Mesh.PRIMITIVE_TRIANGLES)
+	ArenaKit.chamfered_box(kst, Vector3(0.0, 0.20, 0.0), Vector3(1.16, 0.40, 0.94), Vector3(0, 8, 0), th.stone_dk, 0.075, th.stone)
+	ArenaKit.prism(kst, Vector3(-0.04, 0.38, 0.02), 0.62, 0.50, 0.84, 9, Vector3(3, 12, -3), th.stone, th.stone_hi, true)
+	ArenaKit.prism(kst, Vector3(0.06, 1.20, -0.02), 0.46, 0.30, 0.70, 8, Vector3(-5, 28, 5), mix_col(th.stone, th.stone_hi, 0.35), th.stone_hi, true)
+	ArenaKit.chamfered_box(kst, Vector3(0.06, 1.94, 0.0), Vector3(0.62, 0.18, 0.52), Vector3(0, 20, 4), th.trim, 0.045)
+	ArenaKit.crystal(kst, Vector3(0.10, 2.02, 0.02), 0.86, 0.22, 6, Vector3(-8, 22, 10), th.crystal, th.crystal_hi)
+	ArenaKit.crystal(kst, Vector3(-0.34, 1.72, 0.10), 0.52, 0.13, 6, Vector3(12, 0, 26), th.crystal, th.crystal_hi)
+	ArenaKit.crystal(kst, Vector3(0.44, 1.62, -0.12), 0.44, 0.11, 6, Vector3(-10, 40, -22), th.crystal_hi.lerp(th.crystal, 0.3), th.crystal_hi)
+	var kit_mi := MeshInstance3D.new()
+	kit_mi.name = "ObstacleKit"
+	kit_mi.mesh = kst.commit()
+	kit_mi.material_override = kit_mat
+	kit_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_pivot.add_child(kit_mi)
 	var glow_mat := PixelArt.glow_material("glow_soft", Color(0.68, 0.42, 1.0, 0.30), {"vertex_color": false, "billboard": true, "priority": 1})
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2.6, 2.6)
@@ -57,6 +76,10 @@ func _ensure_built() -> void:
 	glow.position = Vector3(0.05, 1.25, 0.0)
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_pivot.add_child(glow)
+
+
+func mix_col(a: Color, b: Color, t: float) -> Color:
+	return a.lerp(b, clampf(t, 0.0, 1.0))
 
 
 func activate(x: float, z: float, idx: int = 0) -> void:

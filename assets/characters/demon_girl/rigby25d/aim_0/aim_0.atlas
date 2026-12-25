@@ -1,0 +1,19 @@
+aim_0.png
+size: 1024, 2048
+filter: Linear, Linear
+body
+bounds: 2, 2, 624, 569
+hair
+bounds: 2, 573, 452, 593
+horns
+bounds: 2, 1168, 286, 99
+leg_l
+bounds: 456, 831, 188, 269
+leg_r
+bounds: 646, 831, 187, 262
+staff
+bounds: 628, 2, 264, 519
+wing_l
+bounds: 628, 523, 243, 306
+wing_r
+bounds: 646, 1095, 191, 216

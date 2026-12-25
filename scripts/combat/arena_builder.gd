@@ -5,6 +5,7 @@
 
 const PixelArt = preload("res://scripts/combat/pixel_art.gd")
 const Fx = preload("res://scripts/combat/fx.gd")
+const ArenaKit = preload("res://scripts/combat/arena_kit.gd")
 
 const LANE_HALF := 6.6
 const FLOOR_WIDTH := 13.6
@@ -127,6 +128,15 @@ var _gate_light: OmniLight3D
 var _inner_tops: Array[Dictionary] = []
 var _mid_tops: Array[Dictionary] = []
 
+# Time-of-day / atmosphere state (driven by RunAtmosphere in CombatScene).
+var _time_of_day: float = 0.0
+var _scroll_floor_trim_mat: StandardMaterial3D = null
+var _fixed_floor_trim_mat: StandardMaterial3D = null
+var _theme_banner_mats: Array = []
+var _theme_crystal_mats: Array = []
+var _dynamic_lights: Array[Dictionary] = []
+var _atmo_particles: Array[Dictionary] = []
+
 
 func _ready() -> void:
 	_rng.seed = 90210
@@ -140,7 +150,9 @@ func _ready() -> void:
 	_build_banners()
 	_build_spawn_sigil()
 	_build_atmosphere()
+	_build_fixed_rich_details()
 	_group_fixed_arena()
+	_apply_time_of_day()
 
 
 func _group_fixed_arena() -> void:
@@ -157,17 +169,17 @@ func _group_fixed_arena() -> void:
 
 
 func _setup_materials() -> void:
-	_floor_mat = PixelArt.material(Color(0.78, 0.80, 0.92), {"tex": "floor", "uv": Vector3(FLOOR_WIDTH / TILE_PERIOD, LANE_LENGTH / TILE_PERIOD, 1.0), "roughness": 0.96})
-	_floor_center_mat = PixelArt.material(Color(0.95, 0.9, 0.84), {"tex": "floor_center", "uv": Vector3(3.16 / TILE_PERIOD, LANE_LENGTH / TILE_PERIOD, 1.0), "roughness": 0.9})
-	_apron_mat = PixelArt.material(Color(0.30, 0.30, 0.45), {"tex": "floor", "uv": Vector3(11.0 / TILE_PERIOD, LANE_LENGTH / TILE_PERIOD, 1.0), "roughness": 1.0})
-	_under_mat = PixelArt.material(Color(0.14, 0.14, 0.26), {"tex": "floor", "uv": Vector3(64.0 / TILE_PERIOD, 48.0 / TILE_PERIOD, 1.0), "roughness": 1.0})
+	_floor_mat = PixelArt.material(Color(0.92, 0.84, 0.72), {"tex": "floor", "uv": Vector3(FLOOR_WIDTH / TILE_PERIOD, LANE_LENGTH / TILE_PERIOD, 1.0), "roughness": 0.96})
+	_floor_center_mat = PixelArt.material(Color(1.0, 0.92, 0.78), {"tex": "floor_center", "uv": Vector3(3.16 / TILE_PERIOD, LANE_LENGTH / TILE_PERIOD, 1.0), "roughness": 0.9})
+	_apron_mat = PixelArt.material(Color(0.54, 0.44, 0.42), {"tex": "floor", "uv": Vector3(11.0 / TILE_PERIOD, LANE_LENGTH / TILE_PERIOD, 1.0), "roughness": 1.0})
+	_under_mat = PixelArt.material(Color(0.20, 0.15, 0.20), {"tex": "floor", "uv": Vector3(64.0 / TILE_PERIOD, 48.0 / TILE_PERIOD, 1.0), "roughness": 1.0})
 	_rock_mat = PixelArt.material(Color(1, 1, 1), {"tex": "rock", "vertex_color": true, "double_sided": true, "roughness": 0.98, "specular": 0.16})
-	_lump_mat = PixelArt.material(Color(0.36, 0.35, 0.56), {"tex": "rock", "roughness": 0.98})
-	_stone_mat = PixelArt.material(Color(0.40, 0.40, 0.62), {"tex": "stone", "roughness": 0.9})
-	_stone_dark_mat = PixelArt.material(Color(0.23, 0.23, 0.42), {"tex": "stone", "roughness": 0.95})
-	_iron_mat = PixelArt.material(Color(0.22, 0.20, 0.36), {"tex": "stone", "metallic": 0.45, "roughness": 0.55})
-	_wood_mat = PixelArt.material(Color(0.20, 0.17, 0.33), {"tex": "speckle", "roughness": 0.85})
-	_trim_gold_mat = PixelArt.material(Color(0.50, 0.40, 0.24), {"tex": "stone", "metallic": 0.45, "roughness": 0.5, "emission": Color("#c99b45"), "energy": 0.22})
+	_lump_mat = PixelArt.material(Color(0.46, 0.36, 0.42), {"tex": "rock", "roughness": 0.98})
+	_stone_mat = PixelArt.material(Color(0.56, 0.48, 0.48), {"tex": "stone", "roughness": 0.9})
+	_stone_dark_mat = PixelArt.material(Color(0.32, 0.26, 0.34), {"tex": "stone", "roughness": 0.95})
+	_iron_mat = PixelArt.material(Color(0.28, 0.22, 0.30), {"tex": "stone", "metallic": 0.45, "roughness": 0.55})
+	_wood_mat = PixelArt.material(Color(0.32, 0.22, 0.18), {"tex": "speckle", "roughness": 0.85})
+	_trim_gold_mat = PixelArt.material(Color(0.86, 0.66, 0.30), {"tex": "stone", "metallic": 0.45, "roughness": 0.5, "emission": Color("#e0ac4a"), "energy": 0.24})
 	_rune_teal_mat = PixelArt.material(Color("#63f1e4"), {"tex": "speckle", "emission": Color("#39d9cc"), "energy": 1.35, "roughness": 0.4, "mipmaps": false})
 	_rune_gold_mat = PixelArt.material(Color("#ffc86b"), {"tex": "speckle", "emission": Color("#f2a33a"), "energy": 1.2, "roughness": 0.4, "mipmaps": false})
 	_crystal_teal_mat = PixelArt.material(Color("#55e9dc"), {"tex": "speckle", "emission": Color("#2fc9c4"), "energy": 1.15, "roughness": 0.25, "mipmaps": false})
@@ -178,6 +190,7 @@ func _setup_materials() -> void:
 	_register_pulse(_rune_gold_mat, 1.2, 0.35, 3.1, 1.2)
 	_register_pulse(_crystal_teal_mat, 1.15, 0.32, 2.0, 0.6)
 	_register_pulse(_crystal_violet_mat, 1.35, 0.4, 2.6, 2.0)
+	_fixed_floor_trim_mat = PixelArt.material(Color(1, 1, 1), {"tex": "speckle", "vertex_color": true, "roughness": 0.82, "double_sided": true})
 
 
 func _register_pulse(mat: StandardMaterial3D, base: float, amp: float, speed: float, phase: float) -> void:
@@ -707,9 +720,11 @@ func _soft_ramp() -> Gradient:
 
 func _process(delta: float) -> void:
 	_t += delta
+	var lamp_gain: float = 0.82 + 0.36 * _time_of_day
+	var emis_gain: float = 0.88 + 0.34 * _time_of_day
 	for entry in _pulse_mats:
 		var mat: StandardMaterial3D = entry.mat
-		mat.emission_energy_multiplier = float(entry.base) + float(entry.amp) * sin(_t * float(entry.speed) + float(entry.phase))
+		mat.emission_energy_multiplier = (float(entry.base) + float(entry.amp) * sin(_t * float(entry.speed) + float(entry.phase))) * emis_gain
 	for fl in _flames:
 		var node: MeshInstance3D = fl.node
 		var ph: float = fl.phase
@@ -721,7 +736,12 @@ func _process(delta: float) -> void:
 		var l: OmniLight3D = fl2.light
 		if l == null or not is_instance_valid(l):
 			continue
-		l.light_energy = float(fl2.base) + float(fl2.amp) * (0.6 * sin(_t * float(fl2.speed) + float(fl2.phase)) + 0.4 * sin(_t * float(fl2.speed) * 2.3 + float(fl2.phase) * 1.7))
+		l.light_energy = (float(fl2.base) + float(fl2.amp) * (0.6 * sin(_t * float(fl2.speed) + float(fl2.phase)) + 0.4 * sin(_t * float(fl2.speed) * 2.3 + float(fl2.phase) * 1.7))) * lamp_gain
+	for dyn in _dynamic_lights:
+		var dl: OmniLight3D = dyn.light
+		if dl == null or not is_instance_valid(dl):
+			continue
+		dl.light_energy = float(dyn.base) * (1.0 + float(dyn.gain) * (_time_of_day - 0.25))
 	if _portal_crystal != null:
 		_portal_crystal.rotation.y = _t * 0.9
 		_portal_eye.position.y = _portal_eye_base_y + sin(_t * 1.7) * 0.12
@@ -750,12 +770,21 @@ func _process(delta: float) -> void:
 func _setup_scroll_materials() -> void:
 	if _scroll_floor_mat != null:
 		return
-	_scroll_floor_mat = PixelArt.material(Color(0.78, 0.80, 0.92), {"tex": "floor", "uv": Vector3(FLOOR_WIDTH / TILE_PERIOD, SCROLL_TILE_LEN / TILE_PERIOD, 1.0), "roughness": 0.96})
-	_scroll_runner_mat = PixelArt.material(Color(0.95, 0.9, 0.84), {"tex": "floor_center", "uv": Vector3(3.16 / TILE_PERIOD, SCROLL_TILE_LEN / TILE_PERIOD, 1.0), "roughness": 0.9})
-	_scroll_cliff_mat = PixelArt.material(Color(0.30, 0.31, 0.58), {"tex": "rock", "roughness": 0.96, "specular": 0.18})
-	_scroll_cliff_far_mat = PixelArt.material(Color(0.17, 0.18, 0.40), {"tex": "rock", "roughness": 0.98, "specular": 0.10})
-	_scroll_apron_mat = PixelArt.material(Color(0.38, 0.36, 0.62), {"tex": "floor", "uv": Vector3((SCROLL_APRON_X1 - SCROLL_APRON_X0) / TILE_PERIOD, SCROLL_TILE_LEN / TILE_PERIOD, 1.0), "roughness": 0.95})
-	_scroll_wing_mat = PixelArt.material(Color(0.78, 0.80, 0.92), {"tex": "floor", "roughness": 0.96})
+	_scroll_floor_mat = PixelArt.material(Color(0.94, 0.85, 0.72), {"tex": "floor", "uv": Vector3(FLOOR_WIDTH / TILE_PERIOD, SCROLL_TILE_LEN / TILE_PERIOD, 1.0), "roughness": 0.96})
+	_scroll_runner_mat = PixelArt.material(Color(1.0, 0.92, 0.78), {"tex": "floor_center", "uv": Vector3(3.16 / TILE_PERIOD, SCROLL_TILE_LEN / TILE_PERIOD, 1.0), "roughness": 0.9})
+	_scroll_cliff_mat = PixelArt.material(Color(0.52, 0.40, 0.42), {"tex": "rock", "roughness": 0.96, "specular": 0.18})
+	_scroll_cliff_far_mat = PixelArt.material(Color(0.28, 0.22, 0.34), {"tex": "rock", "roughness": 0.98, "specular": 0.10})
+	_scroll_apron_mat = PixelArt.material(Color(0.58, 0.46, 0.42), {"tex": "floor", "uv": Vector3((SCROLL_APRON_X1 - SCROLL_APRON_X0) / TILE_PERIOD, SCROLL_TILE_LEN / TILE_PERIOD, 1.0), "roughness": 0.95})
+	_scroll_wing_mat = PixelArt.material(Color(0.94, 0.85, 0.72), {"tex": "floor", "roughness": 0.96})
+	_scroll_floor_trim_mat = PixelArt.material(Color(1, 1, 1), {"tex": "speckle", "vertex_color": true, "roughness": 0.82, "double_sided": true})
+	_theme_banner_mats = []
+	_theme_crystal_mats = []
+	for th in ArenaKit.THEMES:
+		var bc: Color = th.banner
+		var bh: Color = th.banner_hi
+		_theme_banner_mats.append(PixelArt.material(bc.lightened(0.12), {"tex": "banner", "alpha_scissor": true, "mipmaps": false, "double_sided": true, "roughness": 0.9, "emission": bh, "energy": 0.22}))
+		var cc: Color = th.crystal
+		_theme_crystal_mats.append(PixelArt.material(cc, {"tex": "speckle", "emission": cc, "energy": 1.2, "roughness": 0.25, "mipmaps": false}))
 	_scroll_banner_warm_mat = PixelArt.material(Color(1.0, 0.80, 0.58), {"tex": "banner", "alpha_scissor": true, "mipmaps": false, "double_sided": true, "roughness": 0.9, "emission": Color("#c98235"), "energy": 0.22})
 	_scroll_banner_violet_mat = PixelArt.material(Color(0.86, 0.68, 1.0), {"tex": "banner", "alpha_scissor": true, "mipmaps": false, "double_sided": true, "roughness": 0.9, "emission": Color("#8a4fd8"), "energy": 0.24})
 	_scroll_flame_mat = PixelArt.material(Color(1, 1, 1), {"tex": "flame", "unshaded": true, "alpha": true, "double_sided": true, "billboard": true, "mipmaps": false, "priority": 2})
@@ -819,6 +848,7 @@ func _ensure_scroll_arena() -> void:
 	_build_scroll_energy_wall()
 	_build_scroll_gate_seal()
 	set_scroll_lane_half_width(_scroll_lane_half)
+	_apply_time_of_day()
 
 
 ## Width-anchored floor strips revealed as the side groups slide outward. UVs use world
@@ -894,9 +924,15 @@ func _build_scroll_tile(variant: int, _index: int) -> Node3D:
 	rng.seed = 7710 + variant * 977
 	var half_l: float = SCROLL_TILE_LEN * 0.5
 	var hz: float = _scroll_hero_z(variant)
+	var theme: Dictionary = ArenaKit.theme_for(variant)
 	# Lane floor + center runner (texture repeats exactly 2x along 9.2u so seams vanish).
 	_tile_mi(tile, PixelArt.quad_plane(FLOOR_WIDTH, SCROLL_TILE_LEN), _scroll_floor_mat, Vector3(0, 0.0, 0), Vector3.ZERO, Vector3.ONE, "LaneFloor")
 	_tile_mi(tile, PixelArt.quad_plane(3.16, SCROLL_TILE_LEN), _scroll_runner_mat, Vector3(0, 0.015, 0), Vector3.ZERO, Vector3.ONE, "CenterRunner")
+	# Low-relief coloured stone inlays / mosaics / rune seams (<=0.04 high, never block sight lines).
+	var inlay_st := SurfaceTool.new()
+	inlay_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	ArenaKit.floor_inlays(inlay_st, theme, variant, half_l)
+	_tile_mi(tile, inlay_st.commit(), _scroll_floor_trim_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "FloorInlays", false)
 	# Fixed extension floor strips (hidden under the shelves at base width, revealed as sides slide out).
 	_ensure_scroll_wing_meshes()
 	_tile_mi(tile, _scroll_wing_mesh_l, _scroll_wing_mat, Vector3(0.0, -0.0045, 0.0), Vector3.ZERO, Vector3.ONE, "FloorWingL")
@@ -933,6 +969,13 @@ func _build_scroll_tile(variant: int, _index: int) -> Node3D:
 		var outer_w: float = SCROLL_OUTER_SHELF_X1 - SCROLL_OUTER_SHELF_X0
 		var outer_h: float = SCROLL_OUTER_SHELF_TOP + 0.60
 		_tile_mi(host, PixelArt.box(Vector3(outer_w, outer_h, SCROLL_TILE_LEN + 0.24)), _scroll_cliff_far_mat, Vector3(side * (SCROLL_OUTER_SHELF_X0 + outer_w * 0.5), (SCROLL_OUTER_SHELF_TOP - 0.60) * 0.5, 0.0), Vector3.ZERO, Vector3.ONE, "CliffShelfFar", false)
+		# Coloured faceted strata cladding over both lane-facing shelf walls.
+		var facade_st := SurfaceTool.new()
+		facade_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		ArenaKit.cliff_facade(facade_st, side, 7.82, 0.0, SCROLL_INNER_SHELF_TOP, half_l, theme, variant, variant * 31 + (3 if side > 0.0 else 7), 4, 8)
+		ArenaKit.cliff_facade(facade_st, side, 12.12, SCROLL_INNER_SHELF_TOP, SCROLL_OUTER_SHELF_TOP, half_l, theme, variant + 2, variant * 37 + (11 if side > 0.0 else 17), 3, 8)
+		_tile_mi(host, facade_st.commit(), _rock_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "CliffFacade", false)
+		_scroll_curb_kit(host, side, variant, theme, rng)
 		# Inner plateau rocks: exactly two columns, one in each z pocket outside the hero bay.
 		for slot in 2:
 			var base_r: float = rng.randf_range(0.76, 0.94)
@@ -940,7 +983,7 @@ func _build_scroll_tile(variant: int, _index: int) -> Node3D:
 			var cx_abs: float = 8.25 + base_r * 0.80 + rng.randf_range(0.0, 0.45)
 			var height: float = rng.randf_range(1.45, 2.05)
 			var shade: float = rng.randf_range(0.9, 1.06)
-			var col_data: Dictionary = _make_rock_column(base_r, base_r * rng.randf_range(0.44, 0.60), height, 6, Color(0.38, 0.34, 0.62) * shade, Color(0.68, 0.58, 0.94) * shade, Color(0.34, 0.64, 0.52) * shade)
+			var col_data: Dictionary = _make_rock_column(base_r, base_r * rng.randf_range(0.44, 0.60), height, 7, mix(theme.stone_dk, Color(0.24, 0.18, 0.26), 0.35) * shade, mix(theme.stone, theme.stone_hi, 0.5) * shade, mix(theme.moss, theme.moss_hi, 0.45) * shade)
 			var ny: float = SCROLL_INNER_SHELF_TOP - 0.18
 			_tile_mi(host, col_data.mesh, _rock_mat, Vector3(side * cx_abs, ny, zc), Vector3.ZERO, Vector3.ONE, "Cliff_L0", true)
 			if (slot + variant + (0 if side < 0.0 else 1)) % 2 == 0:
@@ -952,7 +995,7 @@ func _build_scroll_tile(variant: int, _index: int) -> Node3D:
 			var cx1: float = 12.25 + r1 + rng.randf_range(0.0, 0.65)
 			var h1: float = rng.randf_range(2.1, 2.85)
 			var sh1: float = rng.randf_range(0.84, 1.0)
-			var cd1: Dictionary = _make_rock_column(r1, r1 * rng.randf_range(0.44, 0.60), h1, 7, Color(0.32, 0.30, 0.58) * sh1, Color(0.58, 0.52, 0.88) * sh1, Color(0.28, 0.55, 0.48) * sh1)
+			var cd1: Dictionary = _make_rock_column(r1, r1 * rng.randf_range(0.44, 0.60), h1, 8, mix(theme.stone_dk, theme.stone, 0.3) * sh1, mix(theme.stone, theme.stone_hi, 0.45) * sh1, mix(theme.moss, theme.stone_dk, 0.2) * sh1)
 			var ny1: float = SCROLL_OUTER_SHELF_TOP - 0.18
 			_tile_mi(host, cd1.mesh, _rock_mat, Vector3(side * cx1, ny1, z1), Vector3.ZERO, Vector3.ONE, "Cliff_L1", false)
 			if j == 1 and (variant + (0 if side < 0.0 else 1)) % 3 == 0:
@@ -964,7 +1007,7 @@ func _build_scroll_tile(variant: int, _index: int) -> Node3D:
 			var cx2: float = 16.95 + r2 + rng.randf_range(0.0, 0.80)
 			var h2: float = rng.randf_range(3.0, 3.9)
 			var sh2: float = rng.randf_range(0.66, 0.82)
-			var cd2: Dictionary = _make_rock_column(r2, r2 * rng.randf_range(0.4, 0.58), h2, 7, Color(0.24, 0.24, 0.48) * sh2, Color(0.44, 0.42, 0.76) * sh2, Color(0.24, 0.42, 0.46) * sh2)
+			var cd2: Dictionary = _make_rock_column(r2, r2 * rng.randf_range(0.4, 0.58), h2, 8, mix(theme.stone_dk, Color(0.14, 0.12, 0.22), 0.45) * sh2, mix(theme.stone, theme.stone_dk, 0.25) * sh2, mix(theme.moss, theme.stone_dk, 0.4) * sh2)
 			_tile_mi(host, cd2.mesh, _rock_mat, Vector3(side * cx2, 1.32, z2), Vector3.ZERO, Vector3.ONE, "Cliff_L2", false)
 		# One merged landmark + apron clutter batch per flank, plus sparse emissive accents.
 		_add_scroll_side_scenery(host, side, variant, hz, rng)
@@ -973,30 +1016,69 @@ func _build_scroll_tile(variant: int, _index: int) -> Node3D:
 	return tile
 
 
-func _add_tile_crystal(tile: Node3D, top: Vector3, _side: float, rng: RandomNumberGenerator, scl: float, _variant: int) -> void:
-	var count: int = 2
-	for i in count:
-		var h: float = rng.randf_range(0.5, 0.95) * scl
-		var rad: float = rng.randf_range(0.10, 0.17) * scl
-		var mat: StandardMaterial3D = _crystal_teal_mat if (i == 0) else _crystal_violet_mat
-		_tile_mi(tile, PixelArt.cylinder(0.025 * scl, rad, h, 5), mat, top + Vector3((i - 0.5) * 0.22 * scl, h * 0.45, rng.randf_range(-0.15, 0.15)), Vector3(rng.randf_range(-24, 24), rng.randf_range(0, 360), rng.randf_range(-26, 26)), Vector3.ONE, "CliffCrystal")
+func _scroll_curb_kit(host: Node3D, side: float, variant: int, theme: Dictionary, rng: RandomNumberGenerator) -> void:
+	# Elevated balustrade posts + coloured rail caps along the curb, merged into one mesh.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var stone: Color = theme.stone
+	var hi: Color = theme.stone_hi
+	var dk: Color = theme.stone_dk
+	var trim: Color = theme.trim
+	var half_l: float = SCROLL_TILE_LEN * 0.5
+	var xs: float = side * 6.69
+	var post_z: Array[float] = [-half_l + 1.2, -half_l + 3.45, -half_l + 5.75, half_l - 1.2]
+	for i in post_z.size():
+		var z: float = post_z[i]
+		ArenaKit.chamfered_box(st, Vector3(xs, 0.255, z), Vector3(0.34, 0.25, 0.38), Vector3(0, 6.0 * side, 0), mix(stone, dk, 0.35), 0.05, hi)
+		ArenaKit.chamfered_box(st, Vector3(xs, 0.415, z), Vector3(0.42, 0.08, 0.46), Vector3.ZERO, trim if (i + variant) % 2 == 0 else hi, 0.03)
+		if (i + variant) % 3 == 0:
+			ArenaKit.crystal(st, Vector3(xs, 0.46, z), 0.44, 0.11, 6, Vector3(0, 25.0 * float(i), 0), theme.crystal, theme.crystal_hi)
+		else:
+			ArenaKit.prism(st, Vector3(xs, 0.45, z), 0.15, 0.05, 0.28, 6, Vector3.ZERO, mix(stone, hi, 0.4), theme.crystal_hi, false)
+	# rail beams between posts (low, outside the lane)
+	for i in range(post_z.size() - 1):
+		var a := Vector3(xs, 0.23, post_z[i] + 0.20)
+		var b := Vector3(xs, 0.23, post_z[i + 1] - 0.20)
+		ArenaKit.beam(st, a, b, 0.10, 0.10, mix(dk, stone, 0.55), Vector3(0, 1, 0))
+		ArenaKit.beam(st, a + Vector3(0, -0.075, 0), b + Vector3(0, -0.075, 0), 0.045, 0.055, trim if i % 2 == 0 else theme.moss_hi, Vector3(0, 1, 0))
+	_tile_mi(host, st.commit(), _rock_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "CurbBalustrade", false)
 
 
-func _add_scroll_brazier(tile: Node3D, pos: Vector3, seed_v: int) -> void:
+func _add_tile_crystal(tile: Node3D, top: Vector3, _side: float, rng: RandomNumberGenerator, scl: float, variant: int) -> void:
+	var theme: Dictionary = ArenaKit.theme_for(variant)
+	var mat: StandardMaterial3D = _theme_crystal_mats[variant % _theme_crystal_mats.size()]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	ArenaKit.crystal_cluster(st, top, scl * 0.72, theme.crystal, theme.crystal_hi, variant * 53 + int(absf(top.x) * 10.0) + 3, 4)
+	_tile_mi(tile, st.commit(), mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "CliffCrystal", false)
+
+
+func _add_scroll_brazier(tile: Node3D, pos: Vector3, seed_v: int, variant: int = 0) -> void:
 	var root := Node3D.new()
 	root.name = "ScrollBrazier"
 	root.position = pos
 	tile.add_child(root)
-	_tile_mi(root, PixelArt.cylinder(0.42, 0.48, 0.14, 6), _stone_dark_mat, Vector3(0, 0.07, 0))
-	_tile_mi(root, PixelArt.cylinder(0.26, 0.36, 0.72, 6), _stone_mat, Vector3(0, 0.5, 0))
-	_tile_mi(root, PixelArt.cylinder(0.31, 0.31, 0.09, 6), _trim_gold_mat, Vector3(0, 0.86, 0))
-	_tile_mi(root, PixelArt.cylinder(0.5, 0.26, 0.3, 7), _iron_mat, Vector3(0, 1.02, 0))
-	_tile_mi(root, PixelArt.cylinder(0.43, 0.47, 0.1, 7), _trim_gold_mat, Vector3(0, 1.16, 0))
-	_tile_mi(root, PixelArt.cylinder(0.36, 0.4, 0.08, 7), _scroll_embers_mat, Vector3(0, 1.2, 0))
+	var theme: Dictionary = ArenaKit.theme_for(variant + seed_v)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	ArenaKit.chamfered_box(st, Vector3(0, 0.11, 0), Vector3(1.02, 0.22, 1.02), Vector3.ZERO, theme.stone_dk, 0.06, theme.stone_hi)
+	ArenaKit.prism(st, Vector3(0, 0.22, 0), 0.54, 0.44, 0.16, 10, Vector3.ZERO, theme.stone, theme.stone_hi, true)
+	ArenaKit.prism(st, Vector3(0, 0.38, 0), 0.28, 0.42, 0.56, 10, Vector3.ZERO, mix(theme.stone, theme.stone_dk, 0.28), theme.stone_hi, true)
+	ArenaKit.prism(st, Vector3(0, 0.94, 0), 0.50, 0.50, 0.09, 10, Vector3.ZERO, theme.trim, theme.stone_hi, false)
+	ArenaKit.prism(st, Vector3(0, 1.03, 0), 0.56, 0.36, 0.24, 10, Vector3.ZERO, theme.metal, theme.trim, true)
+	ArenaKit.prism(st, Vector3(0, 1.27, 0), 0.42, 0.46, 0.08, 10, Vector3.ZERO, theme.trim, theme.stone_hi, true)
+	for k in 6:
+		var a: float = TAU * float(k) / 6.0 + 0.2
+		var p0 := Vector3(cos(a) * 0.46, 1.02, sin(a) * 0.46)
+		var p1 := Vector3(cos(a) * 0.60, 1.40, sin(a) * 0.60)
+		ArenaKit.beam(st, p0, p1, 0.075, 0.075, theme.trim if k % 2 == 0 else theme.metal, Vector3(0, 1, 0))
+	_tile_mi(root, st.commit(), _rock_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "BrazierKit", true)
+	_tile_mi(root, PixelArt.cylinder(0.36, 0.40, 0.08, 10), _scroll_embers_mat, Vector3(0, 1.32, 0))
 	var flame_set := [
-		[Vector3(0.0, 1.82, 0.0), Vector2(1.05, 1.25)],
-		[Vector3(-0.2, 1.62, -0.05), Vector2(0.62, 0.8)],
-		[Vector3(0.22, 1.6, 0.06), Vector2(0.55, 0.72)],
+		[Vector3(0.0, 1.92, 0.0), Vector2(1.05, 1.25)],
+		[Vector3(-0.2, 1.72, -0.05), Vector2(0.62, 0.8)],
+		[Vector3(0.22, 1.70, 0.06), Vector2(0.55, 0.72)],
+		[Vector3(-0.05, 2.12, 0.02), Vector2(0.42, 0.62)],
 	]
 	for fi in flame_set.size():
 		var fs: Array = flame_set[fi]
@@ -1007,43 +1089,58 @@ func _add_scroll_brazier(tile: Node3D, pos: Vector3, seed_v: int) -> void:
 		q.set_meta("flame_phase", float(seed_v) + float(fi) * 1.9)
 
 
-func _add_scroll_pillar(tile: Node3D, pos: Vector3, h: float, tilt: float) -> void:
+func _add_scroll_pillar(tile: Node3D, pos: Vector3, h: float, tilt: float, variant: int = 0, rng: RandomNumberGenerator = null) -> void:
 	var root := Node3D.new()
 	root.name = "ScrollPillar"
 	root.position = pos
 	tile.add_child(root)
-	_tile_mi(root, PixelArt.box(Vector3(0.9, 0.2, 0.9)), _stone_dark_mat, Vector3(0, 0.1, 0), Vector3.ZERO, Vector3.ONE, "PillarPlinth", true)
-	_tile_mi(root, PixelArt.box(Vector3(0.72, 0.13, 0.72)), _stone_mat, Vector3(0, 0.26, 0))
-	_tile_mi(root, PixelArt.cylinder(0.31, 0.36, h, 6), _stone_mat, Vector3(0, 0.33 + h * 0.5, 0))
-	_tile_mi(root, PixelArt.cylinder(0.35, 0.35, 0.11, 6), _trim_gold_mat, Vector3(0, 0.68, 0))
-	_tile_mi(root, PixelArt.cylinder(0.27, 0.33, 0.3, 6), _stone_dark_mat, Vector3(0.04, 0.33 + h + 0.09, 0.02), Vector3(0, 20, tilt * 2.0))
-	_tile_mi(root, PixelArt.cylinder(0.02, 0.085, 0.36, 5), _rune_teal_mat, Vector3(0.12, 0.33 + h + 0.25, 0.06), Vector3(0, 0, -14))
+	var theme: Dictionary = ArenaKit.theme_for(variant + int(absf(pos.x) * 3.0))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var theme_idx: int = (variant + (0 if pos.x < 0.0 else 1)) % 7
+	var th: Dictionary = ArenaKit.theme_for(theme_idx)
+	ArenaKit.column(st, Vector3.ZERO, h, 0.34, th.stone, th.stone_hi, th.stone_dk, 10, (variant + int(absf(pos.x) * 7.0)) % 3 == 0, rng, Vector3(0, 0, tilt * 0.65))
+	# carved rune band + perched crystal
+	ArenaKit.prism(st, Vector3(0.0, 0.58 + h * 0.52, 0.0), 0.40, 0.40, 0.10, 10, Vector3.ZERO, th.trim, th.stone_hi, true)
+	ArenaKit.crystal(st, Vector3(0.03, 1.10 + h, 0.02), 0.44, 0.10, 6, Vector3(0, 25.0 * tilt, -12.0), th.crystal, th.crystal_hi)
+	_tile_mi(root, st.commit(), _rock_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "PillarKit", true)
+	_tile_mi(root, PixelArt.box(Vector3(0.10, 0.36, 0.045)), _rune_teal_mat if variant % 2 == 0 else _rune_gold_mat, Vector3(0.17, 0.62 + h * 0.5, 0.33), Vector3(0, 0, 8.0), Vector3.ONE, "PillarRune")
 
 
-func _add_scroll_banner_post(tile: Node3D, pos: Vector3, side: float, rng: RandomNumberGenerator) -> void:
+func _add_scroll_banner_post(tile: Node3D, pos: Vector3, side: float, rng: RandomNumberGenerator, variant: int = 0) -> void:
 	var root := Node3D.new()
 	root.name = "ScrollBanner"
 	root.position = pos
 	tile.add_child(root)
-	_tile_mi(root, PixelArt.cylinder(0.14, 0.18, 0.22, 6), _stone_dark_mat, Vector3(0, 0.11, 0))
-	_tile_mi(root, PixelArt.cylinder(0.06, 0.09, 3.95, 6), _wood_mat, Vector3(0, 2.02, 0))
-	_tile_mi(root, PixelArt.sphere(0.1, 5, 2), _trim_gold_mat, Vector3(0, 4.02, 0))
-	# Arm + cloth extend toward the lane; x stays inside the 6.80..7.80 apron.
-	_tile_mi(root, PixelArt.box(Vector3(0.82, 0.07, 0.07)), _wood_mat, Vector3(-side * 0.4, 3.8, 0.0))
-	_tile_mi(root, PixelArt.sphere(0.08, 5, 2), _trim_gold_mat, Vector3(-side * 0.8, 3.8, 0.0))
+	var theme: Dictionary = ArenaKit.theme_for(variant + (0 if side < 0.0 else 2))
+	var theme_idx: int = (variant + (0 if side < 0.0 else 2)) % 7
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	ArenaKit.chamfered_box(st, Vector3(0, 0.12, 0), Vector3(0.52, 0.24, 0.52), Vector3.ZERO, theme.stone_dk, 0.05, theme.stone_hi)
+	ArenaKit.prism(st, Vector3(0, 0.24, 0), 0.20, 0.14, 0.20, 8, Vector3.ZERO, theme.stone, theme.stone_hi, true)
+	ArenaKit.prism(st, Vector3(0, 0.42, 0), 0.075, 0.055, 3.55, 8, Vector3.ZERO, theme.wood, theme.wood_hi, true)
+	ArenaKit.prism(st, Vector3(0, 3.97, 0), 0.10, 0.13, 0.14, 8, Vector3.ZERO, theme.trim, theme.stone_hi, true)
+	ArenaKit.crystal(st, Vector3(0, 4.10, 0), 0.40, 0.11, 6, Vector3(0, 30.0, 0), theme.crystal, theme.crystal_hi)
+	# arm + support scrollwork extending toward the lane; x stays inside the apron
+	ArenaKit.beam(st, Vector3(0, 3.70, 0), Vector3(-side * 0.84, 3.70, 0), 0.075, 0.075, theme.wood_hi, Vector3(0, 1, 0))
+	ArenaKit.beam(st, Vector3(0, 3.18, 0), Vector3(-side * 0.42, 3.68, 0), 0.055, 0.055, theme.trim, Vector3(0, 1, 0))
+	ArenaKit.chamfered_box(st, Vector3(-side * 0.84, 3.70, 0), Vector3(0.12, 0.18, 0.12), Vector3.ZERO, theme.trim, 0.03)
+	_tile_mi(root, st.commit(), _rock_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "BannerPostKit", true)
 	var pivot := Node3D.new()
 	pivot.name = "SideBannerPivot"
-	pivot.position = Vector3(-side * 0.42, 3.75, 0.04)
+	pivot.position = Vector3(-side * 0.42, 3.64, 0.04)
 	root.add_child(pivot)
+	var cmat: StandardMaterial3D = _theme_banner_mats[theme_idx] if not _theme_banner_mats.is_empty() else _banner_mat
 	var cloth := QuadMesh.new()
-	cloth.size = Vector2(0.62, 1.02)
-	var cmat: StandardMaterial3D = _banner_mat
-	if side > 0.0:
-		cmat = _scroll_banner_warm_mat
-	else:
-		cmat = _scroll_banner_violet_mat
+	cloth.size = Vector2(0.66, 1.05)
 	cloth.material = cmat
 	_tile_mi(pivot, cloth, cmat, Vector3(0, -0.55, 0.02), Vector3.ZERO, Vector3.ONE, "BannerCloth")
+	var tab := QuadMesh.new()
+	tab.size = Vector2(0.38, 0.66)
+	tab.material = _banner_mat
+	_tile_mi(pivot, tab, _banner_mat, Vector3(0, -0.42, 0.045), Vector3.ZERO, Vector3.ONE, "BannerTabard")
+	_tile_mi(pivot, PixelArt.box(Vector3(0.055, 0.14, 0.05)), _trim_gold_mat, Vector3(-0.29, -1.13, 0.03), Vector3(0, 0, 12.0), Vector3.ONE, "BannerTasselL")
+	_tile_mi(pivot, PixelArt.box(Vector3(0.055, 0.14, 0.05)), _trim_gold_mat, Vector3(0.29, -1.13, 0.03), Vector3(0, 0, -12.0), Vector3.ONE, "BannerTasselR")
 	_spin_nodes.append({"node": pivot, "base": Vector3.ZERO, "type": "banner", "phase": rng.randf() * TAU})
 
 
@@ -1067,11 +1164,11 @@ func _scroll_tile_props(tile: Node3D, variant: int, rng: RandomNumberGenerator) 
 			var zpos: float = -3.55 if zi == 0 else 3.55
 			var kind: String = str(kinds[zi])
 			if kind == "brazier":
-				_add_scroll_brazier(host, Vector3(side * 7.24, 0.0, zpos), variant * 4 + si * 2 + zi)
+				_add_scroll_brazier(host, Vector3(side * 7.24, 0.0, zpos), variant * 4 + si * 2 + zi, variant)
 			elif kind == "pillar":
-				_add_scroll_pillar(host, Vector3(side * 7.30, 0.0, zpos), rng.randf_range(1.45, 1.95), side * rng.randf_range(3.0, 5.5))
+				_add_scroll_pillar(host, Vector3(side * 7.30, 0.0, zpos), rng.randf_range(1.45, 1.95), side * rng.randf_range(3.0, 5.5), variant, rng)
 			else:
-				_add_scroll_banner_post(host, Vector3(side * 7.42, 0.0, zpos), side, rng)
+				_add_scroll_banner_post(host, Vector3(side * 7.52, 0.0, zpos), side, rng, variant)
 
 
 # ---------------------------------------------------------------------------
@@ -1342,18 +1439,19 @@ func _sst_bell_tower(st: SurfaceTool, side: float, hz: float, stone: Color, ston
 func _add_scroll_side_scenery(tile: Node3D, side: float, variant: int, hz: float, rng: RandomNumberGenerator) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var stone := Color(0.52, 0.46, 0.72)
-	var stone_hi := Color(0.80, 0.71, 0.94)
-	var stone_dk := Color(0.27, 0.24, 0.48)
-	var bone := Color(0.88, 0.80, 0.70)
-	var bone_hi := Color(0.98, 0.92, 0.82)
-	var bone_dk := Color(0.56, 0.48, 0.46)
-	var wood := Color(0.42, 0.27, 0.22)
-	var wood_hi := Color(0.62, 0.42, 0.30)
-	var iron := Color(0.16, 0.17, 0.30)
-	var moss := Color(0.22, 0.56, 0.42)
-	var moss_hi := Color(0.38, 0.72, 0.52)
-	var gold := Color(0.96, 0.74, 0.32)
+	var theme: Dictionary = ArenaKit.theme_for(variant)
+	var stone: Color = mix(theme.stone, theme.stone_hi, 0.22)
+	var stone_hi: Color = theme.stone_hi
+	var stone_dk: Color = theme.stone_dk
+	var bone: Color = theme.bone
+	var bone_hi: Color = theme.bone.lerp(Color(1.0, 0.98, 0.92), 0.45)
+	var bone_dk: Color = mix(theme.stone_dk, theme.wood, 0.42)
+	var wood: Color = theme.wood
+	var wood_hi: Color = theme.wood_hi
+	var iron: Color = theme.metal
+	var moss: Color = theme.moss
+	var moss_hi: Color = theme.moss_hi
+	var gold: Color = theme.trim
 	var b1: float = SCROLL_INNER_SHELF_TOP
 	var b2: float = SCROLL_OUTER_SHELF_TOP
 	# Plateau front lips + coloured rune inlays on the cliff faces (flush, non-overlapping).
@@ -1397,8 +1495,8 @@ func _add_scroll_side_scenery(tile: Node3D, side: float, variant: int, hz: float
 	for rr_i in 2:
 		var rz0: float = -2.88 if rr_i == 0 else 2.88
 		_sst_beam(st, Vector3(side * 7.86, b1 - 0.02, rz0), Vector3(side * 7.72, 0.52, rz0 + 0.12 * float(rr_i * 2 - 1)), 0.10, 0.12, moss.darkened(0.12))
-	# Hero landmark: 7 types, shifted by 3 on the right flank so both sides differ.
-	var hero_type: int = variant if side < 0.0 else (variant + 3) % 7
+	# Hero landmark: 12 families; right flank is shifted by 6 so both sides differ.
+	var hero_type: int = (variant if side < 0.0 else (variant + 6) % 12) % 12
 	match hero_type:
 		0:
 			_sst_colossus(st, side, variant, hz, stone, stone_hi, stone_dk, gold)
@@ -1412,8 +1510,25 @@ func _add_scroll_side_scenery(tile: Node3D, side: float, variant: int, hz: float
 			_sst_geode_obelisk(st, side, hz, stone, stone_hi, stone_dk, moss, gold)
 		5:
 			_sst_beast_skull(st, side, hz, bone, bone_hi, bone_dk, stone_dk, moss, gold)
-		_:
+		6:
 			_sst_bell_tower(st, side, hz, stone, stone_hi, stone_dk, gold, iron)
+		7:
+			ArenaKit.hero_sun_altar(st, side, hz, b1, theme, variant)
+		8:
+			ArenaKit.hero_grand_arch(st, side, hz, b1, theme, variant)
+		9:
+			ArenaKit.hero_guardian_statue(st, side, hz, b1, theme, variant)
+		10:
+			ArenaKit.hero_crystal_organ(st, side, hz, b1, theme, variant)
+		11:
+			if (variant + (0 if side < 0.0 else 1)) % 2 == 0:
+				ArenaKit.hero_forge_shrine(st, side, hz, b1, theme, variant)
+			else:
+				ArenaKit.hero_fungal_grove(st, side, hz, b1, theme, variant)
+	# Extra coloured dedication plinth / rune tablets at the hero-bay edges.
+	for k in 2:
+		var zz: float = hz + (-1.08 if k == 0 else 1.08)
+		ArenaKit.rune_stele(st, Vector3(side * 8.55, b1, zz), 0.26, 1.05 + 0.25 * float((variant + k) % 3), stone, stone_hi, theme.rune if (k + variant) % 2 == 0 else gold, gold, 18.0 * side)
 	var mesh: ArrayMesh = st.commit()
 	_tile_mi(tile, mesh, _rock_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "SideBatch_L" if side < 0.0 else "SideBatch_R", false)
 	_add_scroll_side_extras(tile, side, variant, hero_type, hz, rng)
@@ -1427,37 +1542,46 @@ func _add_scroll_glow(tile: Node3D, pos: Vector3, size: float, mat: StandardMate
 
 
 func _add_scroll_crystal_cluster(tile: Node3D, origin: Vector3, scl: float, color_mode: int, rng: RandomNumberGenerator) -> void:
-	var count: int = 3
-	var mats: Array = [_crystal_teal_mat, _crystal_violet_mat, _scroll_crystal_rose_mat]
-	var glows: Array = [_scroll_glow_teal_mat, _scroll_glow_violet_mat, _scroll_glow_magenta_mat]
-	var mat: StandardMaterial3D = mats[color_mode % 3]
-	for i in count:
-		var h: float = rng.randf_range(0.55, 1.12) * scl
-		var rad: float = rng.randf_range(0.10, 0.17) * scl
-		var off := Vector3((float(i) - float(count - 1) * 0.5) * 0.22 * scl, h * 0.42, rng.randf_range(-0.15, 0.15) * scl)
-		_tile_mi(tile, PixelArt.cylinder(0.025 * scl, rad, h, 5), mat, origin + off, Vector3(rng.randf_range(-26, 26), rng.randf_range(0, 360), rng.randf_range(-28, 28)), Vector3.ONE, "SideCrystal")
-	var glow: StandardMaterial3D = glows[color_mode % 3]
+	var theme: Dictionary = ArenaKit.theme_for(color_mode)
+	var mat: StandardMaterial3D = _theme_crystal_mats[color_mode % _theme_crystal_mats.size()]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	ArenaKit.crystal_cluster(st, origin, scl, theme.crystal, theme.crystal_hi, color_mode * 97 + int(absf(origin.x) * 13.0), 5)
+	_tile_mi(tile, st.commit(), mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "SideCrystal", false)
+	var glow_list: Array = [_scroll_glow_teal_mat, _scroll_glow_violet_mat, _scroll_glow_magenta_mat, _scroll_glow_gold_mat]
+	var glow: StandardMaterial3D = glow_list[color_mode % glow_list.size()]
 	var qm := QuadMesh.new()
 	qm.size = Vector2(2.1 * scl, 2.1 * scl)
 	qm.material = glow
 	_tile_mi(tile, qm, glow, origin + Vector3(0, 0.55 * scl, 0), Vector3.ZERO, Vector3.ONE, "SideCrystalGlow")
 
 
-func _add_scroll_banner(tile: Node3D, top_pos: Vector3, side: float, rng: RandomNumberGenerator) -> void:
+func _add_scroll_banner(tile: Node3D, top_pos: Vector3, side: float, rng: RandomNumberGenerator, theme_variant: int = -1) -> void:
 	var pivot := Node3D.new()
 	pivot.name = "SideBannerPivot"
 	pivot.position = top_pos
 	tile.add_child(pivot)
-	_tile_mi(pivot, PixelArt.box(Vector3(0.78, 0.055, 0.055)), _trim_gold_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "BannerRod")
+	_tile_mi(pivot, PixelArt.box(Vector3(0.82, 0.06, 0.06)), _trim_gold_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "BannerRod")
+	_tile_mi(pivot, PixelArt.sphere(0.075, 6, 2), _trim_gold_mat, Vector3(0.42, 0, 0), Vector3.ZERO, Vector3.ONE, "BannerFinial")
 	var cloth := QuadMesh.new()
-	cloth.size = Vector2(0.64, 1.06)
+	cloth.size = Vector2(0.68, 1.10)
 	var cmat: StandardMaterial3D = _scroll_banner_violet_mat if side < 0.0 else _scroll_banner_warm_mat
+	if theme_variant >= 0 and not _theme_banner_mats.is_empty():
+		cmat = _theme_banner_mats[theme_variant % _theme_banner_mats.size()]
 	cloth.material = cmat
 	_tile_mi(pivot, cloth, cmat, Vector3(0, -0.58, 0.03), Vector3.ZERO, Vector3.ONE, "BannerCloth")
+	# layered over-tabard + two tassels for a richer cloth silhouette
+	var tab := QuadMesh.new()
+	tab.size = Vector2(0.40, 0.72)
+	var tmat: StandardMaterial3D = _banner_mat
+	tab.material = tmat
+	_tile_mi(pivot, tab, tmat, Vector3(0, -0.48, 0.055), Vector3.ZERO, Vector3.ONE, "BannerTabard")
+	_tile_mi(pivot, PixelArt.box(Vector3(0.06, 0.14, 0.05)), _trim_gold_mat, Vector3(-0.30, -1.18, 0.04), Vector3(0, 0, 12.0), Vector3.ONE, "BannerTasselL")
+	_tile_mi(pivot, PixelArt.box(Vector3(0.06, 0.14, 0.05)), _trim_gold_mat, Vector3(0.30, -1.18, 0.04), Vector3(0, 0, -12.0), Vector3.ONE, "BannerTasselR")
 	_spin_nodes.append({"node": pivot, "base": Vector3.ZERO, "type": "banner", "phase": rng.randf() * TAU})
 
 
-func _add_scroll_lantern(tile: Node3D, top_pos: Vector3, chain_len: float, rng: RandomNumberGenerator) -> void:
+func _add_scroll_lantern(tile: Node3D, top_pos: Vector3, chain_len: float, rng: RandomNumberGenerator, theme_variant: int = -1) -> void:
 	var pivot := Node3D.new()
 	pivot.name = "SideLanternPivot"
 	pivot.position = top_pos
@@ -1487,6 +1611,7 @@ func _add_scroll_lantern(tile: Node3D, top_pos: Vector3, chain_len: float, rng: 
 	light.shadow_enabled = false
 	light.position = Vector3(0, cy, 0.25)
 	pivot.add_child(light)
+	_register_dynamic_light(light, 1.15, 0.32)
 	_spin_nodes.append({"node": pivot, "base": Vector3.ZERO, "type": "lantern", "phase": rng.randf() * TAU})
 
 
@@ -1553,6 +1678,26 @@ func _add_scroll_side_extras(tile: Node3D, side: float, variant: int, hero_type:
 			light.shadow_enabled = false
 			light.position = Vector3(side * 10.0, b + 2.95, hz + 0.5)
 			tile.add_child(light)
+			_register_dynamic_light(light, 1.1)
+		_:
+			# New landmark families (7..11): themed aura glow, crystal beds, banner and soft lantern light.
+			var extra_theme: Dictionary = ArenaKit.theme_for(variant)
+			var glows_extra: Array = [_scroll_glow_warm_mat, _scroll_glow_teal_mat, _scroll_glow_violet_mat, _scroll_glow_magenta_mat, _scroll_glow_gold_mat]
+			var gmat: StandardMaterial3D = glows_extra[(variant + (0 if side < 0.0 else 2)) % glows_extra.size()]
+			_add_scroll_glow(tile, Vector3(side * 10.0, b + 2.65, hz + 0.45), 2.6, gmat, "HeroAuraGlow")
+			_add_scroll_crystal_cluster(tile, Vector3(side * 8.48, b + 0.08, hz + 1.0), 0.74, (variant + 3) % 7, rng)
+			_add_scroll_banner(tile, Vector3(side * 8.42, b + 3.05, hz - 0.78), side, rng, variant)
+			_add_scroll_lantern(tile, Vector3(side * 9.3, b + 3.9, hz + 0.95), 1.25, rng, variant)
+			var l2 := OmniLight3D.new()
+			l2.name = "HeroGlowLight"
+			l2.light_color = (extra_theme.crystal_hi as Color).lerp(Color("#ffbe6a"), 0.35)
+			l2.light_energy = 1.0
+			l2.omni_range = 5.0
+			l2.omni_attenuation = 1.8
+			l2.shadow_enabled = false
+			l2.position = Vector3(side * 10.0, b + 2.7, hz + 0.55)
+			tile.add_child(l2)
+			_register_dynamic_light(l2, 1.0)
 
 
 func _build_scroll_far_layer() -> void:
@@ -1575,29 +1720,17 @@ func _build_scroll_far_layer() -> void:
 				_scroll_far_left_pivots.append(flank)
 			else:
 				_scroll_far_right_pivots.append(flank)
+			var theme: Dictionary = ArenaKit.theme_for(i + (0 if side < 0.0 else 2))
 			var st := SurfaceTool.new()
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			for k in 2:
-				var x_abs: float = 19.6 + float(k) * 4.5 + rng.randf_range(0.0, 1.6)
-				var bh: float = rng.randf_range(11.5, 18.0) if k == 0 else rng.randf_range(7.5, 12.0)
-				var br: float = rng.randf_range(2.2, 3.5)
-				var zz: float = rng.randf_range(-3.2, 3.2)
-				var col: Color = Color(0.28, 0.25, 0.52).lerp(Color(0.46, 0.38, 0.72), rng.randf_range(0.0, 0.65))
-				if k == 1:
-					col = col.darkened(0.12)
-				_sst_prism(st, Vector3(side * x_abs, -0.8, zz), br, br * 0.32, bh, 6, Vector3(0, rng.randf_range(0, 360), rng.randf_range(-6, 6)), col, true)
-				_sst_prism(st, Vector3(side * (x_abs - 2.7), -0.7, zz + rng.randf_range(-2.1, 2.1)), br * 0.55, br * 0.1, bh * 0.52, 5, Vector3(0, rng.randf_range(0, 360), rng.randf_range(-10, 10)), col.darkened(0.12), true)
-				if k == 0:
-					var top_y: float = -0.8 + bh
-					var gmat: StandardMaterial3D = glows[(i + (0 if side < 0.0 else 1)) % glows.size()]
-					var qm := QuadMesh.new()
-					qm.size = Vector2(1.7, 1.7)
-					qm.material = gmat
-					_tile_mi(flank, qm, gmat, Vector3(side * (x_abs - 0.3), top_y + 0.35, zz + 0.2), Vector3.ZERO, Vector3.ONE, "FarBeacon")
-				if k == 0 and (i + (0 if side < 0.0 else 2)) % 3 == 0:
-					_sst_rib_arc(st, side, 18.4, 4.0, 8.4, -0.2, zz + 2.0, 1.0, 0.8, col.darkened(0.06), 0.1, PI * 0.9, 8)
+			ArenaKit.far_citadel(st, side, theme, i + (0 if side < 0.0 else 3), rng)
 			var mesh: ArrayMesh = st.commit()
 			_tile_mi(flank, mesh, _rock_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "FarSilhouettes", false)
+			var gmat: StandardMaterial3D = glows[(i + (0 if side < 0.0 else 1)) % glows.size()]
+			var qm := QuadMesh.new()
+			qm.size = Vector2(2.4, 2.4)
+			qm.material = gmat
+			_tile_mi(flank, qm, gmat, Vector3(side * (20.2 + float(i % 3) * 0.7), 9.2 + float(i % 3) * 1.3, float(i % 5 - 2) * 0.9), Vector3.ZERO, Vector3.ONE, "FarBeacon")
 		_scroll_far_tiles.append(far)
 
 
@@ -1630,10 +1763,14 @@ func _build_scroll_atmosphere() -> void:
 		motes.scale_amount_min = 0.08
 		motes.scale_amount_max = float(sp[5])
 		motes.color = sp[4]
+		motes.set_meta("base_color", motes.color)
 		motes.color_ramp = _soft_ramp()
 		motes.mesh = PixelArt.particle_mesh(0.28, str(sp[6]), true)
 		_scroll_root.add_child(motes)
 		_scroll_dust_nodes.append(motes)
+	# VFX layers that evolve with run depth: fireflies (day specks -> night beacons) and drifting petals.
+	_make_particle_layer(_scroll_root, "ScrollFireflies", "fireflies", 44, 6.5, Vector3(11.6, 2.8, 14.0), Vector3(0, 2.4, -4.0), Vector3(0, 1, 0), 0.04, 0.24, Vector3(0, 0.025, 0), Vector2(0.07, 0.18), Color(0.98, 0.90, 0.45, 0.22), "glow_soft", 0.26, 0.8)
+	_make_particle_layer(_scroll_root, "ScrollPetals", "petals", 38, 7.5, Vector3(11.0, 0.4, 14.0), Vector3(0, 5.0, -4.0), Vector3(0.1, -1, 0.15), 0.18, 0.46, Vector3(0.08, -0.05, 0.06), Vector2(0.09, 0.18), Color(1.0, 0.86, 0.62, 0.75), "spark", 0.24, 1.0, 50.0)
 
 
 func _build_scroll_background() -> void:
@@ -1648,11 +1785,15 @@ func _build_scroll_background() -> void:
 		_scroll_root.add_child(bg)
 		for side_v in [-1.0, 1.0]:
 			var side: float = float(side_v)
+			var bg_theme: Dictionary = ArenaKit.theme_for(i + (0 if side < 0.0 else 2))
 			for k in 2:
 				var base_r: float = rng.randf_range(1.9, 2.8)
 				var top_r: float = base_r * rng.randf_range(0.4, 0.6)
 				var height: float = rng.randf_range(5.0, 8.2)
-				var col_data: Dictionary = _make_rock_column(base_r, top_r, height, 7, Color(0.08, 0.08, 0.19), Color(0.15, 0.16, 0.34), Color(0.10, 0.20, 0.27))
+				var bg_dark: Color = mix(bg_theme.stone_dk, Color(0.07, 0.07, 0.16), 0.42)
+				var bg_hi: Color = mix(bg_theme.stone, bg_theme.stone_hi, 0.28)
+				var bg_cap: Color = mix(bg_theme.moss, bg_theme.stone_dk, 0.35)
+				var col_data: Dictionary = _make_rock_column(base_r, top_r, height, 8, bg_dark, bg_hi, bg_cap)
 				var cx: float = side * (17.0 + float(k) * 3.0 + rng.randf_range(0.0, 1.2))
 				_tile_mi(bg, col_data.mesh, _rock_mat, Vector3(cx, -0.4, rng.randf_range(-2.4, 2.4)), Vector3.ZERO, Vector3.ONE, "BgRidge")
 		_scroll_bg_tiles.append(bg)
@@ -1681,6 +1822,25 @@ func _build_scroll_gate_seal() -> void:
 		_tile_mi(root, PixelArt.box(Vector3(0.84, 1.18, 0.84)), _stone_mat, Vector3(px, 1.2, z_gate), Vector3.ZERO, Vector3.ONE, "SealPylonShaft")
 		_tile_mi(root, PixelArt.box(Vector3(0.9, 0.12, 0.9)), _trim_gold_mat, Vector3(px, 1.92, z_gate), Vector3.ZERO, Vector3.ONE, "SealPylonCap")
 		_tile_mi(root, PixelArt.box(Vector3(0.11, 0.86, 0.06)), _scroll_energy_mat, Vector3(px - side * 0.15, 1.32, z_gate + 0.44), Vector3.ZERO, Vector3.ONE, "SealGlyph")
+	# energy barrier curtains (near-invisible when unlocked; raised during expansion/respite lock)
+	var seal_theme: Dictionary = ArenaKit.theme_for(2)
+	var gst := SurfaceTool.new()
+	gst.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side_v in [-1.0, 1.0]:
+		var sside: float = float(side_v)
+		ArenaKit.column(gst, Vector3(sside * 5.55, 0.12, z_gate), 3.25, 0.38, seal_theme.stone, seal_theme.stone_hi, seal_theme.stone_dk, 10, false)
+		ArenaKit.crystal(gst, Vector3(sside * 5.55, 4.36, z_gate), 0.62, 0.16, 6, Vector3(0, 20.0 * sside, 0), seal_theme.crystal, seal_theme.crystal_hi)
+		ArenaKit.rune_stele(gst, Vector3(sside * 2.75, 0.14, z_gate - 0.42), 0.34, 2.0, seal_theme.stone, seal_theme.stone_hi, seal_theme.rune, seal_theme.trim, 12.0 * sside)
+		# buttress fins behind the pylons
+		ArenaKit.chamfered_box(gst, Vector3(sside * 6.35, 0.86, z_gate - 0.22), Vector3(0.36, 1.55, 0.62), Vector3(0, 0, -10.0 * sside), mix(seal_theme.stone_dk, seal_theme.stone, 0.4), 0.06, seal_theme.stone_hi)
+	# spanning lintel + crown crystals + dais steps
+	ArenaKit.beam(gst, Vector3(-5.45, 3.95, z_gate), Vector3(5.45, 3.95, z_gate), 0.30, 0.46, seal_theme.stone, Vector3(0, 0, 1))
+	ArenaKit.beam(gst, Vector3(-5.30, 4.22, z_gate), Vector3(5.30, 4.22, z_gate), 0.10, 0.30, seal_theme.trim, Vector3(0, 0, 1))
+	for cx in [-3.4, -1.7, 0.0, 1.7, 3.4]:
+		ArenaKit.crystal(gst, Vector3(float(cx), 3.30 + (0.22 if float(cx) == 0.0 else 0.0), z_gate + 0.04), 0.74 if float(cx) == 0.0 else 0.46, 0.17 if float(cx) == 0.0 else 0.11, 6, Vector3(0, 24.0, 0), seal_theme.crystal, seal_theme.crystal_hi)
+	for step_i in 3:
+		ArenaKit.chamfered_box(gst, Vector3(0, 0.055 + float(step_i) * 0.05, z_gate + 0.78 + float(step_i) * 0.30), Vector3(12.2 - float(step_i) * 0.6, 0.11, 0.34), Vector3.ZERO, seal_theme.stone_dk if step_i % 2 == 0 else seal_theme.stone, 0.04, seal_theme.stone_hi)
+	_tile_mi(root, gst.commit(), _rock_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "GateSealKit", false)
 	# energy barrier curtains (near-invisible when unlocked; raised during expansion/respite lock)
 	var barrier := QuadMesh.new()
 	barrier.size = Vector2(11.4, 2.1)
@@ -1769,6 +1929,10 @@ func _set_gate_visual(a: float) -> void:
 	_scroll_gate_glow_mat.emission_energy_multiplier = 0.8 + a * 2.2
 
 
+func mix(a: Color, b: Color, t: float) -> Color:
+	return a.lerp(b, clampf(t, 0.0, 1.0))
+
+
 func _update_scroll_visuals(delta: float) -> void:
 	if _scroll_root == null or not _layout_scroll:
 		return
@@ -1785,3 +1949,131 @@ func _update_scroll_visuals(delta: float) -> void:
 		_scroll_gate_root.visible = _scroll_gate_target > 0.01 or _scroll_gate_alpha > 0.02
 		var pulse: float = 0.72 + 0.28 * sin(_scroll_t * (14.0 if _scroll_gate_reversing else 5.2))
 		_set_gate_visual(clampf(_scroll_gate_alpha * pulse + (0.35 if _scroll_gate_reversing else 0.0), 0.0, 1.0))
+
+
+# ---------------------------------------------------------------------------
+# Time-of-day hooks + extra VFX layers + fixed arena kit dressing
+# ---------------------------------------------------------------------------
+func _register_dynamic_light(light: OmniLight3D, base_energy: float, gain: float = 0.35) -> void:
+	if light == null:
+		return
+	_dynamic_lights.append({"light": light, "base": base_energy, "gain": gain})
+
+
+func set_time_of_day(d: float) -> void:
+	_time_of_day = clampf(d, 0.0, 1.0)
+	_apply_time_of_day()
+
+
+func get_time_of_day() -> float:
+	return _time_of_day
+
+
+func _apply_time_of_day() -> void:
+	var d: float = _time_of_day
+	# Fireflies: faint golden specks by day, bright cyan/violet beacons at night.
+	# Petals: warm dawn confetti -> sparse pale ash/violet flakes late in the run.
+	for entry in _atmo_particles:
+		var n = entry.get("node", null)
+		if n == null or not is_instance_valid(n):
+			continue
+		var kind: String = str(entry.get("kind", ""))
+		if kind == "fireflies":
+			var day_c := Color(0.98, 0.90, 0.45, 0.22)
+			var dusk_c := Color(1.0, 0.72, 0.36, 0.78)
+			var night_c := Color(0.58, 0.96, 1.0, 0.95)
+			var c: Color = day_c.lerp(dusk_c, clampf(d / 0.45, 0.0, 1.0)) if d < 0.45 else dusk_c.lerp(night_c, clampf((d - 0.45) / 0.4, 0.0, 1.0))
+			n.color = c
+			n.speed_scale = 0.65 + 0.55 * d
+		elif kind == "petals":
+			var pday := Color(1.0, 0.86, 0.62, 0.75)
+			var pdusk := Color(0.96, 0.62, 0.78, 0.60)
+			var pnight := Color(0.62, 0.62, 0.98, 0.34)
+			var pc: Color = pday.lerp(pdusk, clampf(d / 0.45, 0.0, 1.0)) if d < 0.45 else pdusk.lerp(pnight, clampf((d - 0.45) / 0.4, 0.0, 1.0))
+			n.color = pc
+			n.speed_scale = 1.0 - 0.35 * d
+		elif kind == "motes":
+			n.color = Color(1.0, 0.92, 0.72, 0.55).lerp(Color(0.62, 0.82, 1.0, 0.38), d)
+	# Existing side motes warm up slightly then cool down.
+	for dn in _scroll_dust_nodes:
+		if dn == null or not is_instance_valid(dn):
+			continue
+		if not dn.has_meta("base_color"):
+			dn.set_meta("base_color", dn.color)
+		var base_c: Color = dn.get_meta("base_color")
+		dn.color = base_c.lerp(Color(0.72, 0.82, 1.0, base_c.a), 0.35 * d)
+
+
+func _make_particle_layer(parent: Node, nm: String, kind: String, amount: int, lifetime: float, box_ext: Vector3, pos: Vector3, dir: Vector3, vel_min: float, vel_max: float, grav: Vector3, s_scale: Vector2, base_col: Color, mesh_tex: String, mesh_size: float, speed_scale: float = 1.0, spread: float = 35.0) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.name = nm
+	p.amount = amount
+	p.lifetime = lifetime
+	p.preprocess = lifetime
+	p.randomness = 0.92
+	p.local_coords = true
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = box_ext
+	p.position = pos
+	p.direction = dir
+	p.spread = spread
+	p.initial_velocity_min = vel_min
+	p.initial_velocity_max = vel_max
+	p.gravity = grav
+	p.scale_amount_min = s_scale.x
+	p.scale_amount_max = s_scale.y
+	p.speed_scale = speed_scale
+	p.color = base_col
+	p.color_ramp = _soft_ramp()
+	p.mesh = PixelArt.particle_mesh(mesh_size, mesh_tex, true)
+	parent.add_child(p)
+	_atmo_particles.append({"node": p, "kind": kind})
+	return p
+
+
+func _build_fixed_rich_details() -> void:
+	# Warm multi-colour fixed-arena theme (complements the scroll tile themes).
+	var theme: Dictionary = ArenaKit.theme_for(5)
+	theme = theme.duplicate()
+	theme.trim = Color(1.0, 0.80, 0.36)
+	theme.crystal = Color(0.36, 0.90, 0.92)
+	theme.crystal_hi = Color(0.86, 1.0, 0.96)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	ArenaKit.floor_inlays(st, theme, 1, 15.3)
+	_add_mesh(st.commit(), _fixed_floor_trim_mat, Vector3(0, 0.0, -3.5), Vector3.ZERO, Vector3.ONE, "FixedFloorInlays", false)
+	# Curb balustrades along the fixed lane curbs.
+	var bst := SurfaceTool.new()
+	bst.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side_v in [-1.0, 1.0]:
+		var side: float = float(side_v)
+		var xs: float = side * 6.69
+		var i: int = 0
+		var z: float = -18.4
+		while z <= 11.0:
+			ArenaKit.chamfered_box(bst, Vector3(xs, 0.27, z), Vector3(0.34, 0.28, 0.38), Vector3(0, 6.0 * side, 0), mix(theme.stone, theme.stone_dk, 0.35), 0.05, theme.stone_hi)
+			ArenaKit.chamfered_box(bst, Vector3(xs, 0.45, z), Vector3(0.42, 0.08, 0.46), Vector3.ZERO, theme.trim if i % 2 == 0 else theme.stone_hi, 0.03)
+			if i % 3 == 0:
+				ArenaKit.crystal(bst, Vector3(xs, 0.50, z), 0.42, 0.10, 6, Vector3(0, 22.0 * float(i), 0), theme.crystal, theme.crystal_hi)
+			else:
+				ArenaKit.prism(bst, Vector3(xs, 0.49, z), 0.15, 0.05, 0.28, 6, Vector3.ZERO, mix(theme.stone, theme.stone_hi, 0.4), theme.crystal_hi, false)
+			if z + 4.0 <= 11.0:
+				ArenaKit.beam(bst, Vector3(xs, 0.24, z + 0.22), Vector3(xs, 0.24, z + 3.78), 0.10, 0.10, mix(theme.stone_dk, theme.stone, 0.55), Vector3(0, 1, 0))
+			z += 4.0
+			i += 1
+	_add_mesh(bst.commit(), _rock_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "FixedCurbBalustrade", false)
+	# Rich crystal beds + rune steles on the aprons around the fixed diorama.
+	var dst := SurfaceTool.new()
+	dst.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var theme2: Dictionary = ArenaKit.theme_for(0)
+	for side_v in [-1.0, 1.0]:
+		var side: float = float(side_v)
+		ArenaKit.crystal_cluster(dst, Vector3(side * 7.42, 0.02, 4.4), 0.85, theme2.crystal, theme2.crystal_hi, 17 + int(side), 5)
+		ArenaKit.crystal_cluster(dst, Vector3(side * 7.44, 0.02, -8.6), 0.72, theme.crystal, theme.crystal_hi, 31 + int(side), 5)
+		ArenaKit.crystal_cluster(dst, Vector3(side * 7.40, 0.02, -16.6), 0.80, theme2.crystal, theme2.crystal_hi, 47 + int(side), 4)
+		ArenaKit.rune_stele(dst, Vector3(side * 7.42, 0.02, -5.6), 0.32, 1.75, theme.stone, theme.stone_hi, theme.rune, theme.trim, 16.0 * side)
+		ArenaKit.rune_stele(dst, Vector3(side * 7.42, 0.02, -13.2), 0.32, 1.55, theme.stone, theme.stone_hi, theme.trim, theme.trim, -12.0 * side)
+	_add_mesh(dst.commit(), _rock_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "FixedPropKit", false)
+	# Extra petals + fireflies for the fixed arena (same VFX language as scroll mode).
+	_make_particle_layer(self, "FixedFireflies", "fireflies", 30, 6.5, Vector3(11.5, 2.6, 15.5), Vector3(0, 2.5, -3.5), Vector3(0, 1, 0), 0.04, 0.22, Vector3(0, 0.02, 0), Vector2(0.07, 0.16), Color(0.98, 0.90, 0.45, 0.22), "glow_soft", 0.26, 0.8)
+	_make_particle_layer(self, "FixedPetals", "petals", 26, 8.0, Vector3(11.0, 0.4, 14.0), Vector3(0, 4.6, -3.5), Vector3(0.1, -1, 0.15), 0.18, 0.48, Vector3(0.06, -0.05, 0.04), Vector2(0.08, 0.16), Color(1.0, 0.86, 0.62, 0.75), "spark", 0.24, 1.0, 50.0)

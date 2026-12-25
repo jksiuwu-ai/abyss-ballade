@@ -125,7 +125,7 @@ func _run() -> void:
 	_quiet_spawns()
 	_combat.ball_pool.enabled = true
 	_sd.debug_jump_to_checkpoint()
-	await _frames(30)
+	await _frames(90)  # 0.3X expansion slow-mo: 90 frames = 0.9 game-sec halfway widened
 	await _snap("04_preboss_warning_widening")
 
 	# 05: mini-boss appears in the already-widened (x1.2) arena + continued adds.

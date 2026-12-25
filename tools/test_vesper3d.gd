@@ -85,6 +85,9 @@ func _run() -> void:
 	_hud = _combat.hud
 	_player = _combat.player
 	_fresh("wanderer")
+	# Legacy gate: force the old 3D-default / legacy-cutout semantics (final default is now 2.5D Rigby2D).
+	_player.set_rig25d_enabled(false)
+	await _frames(2)
 	_test_runtime_structure()
 	_test_shaders_and_materials()
 	await _test_state_machine_and_bones()

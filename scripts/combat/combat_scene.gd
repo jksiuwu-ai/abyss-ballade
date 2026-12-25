@@ -34,6 +34,7 @@ const StageDirectorScript = preload("res://scripts/combat/stage_director.gd")
 const ProfileManagerScript = preload("res://scripts/combat/profile_manager.gd")
 const CursorManagerScript = preload("res://scripts/combat/cursor_manager.gd")
 const GridLayout = preload("res://scripts/combat/grid_layout.gd")
+const RunAtmosphereScript = preload("res://scripts/combat/run_atmosphere.gd")
 
 # Remember the chosen warden across an in-game R restart (scene reload keeps new instance).
 static var _resume_character_id: String = ""
@@ -64,6 +65,8 @@ var materials: Dictionary = {}
 var _uid_seq: int = 1
 var lane_half_width: float = 6.6
 var _game_speed: int = 1  # 1x / 2x / 3x battle speed (HUD top-right buttons)
+var _expansion_slow_active: bool = false  # pre-boss arena widening slow-motion
+const ARENA_EXPANSION_SPEED_MULT := 0.3
 var scroll_manager = null
 var layout_mode: String = "scroll"  # "scroll" (default normal launch) or "fixed" (backup / legacy --script)
 var _script_launched: bool = false
@@ -116,6 +119,7 @@ var _pressure_line: Node3D = null
 var _pressure_core_mat: StandardMaterial3D = null
 var _pressure_glow_mat: StandardMaterial3D = null
 var _pressure_visual_t: float = 0.0
+var atmosphere = null
 
 # Guaranteed mini-boss Fusion Reactor drop visual (StageDirector opens the modal).
 var _reactor_drop_node: Node3D = null
@@ -168,6 +172,12 @@ func _ready() -> void:
 	camera.position = _base_cam_pos
 
 	hud.bind(self, camera)
+
+	# Progressive run atmosphere: bright multi-colour dawn deepening with combat time.
+	atmosphere = RunAtmosphereScript.new()
+	atmosphere.name = "RunAtmosphere"
+	add_child(atmosphere)
+	atmosphere.setup(self, arena, camera, hud)
 
 	# Cosmetic custom mouse cursors (arrow outside play / centre reticle while mouse-aiming).
 	cursor_manager = CursorManagerScript.new()
@@ -282,6 +292,8 @@ func enter_character_select() -> void:
 	state = "select"
 	character = null
 	player.set_process(false)
+	if atmosphere != null:
+		atmosphere.reset_run()
 	get_tree().paused = true
 
 
@@ -342,6 +354,8 @@ func start_run(character_id: String) -> void:
 	drop_manager.reset(self)
 	refresh_stats(false)
 	_apply_layout_for_run()
+	if atmosphere != null:
+		atmosphere.reset_run()
 	if hud != null and hud.has_method("reset_for_run"):
 		hud.reset_for_run()
 	events.trigger("on_run_started", {"character": ch.id, "layout_mode": layout_mode})
@@ -465,6 +479,11 @@ func _sfx(event_name: String, pitch: float = 1.0) -> void:
 # ---------------------------------------------------------------------------
 func _process(delta: float) -> void:
 	_update_camera(delta)
+	if atmosphere != null:
+		atmosphere.update_atmosphere(delta)
+	# Defensive cleanup: slow-motion only lives while StageDirector is widening.
+	if _expansion_slow_active and (stage_director == null or not stage_director.is_preboss_expanding()):
+		_set_arena_expansion_slow_motion(false)
 
 	if state == "select":
 		return
@@ -1494,24 +1513,52 @@ func restart_run() -> void:
 
 
 func _exit_tree() -> void:
-	# Never leak a selected 2x/3x speed into another scene/test after this scene is freed.
-	if _game_speed != 1:
+	# Never leak a selected 2x/3x speed or expansion slow-motion into another scene/test.
+	if _game_speed != 1 or _expansion_slow_active or absf(Engine.time_scale - 1.0) > 0.0001:
 		Engine.time_scale = 1.0
 		_game_speed = 1
+		_expansion_slow_active = false
 
 
-## Current battle speed multiplier: 1 (normal), 2 or 3.
+## Current selected battle speed multiplier: 1 (normal), 2 or 3.
 func get_game_speed() -> int:
 	return _game_speed
+
+
+func is_arena_expansion_slow_active() -> bool:
+	return _expansion_slow_active
+
+
+## Effective gameplay time scale: selected speed, further multiplied by 0.3 only while
+## the pre-boss arena widening transition is running.
+func get_effective_game_speed() -> float:
+	var mult: float = ARENA_EXPANSION_SPEED_MULT if _expansion_slow_active else 1.0
+	return float(_game_speed) * mult
+
+
+func _apply_effective_game_speed() -> void:
+	Engine.time_scale = get_effective_game_speed()
+
+
+## Called by StageDirector when the 2.0s pre-boss widening begins / finishes (or resets).
+func _set_arena_expansion_slow_motion(active: bool) -> void:
+	if _expansion_slow_active == active:
+		return
+	_expansion_slow_active = active
+	_apply_effective_game_speed()
 
 
 ## Directly set battle speed (1/2/3). Use toggle_game_speed() for the HUD buttons.
 func set_game_speed(multiplier: int) -> int:
 	var target: int = multiplier if multiplier in [1, 2, 3] else 1
 	_game_speed = target
-	Engine.time_scale = float(target)
+	_apply_effective_game_speed()
 	if events != null:
-		events.trigger("on_game_speed_changed", {"multiplier": target})
+		events.trigger("on_game_speed_changed", {
+			"multiplier": target,
+			"effective_multiplier": get_effective_game_speed(),
+			"expansion_slow": _expansion_slow_active,
+		})
 	return _game_speed
 
 
@@ -1524,9 +1571,10 @@ func toggle_game_speed(multiplier: int) -> int:
 
 
 func _reset_game_speed() -> void:
-	if _game_speed != 1:
+	if _game_speed != 1 or _expansion_slow_active or absf(Engine.time_scale - 1.0) > 0.0001:
 		Engine.time_scale = 1.0
 	_game_speed = 1
+	_expansion_slow_active = false
 
 
 func add_score(points: int) -> void:

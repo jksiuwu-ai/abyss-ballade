@@ -219,7 +219,7 @@ func _test_overlays_intact() -> void:
 	var wb: Rect2 = _hud._workshop_button_rect()
 	var wc: Rect2 = _hud._workshop_card_rect(0)
 	var wcl: Rect2 = _hud._workshop_close_rect()
-	_check(cc == Rect2(56.0, 136.0, 368.0, 444.0) and dc == Rect2(82.0, 158.0, 356.0, 356.0) and rs == Rect2(62.0, 140.0, 184.0, 176.0), "select_draft_reactor_rects_unchanged", "char=%s draft=%s reactor=%s" % [str(cc), str(dc), str(rs)])
+	_check(cc == Rect2(56.0, 136.0, 368.0, 444.0) and dc == Rect2(52.0, 242.0, 216.0, 296.0) and rs == Rect2(62.0, 140.0, 184.0, 176.0), "select_draft_reactor_rects_unchanged", "char=%s draft=%s reactor=%s" % [str(cc), str(dc), str(rs)])
 	_check(st == Rect2(170.0, 78.0, 940.0, 572.0) and wb == Rect2(832.0, 596.0, 392.0, 104.0) and wc == Rect2(49.0, 112.0, 380.0, 214.0) and wcl == Rect2(540.0, 660.0, 200.0, 40.0), "settlement_workshop_rects_unchanged", "settle=%s wsBtn=%s wsCard=%s wsClose=%s" % [str(st), str(wb), str(wc), str(wcl)])
 	_check(_screen().encloses(cc) and _screen().encloses(dc) and _screen().encloses(rs) and _screen().encloses(st) and _screen().encloses(wb) and _screen().encloses(wc) and _screen().encloses(wcl), "overlay_rects_inside_screen")
 	var draw_funcs: Array = [

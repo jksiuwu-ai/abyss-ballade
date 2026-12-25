@@ -83,6 +83,9 @@ func _run() -> void:
 	_player = _combat.player
 
 	_fresh("wanderer")
+	# Legacy v2 cutout gate: force old 3D-default / legacy-cutout semantics (final default is now 2.5D Rigby2D).
+	_player.set_rig25d_enabled(false)
+	await _frames(2)
 	_test_default_mode_and_f6()
 	if not _player.cutout_2d_enabled:
 		_player.toggle_cutout_mode()

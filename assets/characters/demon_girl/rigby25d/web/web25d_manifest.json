@@ -1,0 +1,86 @@
+{
+ "view_order": [
+  "aim_m72",
+  "aim_m48",
+  "aim_0",
+  "aim_p48",
+  "aim_p72"
+ ],
+ "key_angles_deg": [
+  -72.0,
+  -48.0,
+  0.0,
+  48.0,
+  72.0
+ ],
+ "bin_boundaries_deg": [
+  -60.0,
+  -24.0,
+  24.0,
+  60.0
+ ],
+ "hysteresis_deg": 3.0,
+ "lean_max_deg": 12.0,
+ "views": {
+  "aim_m72": {
+   "view_id": "aim_m72",
+   "key_angle_deg": -72.0,
+   "feet_center_x_px": 476.0,
+   "sole_y_px": 1018.0,
+   "body_height_px": 1011.0,
+   "orb_center_px": [
+    743.3,
+    476.6
+   ],
+   "orb_radius_px": 36.4
+  },
+  "aim_m48": {
+   "view_id": "aim_m48",
+   "key_angle_deg": -48.0,
+   "feet_center_x_px": 466.2,
+   "sole_y_px": 1017.0,
+   "body_height_px": 1011.0,
+   "orb_center_px": [
+    687.7,
+    446.2
+   ],
+   "orb_radius_px": 37.3
+  },
+  "aim_0": {
+   "view_id": "aim_0",
+   "key_angle_deg": 0.0,
+   "feet_center_x_px": 481.5,
+   "sole_y_px": 945.0,
+   "body_height_px": 866.0,
+   "orb_center_px": [
+    763.0,
+    480.0
+   ],
+   "orb_radius_px": 32.2
+  },
+  "aim_p48": {
+   "view_id": "aim_p48",
+   "key_angle_deg": 48.0,
+   "feet_center_x_px": 473.1,
+   "sole_y_px": 918.0,
+   "body_height_px": 860.0,
+   "orb_center_px": [
+    740.7,
+    475.3
+   ],
+   "orb_radius_px": 31.1
+  },
+  "aim_p72": {
+   "view_id": "aim_p72",
+   "key_angle_deg": 72.0,
+   "feet_center_x_px": 484.3,
+   "sole_y_px": 915.0,
+   "body_height_px": 858.0,
+   "orb_center_px": [
+    750.5,
+    484.7
+   ],
+   "orb_radius_px": 30.8
+  }
+ }
+}

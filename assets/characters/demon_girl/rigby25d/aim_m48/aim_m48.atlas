@@ -1,0 +1,19 @@
+aim_m48.png
+size: 1024, 2048
+filter: Linear, Linear
+body
+bounds: 2, 2, 550, 967
+hair
+bounds: 2, 971, 513, 700
+horns
+bounds: 630, 643, 315, 139
+leg_l
+bounds: 270, 1673, 179, 351
+leg_r
+bounds: 451, 1673, 177, 344
+staff
+bounds: 554, 2, 211, 639
+wing_l
+bounds: 767, 2, 202, 255
+wing_r
+bounds: 2, 1673, 266, 278

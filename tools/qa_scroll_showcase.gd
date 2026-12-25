@@ -111,8 +111,15 @@ func _run() -> void:
 	_sd._scroll_formation_timer = 9999.0
 	_sd.spawn_budget = 0.0
 	_sd.debug_jump_to_checkpoint()   # segment -> boss_warning (pre-boss expansion starts)
-	await _frames(30)                # ~1.0s: halfway widened, warning banner + countdown
+	await _frames(90)                # 0.3X slow-mo: 90 frames = 0.9 game-sec halfway widened
+	print("SHOWCASE_NOTE 03 caption=", _combat.hud._speed_caption_text(), " expanding=", bool(_sd._preboss_expanding), " ts=", Engine.time_scale, " elapsed=", float(_sd.transition_elapsed))
 	await _snap("03_preboss_warning_widening")
+
+	# 03b slow-mo tail: after 1.2 game-sec the slow window ends; widening continues at selected 1X
+	await _frames(30)                # +0.3 game-sec -> slow window closes at 1.2s
+	await _frames(8)                 # +0.27 game-sec at 1X, ~1.5s total: still widening
+	print("SHOWCASE_NOTE 03b caption=", _combat.hud._speed_caption_text(), " expanding=", bool(_sd._preboss_expanding), " ts=", Engine.time_scale, " elapsed=", float(_sd.transition_elapsed))
+	await _snap("03b_preboss_widening_normal_speed_tail")
 
 	# 04 mini-boss appears in the already-widened arena + continued adds (no gate lock; banner faded)
 	_sd.debug_jump_to_checkpoint()   # warning -> miniboss spawn in x1.2 arena

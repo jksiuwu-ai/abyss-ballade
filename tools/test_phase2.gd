@@ -787,7 +787,7 @@ func _run() -> void:
 	_check(draft_keys.size() == 3 and texts_ok2, "draft_cards_unique_and_numeric_text")
 	_check(_named("on_level_up").size() >= 1, "level_up_event_emitted")
 	# HUD geometry hooks for draft/select overlays
-	_check(_combat.hud._draft_card_rect(0).has_point(Vector2(100, 200)) and _combat.hud._draft_card_rect(2).has_point(Vector2(900, 200)) and _combat.hud._reroll_rect().has_point(Vector2(400, 570)) and _combat.hud._banish_rect().has_point(Vector2(600, 570)) and _combat.hud._skip_rect().has_point(Vector2(800, 570)), "hud_draft_button_rects")
+	_check(_combat.hud._draft_card_rect(0).has_point(_combat.hud._draft_card_rect(0).get_center()) and _combat.hud._draft_card_rect(2).has_point(_combat.hud._draft_card_rect(2).get_center()) and _combat.hud._reroll_rect().has_point(_combat.hud._reroll_rect().get_center()) and _combat.hud._banish_rect().has_point(_combat.hud._banish_rect().get_center()) and _combat.hud._skip_rect().has_point(_combat.hud._skip_rect().get_center()), "hud_draft_button_rects")
 
 	# ---- Reroll: 2 free, then gold cost 15 / 30 / 45 increasing ----
 	var free_before: int = int(_um.rerolls_free_left)

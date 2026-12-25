@@ -139,3 +139,55 @@ static func draw_text(
 	if outline and color.a > 0.0:
 		canvas.draw_string(font, Vector2(ox, oy + 1.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(soft_shadow.r, soft_shadow.g, soft_shadow.b, minf(0.55, soft_shadow.a * 0.45)))
 	canvas.draw_string(font, Vector2(ox, oy), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+
+
+## Exact styled text box (glyph ink bounds) for true vertical/horizontal centering.
+## Unlike the legacy `draw_text` cell anchor, this does not assume the old 7*scale cell.
+static func text_box_size(text: String, scale: int, role: String = "") -> Vector2:
+	if text.is_empty():
+		return Vector2.ZERO
+	_ensure_fonts()
+	var st: Dictionary = _style_for(text, scale, role)
+	var font: Font = st.font
+	var size: int = int(st.size)
+	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var h: float = font.get_ascent(size) + font.get_descent(size)
+	return Vector2(w, h)
+
+
+## Draw `text` inside `rect` using the real font metrics: horizontally aligned left/center/right
+## and vertically centered in the rect. Returns the occupied ink rect for audits/QA.
+static func draw_text_in_box(
+	canvas: CanvasItem,
+	text: String,
+	rect: Rect2,
+	scale: int,
+	color: Color,
+	align_h: int = 1,
+	role: String = "",
+	shadow: Color = Color(0, 0, 0, 0.55),
+	outline: bool = false
+) -> Rect2:
+	if text.is_empty() or color.a <= 0.001:
+		return Rect2(rect.position, Vector2.ZERO)
+	_ensure_fonts()
+	var st: Dictionary = _style_for(text, scale, role)
+	var font: Font = st.font
+	var size: int = int(st.size)
+	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var asc: float = font.get_ascent(size)
+	var desc: float = font.get_descent(size)
+	var h: float = asc + desc
+	var x: float = rect.position.x
+	if align_h == 1:
+		x += (rect.size.x - w) * 0.5
+	elif align_h == 2:
+		x = rect.end.x - w
+	var baseline: float = rect.position.y + (rect.size.y - h) * 0.5 + asc
+	var soft_shadow := Color(0.01, 0.015, 0.05, shadow.a)
+	if shadow.a > 0.0:
+		canvas.draw_string(font, Vector2(x + 1.0, baseline + 1.5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, soft_shadow)
+	if outline and color.a > 0.0:
+		canvas.draw_string(font, Vector2(x, baseline + 1.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(soft_shadow.r, soft_shadow.g, soft_shadow.b, minf(0.55, soft_shadow.a * 0.45)))
+	canvas.draw_string(font, Vector2(x, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+	return Rect2(x, baseline - asc, w, h)

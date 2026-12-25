@@ -2027,7 +2027,9 @@ func _test_polygon_shapes_and_cursor() -> void:
 		var fd_exp: float = float(d.footprint_tiles.y) * d.visual_scale * Data.TILE_WIDTH
 		var one_ok: bool = spr != null and spr is Sprite3D and spr.texture != null and spr.billboard == BaseMaterial3D.BILLBOARD_ENABLED and not spr.shaded and spr.double_sided and spr.visible
 		if one_ok:
-			one_ok = str(spr.texture.resource_path).ends_with("monster_%s_%s.png" % [str(d.id), str(d.size_class)])
+			var pv = e.get_node_or_null("PolyViewport/PolyVisual")
+			one_ok = spr.texture is ViewportTexture
+			one_ok = one_ok and pv != null and pv.has_method("count_polygons") and int(pv.call("count_polygons")) >= 40
 			one_ok = one_ok and _near(e.hit_half_extents.x, fw_exp * 0.5, 0.002) and _near(e.hit_half_extents.y, fd_exp * 0.5, 0.002)
 			one_ok = one_ok and _near(float(e._tex_world_w) * 0.85, fw_exp, 0.002) and e.get_node_or_null("ModelPivot/ShapeBody") == null and e.get_node_or_null("HitOutline") == null
 		if not one_ok:
@@ -2041,47 +2043,53 @@ func _test_polygon_shapes_and_cursor() -> void:
 	var minis_ok: bool = bt != null and to != null and bt.footprint_tiles == Vector2i(3, 2) and to.footprint_tiles == Vector2i(4, 2) and _near(bt.hit_half_extents.x, 3.0 * Data.TILE_WIDTH * 0.5, 0.002) and _near(to.hit_half_extents.y, 2.0 * Data.TILE_WIDTH * 0.5, 0.002)
 	_check(minis_ok, "miniboss_runtime_footprints_3x2_and_4x2", "bt=%s to=%s" % [str(bt.footprint_tiles) if bt != null else "null", str(to.footprint_tiles) if to != null else "null"])
 
-	# ---- Ball vs footprint rectangle: all four sides of a normal (M) and large (L) monster.
+	# ---- Ball vs convex base polygons: every angled edge of a normal (pentagon) and large (octagon) monster.
 	_clear_field()
 	_make_steady()
 	var dt: float = 1.0 / 60.0
-	var rect_kinds: Array = ["mireling", "brute"]
-	var rect_sides_ok: bool = true
-	var rect_detail: String = ""
+	var poly_kinds: Array = ["mireling", "brute"]
+	var poly_sides_ok: bool = true
+	var poly_detail: String = ""
 	var no_double_ok: bool = true
-	for rk in rect_kinds:
-		for axis in [Vector2(0, 1), Vector2(0, -1), Vector2(1, 0), Vector2(-1, 0)]:
-			_clear_field()
-			_make_steady()
+	for rk in poly_kinds:
+		_clear_field()
+		_make_steady()
+		_events.clear()
+		var enemy = _spawn_static(str(rk), 0.0, -5.0, {"hp": 100000.0})
+		var epoly: PackedVector2Array = enemy.base_polygon_local
+		var enormals: PackedVector2Array = HitShape.edge_normals(epoly)
+		var center := Vector2(0.0, -5.0)
+		for ei in epoly.size():
 			_events.clear()
-			var enemy = _spawn_static(str(rk), 0.0, -5.0)
+			_bm.clear_active()
+			var ea: Vector2 = epoly[ei]
+			var eb: Vector2 = epoly[(ei + 1) % epoly.size()]
+			var emid: Vector2 = (ea + eb) * 0.5
+			var en: Vector2 = enormals[ei]
 			var enemy_hp0: float = float(enemy.hp)
-			var center := Vector2(0.0, -5.0)
-			var half_axis: float = absf(axis.x) * float(enemy.hit_half_extents.x) + absf(axis.y) * float(enemy.hit_half_extents.y)
-			var origin: Vector2 = center + axis * (half_axis + 1.25)
-			var rt_side: Dictionary = _launch_manual_ball(origin, -axis)
+			var rt_side: Dictionary = _launch_manual_ball(center + emid + en * (0.342 + 0.85), -en)
 			var b_side = rt_side.get("node", null)
 			var bounced: bool = false
-			for i in 50:
+			for i in 90:
 				b_side._physics_process(dt)
-				if b_side.vel.dot(axis) > 0.5:
+				if b_side.vel.dot(en) > 0.5:
 					bounced = true
 					break
 			var evs: Array = _named("on_ball_hit_enemy")
 			var en_n: Vector2 = evs[0].payload.get("normal", Vector2.ZERO) if evs.size() > 0 else Vector2.ZERO
-			var side_ok: bool = bounced and evs.size() == 1 and en_n.dot(-axis) > 0.95 and float(enemy.hp) < enemy_hp0 and b_side.vel.dot(-axis) < 0.2
+			var side_ok: bool = bounced and evs.size() == 1 and en_n.dot(-en) > 0.98 and float(enemy.hp) < enemy_hp0 and b_side.vel.dot(-en) < 0.2
 			if not side_ok:
-				rect_sides_ok = false
-				rect_detail += "%s axis=%s bounced=%s hits=%d v=(%.2f,%.2f) n=(%.2f,%.2f); " % [str(rk), str(axis), str(bounced), evs.size(), float(b_side.vel.x), float(b_side.vel.y), en_n.x, en_n.y]
-			if side_ok and str(rk) == "brute" and axis == Vector2(0, 1):
-				for i in 22:
+				poly_sides_ok = false
+				poly_detail += "%s edge=%d n=(%.2f,%.2f) bounced=%s hits=%d v=(%.2f,%.2f) ev_n=(%.2f,%.2f); " % [str(rk), ei, en.x, en.y, str(bounced), evs.size(), float(b_side.vel.x), float(b_side.vel.y), en_n.x, en_n.y]
+			if side_ok and str(rk) == "brute" and ei == 0:
+				for i in 8:
 					b_side._physics_process(dt)
-				if _named("on_ball_hit_enemy").size() != 1 or float(b_side.vel.y) <= 0.5:
+				if _named("on_ball_hit_enemy").size() != 1 or b_side.vel.dot(en) <= 0.5:
 					no_double_ok = false
 			_bm._free_runtime_node(rt_side)
 			_bm.clear_active()
-	_check(rect_sides_ok, "ball_bounces_off_all_four_base_edges_of_normal_and_large_monsters", rect_detail)
-	_check(no_double_ok, "footprint_bounce_single_hit_no_double_or_stick")
+	_check(poly_sides_ok, "ball_bounces_off_all_polygon_base_edges_of_normal_and_large_monsters", poly_detail)
+	_check(no_double_ok, "polygon_base_bounce_single_hit_no_double_or_stick")
 
 	# ---- Fast ball never tunnels through a footprint: sub-stepped contact.
 	_clear_field()

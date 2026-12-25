@@ -25,6 +25,9 @@ const STATE_VICTORY := "victory"
 const STATE_DEFEAT := "defeat"
 
 const FORMATION_PATTERNS := ["line", "v", "pincer"]
+## Arena-widening slow motion lasts only the first 60% of the 2.0s expansion
+## (1.2s game-time, 40% shorter than the old full-duration slow-mo).
+const PREBOSS_SLOW_PORTION := 0.6
 
 var combat = null
 var state: String = STATE_INACTIVE
@@ -125,6 +128,7 @@ func reset_run(combat_ref) -> void:
 	transition_to_zoom = 1.0
 	_expand_finished_emitted = false
 	_preboss_expanding = false
+	_sync_expansion_slow_motion(false)
 	player_min_z = float(Data.PLAYER_ZONE_MIN_Z)
 	pressure_front_z = float(Data.PLAYER_ZONE_MIN_Z)
 	pressure_started = false
@@ -182,6 +186,15 @@ func is_boss_state() -> bool:
 
 func is_final_boss_active() -> bool:
 	return state == STATE_FINAL_BOSS
+
+
+func is_preboss_expanding() -> bool:
+	return _preboss_expanding
+
+
+func _sync_expansion_slow_motion(active: bool) -> void:
+	if _has_combat_method("_set_arena_expansion_slow_motion"):
+		combat._set_arena_expansion_slow_motion(active)
 
 
 func get_player_min_z() -> float:
@@ -340,6 +353,7 @@ func _enter_segment(index: int, initial: bool) -> void:
 	transition_duration = 0.0
 	_expand_finished_emitted = false
 	_preboss_expanding = false
+	_sync_expansion_slow_motion(false)
 	spawn_timer = definition.spawn_first_delay
 	spawn_budget = minf(definition.spawn_budget_cap, definition.spawn_budget_per_sec * 1.5)
 	formation_timer = definition.special_formation_interval
@@ -1066,6 +1080,7 @@ func _begin_preboss_expansion() -> void:
 	transition_elapsed = 0.0
 	_expand_finished_emitted = false
 	_preboss_expanding = true
+	_sync_expansion_slow_motion(true)
 	_trigger("on_arena_expand_started", {
 		"from_multiplier": transition_from_multiplier, "to_multiplier": transition_to_multiplier,
 		"expand_duration": transition_expand_duration, "respite_duration": 0.0,
@@ -1083,6 +1098,8 @@ func _advance_preboss_expansion(delta: float) -> void:
 	if not _preboss_expanding:
 		return
 	transition_elapsed = minf(transition_expand_duration, transition_elapsed + delta)
+	if transition_elapsed >= transition_expand_duration * PREBOSS_SLOW_PORTION - 0.000001:
+		_sync_expansion_slow_motion(false)
 	var expand_t: float = clampf(transition_elapsed / maxf(0.001, transition_expand_duration), 0.0, 1.0)
 	var eased: float = expand_t * expand_t * (3.0 - 2.0 * expand_t)
 	arena_multiplier = lerpf(transition_from_multiplier, transition_to_multiplier, eased)
@@ -1098,6 +1115,7 @@ func _complete_preboss_expansion(snap_camera: bool = false) -> void:
 	if not _preboss_expanding:
 		return
 	_preboss_expanding = false
+	_sync_expansion_slow_motion(false)
 	transition_elapsed = transition_expand_duration
 	arena_multiplier = transition_to_multiplier
 	arena_half_width = float(Data.BASE_LANE_HALF_WIDTH) * arena_multiplier

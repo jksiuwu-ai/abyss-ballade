@@ -296,14 +296,20 @@ func _step_motion(dt: float) -> bool:
 				position.z = pos2.y
 				pool.on_obstacle_bounce(self, pos2, on)
 
-	# enemies: axis-aligned base footprint rectangles on XZ; snapshot so summons/splits spawned
-	# mid-hit stay safe. Every monster (S/M/L/XL/boss) uses its rectangular slab footprint.
+	# enemies: convex base polygons on XZ (visual BasePolygon rim matches these exactly);
+	# snapshot so summons/splits spawned mid-hit stay safe. Falls back to the footprint rect
+	# only if a custom definition somehow produced no polygon.
 	var enemies: Array = pool.combat.get_enemies().duplicate()
 	for e in enemies:
 		if e == null or not is_instance_valid(e) or e.is_dead:
 			continue
 		var ep := Vector2(float(e.position.x), float(e.position.z))
-		var contact: Dictionary = HitShape.circle_vs_rect(pos2 - ep, collision_radius, e.hit_half_extents)
+		var e_poly: PackedVector2Array = e.base_polygon_local
+		var contact: Dictionary
+		if e_poly.size() >= 3:
+			contact = HitShape.circle_vs_polygon(pos2 - ep, collision_radius, e_poly)
+		else:
+			contact = HitShape.circle_vs_rect(pos2 - ep, collision_radius, e.hit_half_extents)
 		if contact.is_empty():
 			continue
 		# `n` points out of the monster toward the ball (bounce + correction).

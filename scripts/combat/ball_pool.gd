@@ -6,6 +6,7 @@ extends RefCounted
 
 const Data = preload("res://scripts/combat/combat_data.gd")
 const Fx = preload("res://scripts/combat/fx.gd")
+const HitShape = preload("res://scripts/combat/hit_shape.gd")
 const BallScene = preload("res://scenes/combat/ball.tscn")
 
 var combat = null
@@ -728,6 +729,20 @@ func build_aim_preview(origin: Vector2, dir: Vector2, radius: float = Data.AIM_P
 	var limit: float = get_wall_limit(radius)
 	var top_z: float = get_top_limit(radius)
 	var bottom_z: float = get_miss_z()
+	# Living enemy base polygons: the dotted line can reflect off their angled facets just like
+	# real balls do (snapshot once per preview call; fixed orientation, no rotation in gameplay).
+	var enemy_bases: Array = []
+	if combat != null and combat.has_method("get_enemies"):
+		for e in combat.get_enemies():
+			if e == null or not is_instance_valid(e) or e.is_dead:
+				continue
+			var poly: PackedVector2Array = e.base_polygon_local
+			if poly.size() >= 3:
+				enemy_bases.append({
+					"center": Vector2(float(e.position.x), float(e.position.z)),
+					"poly": poly,
+					"bound": HitShape.polygon_bounding_radius(poly),
+				})
 	for _step in maxi(1, max_bounces):
 		var best_t: float = INF
 		var best_n := Vector2.ZERO
@@ -751,6 +766,23 @@ func build_aim_preview(origin: Vector2, dir: Vector2, radius: float = Data.AIM_P
 				best_t = tb
 				best_n = Vector2(0.0, -1.0)
 				hit_exit = true
+		# Enemy bases: earliest swept-circle contact before the wall hit.
+		for eb in enemy_bases:
+			var ec: Vector2 = eb["center"]
+			var rel: Vector2 = p - ec
+			var bound: float = float(eb["bound"])
+			if -rel.dot(d) + bound + radius < 0.0:
+				continue
+			if -rel.dot(d) - bound - radius > best_t:
+				continue
+			var sw: Dictionary = HitShape.sweep_circle_vs_polygon(rel, d, radius, eb["poly"])
+			if sw.is_empty():
+				continue
+			var et: float = float(sw.get("t", INF))
+			if et > 0.0005 and et < best_t:
+				best_t = et
+				best_n = Vector2(sw.get("normal", Vector2(0.0, 1.0))).normalized()
+				hit_exit = false
 		if best_t == INF:
 			break
 		p = p + d * best_t

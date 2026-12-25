@@ -12,10 +12,14 @@ const Fx = preload("res://scripts/combat/fx.gd")
 const Data = preload("res://scripts/combat/combat_data.gd")
 const CutoutRig = preload("res://scripts/combat/cutout/demon_girl_cutout_rig.gd")
 const Vesper3DModel = preload("res://scripts/combat/vesper3d/vesper3d_model.gd")
+const Rig25DRigby = preload("res://scripts/combat/rigby25d/vesper_rigby25d.gd")
+const Rig25DWeb = preload("res://scripts/combat/rigby25d/vesper_web25d.gd")
 const VESPER3D_SCALE := 1.032
+# Playable character body is 30% smaller (visual only; catch radius / gameplay unchanged).
+const PLAYER_VISUAL_SCALE := 0.70
 
 const CUTOUT_VIEW_SIZE := Vector2i(512, 512)
-const CUTOUT_WORLD_HEIGHT := 3.90
+const CUTOUT_WORLD_HEIGHT := 3.90 * PLAYER_VISUAL_SCALE
 const CUTOUT_CONTENT_HEIGHT_PX := 448.0
 const CUTOUT_FEET_PX := Vector2(256.0, 492.0)
 const CUTOUT_TEXTURE_CENTER_PX := Vector2(256.0, 256.0)
@@ -26,7 +30,7 @@ const NOVA_COOLDOWN := 7.0
 const NOVA_DAMAGE := 26.0
 const NOVA_RADIUS := 4.8
 const INVULN_TIME := 0.62
-const BASE_PIVOT_SCALE := 1.08
+const BASE_PIVOT_SCALE := 1.08 * PLAYER_VISUAL_SCALE
 
 const MODEL_VESPER := "vesper"
 const MODEL_ORBWARDEN := "orbwarden"
@@ -100,9 +104,11 @@ var _nova_anim: float = 0.0
 var _fire_state_timer: float = 0.0
 var _t: float = 0.0
 
-# F6 visual mode for VESPER: false = new true-3D GLB model (HD on desktop / Web LOD on web), true = 2D v2 cutout rig.
+# F6 visual mode for VESPER: final default = 2.5D Rigby2D rig (Desktop: VesperRigby25D via Rigby2D
+# GDExtension; Web: VesperWeb25D baked flipbook).  F6 toggles to the new true-3D GLB model; the legacy
+# v2 cutout rig remains available as a fallback when rig25d_enabled is turned off.
 # The original procedural 3D Vesper stays in the tree as a code fallback (parked off-screen while another mode is active).
-var cutout_2d_enabled: bool = false
+var cutout_2d_enabled: bool = true
 var _cutout_viewport: SubViewport
 var _cutout_rig = null
 var _cutout_sprite: Sprite3D
@@ -110,6 +116,12 @@ var _cutout_shadow: MeshInstance3D
 var _cutout_shadow_mat: StandardMaterial3D
 var _vesper3d = null
 var _vesper3d_group: Node3D
+# 2.5D Rigby2D-based rig (default): the F6 2D alternate shows the VesperRigby25D (desktop, Rigby2D
+# GDExtension) or VesperWeb25D (web, baked flipbook) rig.  When false the legacy v2 cutout rig is used.
+var rig25d_enabled: bool = true
+var _rig25d_viewport: SubViewport
+var _rig25d_rig = null
+var _rig25d_sprite: Sprite3D
 
 
 func _ready() -> void:
@@ -349,7 +361,7 @@ func _add_wing(
 func _build_model() -> void:
 	_flash_mat = PixelArt.material(Color(1, 1, 0.95), {"unshaded": true})
 	# blob shadow + catch ring live on the ground (not on the bobbing facing rig)
-	PixelArt.shadow_quad(self, 2.9, 0.022, 0.7)
+	PixelArt.shadow_quad(self, 2.9 * PLAYER_VISUAL_SCALE, 0.022, 0.7)
 	_catch_mat = PixelArt.glow_material("ring", Color(TEAL.r, TEAL.g, TEAL.b, 0.5), {"vertex_color": false, "priority": 1})
 	_catch_ring = PixelArt.add_mesh(self, PixelArt.quad_plane(2.0, 2.0), _catch_mat, Vector3(0, 0.048, 0), Vector3.ZERO, Vector3.ONE, "CatchRing")
 	_catch_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -375,6 +387,8 @@ func _build_model() -> void:
 	_build_vesper3d_model()
 	_build_lights()
 	_build_cutout_visual()
+	if rig25d_enabled:
+		_build_rig25d_visual()
 	_apply_model(MODEL_VESPER)
 
 
@@ -662,7 +676,7 @@ func _build_lights() -> void:
 	_lantern_light.omni_range = 4.8
 	_lantern_light.omni_attenuation = 1.5
 	_lantern_light.shadow_enabled = false
-	_lantern_light.position = Vector3(0, 1.1, 0.85)
+	_lantern_light.position = Vector3(0, 1.1, 0.85) * PLAYER_VISUAL_SCALE
 	_facing_root.add_child(_lantern_light)
 
 	_staff_light = OmniLight3D.new()
@@ -672,7 +686,7 @@ func _build_lights() -> void:
 	_staff_light.omni_range = 3.9
 	_staff_light.omni_attenuation = 1.6
 	_staff_light.shadow_enabled = false
-	_staff_light.position = Vector3(-0.62, 2.65, 0.45)
+	_staff_light.position = Vector3(-0.62, 2.65, 0.45) * PLAYER_VISUAL_SCALE
 	_facing_root.add_child(_staff_light)
 
 
@@ -727,7 +741,7 @@ func _build_cutout_visual() -> void:
 	_cutout_shadow = MeshInstance3D.new()
 	_cutout_shadow.name = "CutoutSoftShadow"
 	var quad := QuadMesh.new()
-	quad.size = Vector2(2.35, 2.35)
+	quad.size = Vector2(2.35, 2.35) * PLAYER_VISUAL_SCALE
 	_cutout_shadow.mesh = quad
 	_cutout_shadow_mat = StandardMaterial3D.new()
 	_cutout_shadow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -761,20 +775,99 @@ func _is_cutout_showing() -> bool:
 	return model_id == MODEL_VESPER and cutout_2d_enabled and alive
 
 
+## Build the 2.5D Rigby2D flipbook/native rig viewport + billboard Sprite3D (lazy, on first enable).
+func _build_rig25d_visual() -> void:
+	if _rig25d_viewport != null:
+		return
+	_rig25d_viewport = SubViewport.new()
+	_rig25d_viewport.name = "Rig25DViewport"
+	_rig25d_viewport.size = CUTOUT_VIEW_SIZE
+	_rig25d_viewport.transparent_bg = true
+	_rig25d_viewport.disable_3d = true
+	_rig25d_viewport.gui_disable_input = true
+	_rig25d_viewport.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
+	_rig25d_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_rig25d_viewport)
+	var script = Rig25DWeb if OS.has_feature("web") else Rig25DRigby
+	_rig25d_rig = script.new()
+	_rig25d_rig.name = "VesperRig25D"
+	_rig25d_viewport.add_child(_rig25d_rig)
+	_rig25d_sprite = Sprite3D.new()
+	_rig25d_sprite.name = "Rig25DSprite3D"
+	_rig25d_sprite.texture = _rig25d_viewport.get_texture()
+	_rig25d_sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_rig25d_sprite.shaded = false
+	_rig25d_sprite.double_sided = true
+	_rig25d_sprite.centered = true
+	_rig25d_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+	_rig25d_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_rig25d_sprite.pixel_size = CUTOUT_WORLD_HEIGHT / CUTOUT_CONTENT_HEIGHT_PX
+	_rig25d_sprite.offset = Vector2(0.0, CUTOUT_FEET_PX.y - CUTOUT_TEXTURE_CENTER_PX.y)
+	_rig25d_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rig25d_sprite.visible = false
+	add_child(_rig25d_sprite)
+
+
+func _is_rig25d_showing() -> bool:
+	return model_id == MODEL_VESPER and cutout_2d_enabled and rig25d_enabled and alive and _rig25d_rig != null
+
+
+## Enable/disable the 2.5D Rigby2D rig as the F6 2D alternate (enter_2d also switches to it now).
+func set_rig25d_enabled(enabled: bool, enter_2d: bool = true) -> bool:
+	rig25d_enabled = enabled
+	if enabled:
+		_build_rig25d_visual()
+		if enter_2d:
+			cutout_2d_enabled = true
+	elif enter_2d:
+		cutout_2d_enabled = false
+	_apply_cutout_visibility()
+	if _cutout_rig != null and bool(_cutout_rig.rig_ready):
+		_cutout_rig.reset_state()
+	if _rig25d_rig != null and bool(_rig25d_rig.rig_ready):
+		_rig25d_rig.reset_state()
+	if _vesper3d != null:
+		_vesper3d.reset_state()
+	_update_cutout_visual()
+	_update_vesper3d_visual()
+	return rig25d_enabled
+
+
+func is_rig25d_enabled() -> bool:
+	return rig25d_enabled
+
+
+func get_rig25d_rig():
+	return _rig25d_rig
+
+
+func get_rig25d_sprite() -> Sprite3D:
+	return _rig25d_sprite
+
+
+func get_rig25d_viewport() -> SubViewport:
+	return _rig25d_viewport
+
+
 ## Apply 2D-vs-3D visual state. The legacy 3D Vesper stays "visible" (so old 3D gates keep inspecting it)
 ## but is parked far below the arena while the 2D cutout is selected.
 func _apply_cutout_visibility() -> void:
 	var is_vesper: bool = model_id == MODEL_VESPER
-	var show_cutout: bool = is_vesper and cutout_2d_enabled and alive
+	var show_cutout: bool = is_vesper and cutout_2d_enabled and alive and not rig25d_enabled
+	var show_rig25d: bool = is_vesper and cutout_2d_enabled and alive and rig25d_enabled and _rig25d_rig != null
 	var new3d_ready: bool = _vesper3d != null and bool(_vesper3d.model_ready)
 	var show_new3d: bool = is_vesper and not cutout_2d_enabled and alive and new3d_ready
 	var show_old3d: bool = is_vesper and not cutout_2d_enabled and alive and not new3d_ready
 	if _cutout_sprite != null:
 		_cutout_sprite.visible = show_cutout
 	if _cutout_shadow != null:
-		_cutout_shadow.visible = show_cutout
+		_cutout_shadow.visible = show_cutout or show_rig25d
 	if _cutout_viewport != null:
 		_cutout_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if show_cutout else SubViewport.UPDATE_DISABLED
+	if _rig25d_sprite != null:
+		_rig25d_sprite.visible = show_rig25d
+	if _rig25d_viewport != null:
+		_rig25d_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if show_rig25d else SubViewport.UPDATE_DISABLED
 	if _vesper3d != null:
 		_vesper3d.set_active(show_new3d)
 	if _vesper3d_group != null:
@@ -794,14 +887,19 @@ func _vesper3d_showing() -> bool:
 
 ## Per-frame 2D rig update: aim pose weights, 0.08s crossfade, continuous aim residual, locomotion state.
 func _update_cutout_visual() -> void:
-	if _cutout_rig == null or not bool(_cutout_rig.rig_ready):
-		return
 	if model_id != MODEL_VESPER or not cutout_2d_enabled or not alive:
 		return
 	var aim_deg: float = rad_to_deg(atan2(aim_dir.x, -aim_dir.y))
-	_cutout_rig.set_aim_deg(aim_deg)
 	var playing: bool = combat != null and str(combat.state) == "playing"
 	var moving: bool = playing and (moving_amount > 0.06 or auto_run_ratio > 0.1)
+	if rig25d_enabled:
+		if _rig25d_rig != null and bool(_rig25d_rig.rig_ready):
+			_rig25d_rig.set_aim_deg(aim_deg)
+			_rig25d_rig.set_motion(moving, auto_run_ratio if playing else 0.0)
+		return
+	if _cutout_rig == null or not bool(_cutout_rig.rig_ready):
+		return
+	_cutout_rig.set_aim_deg(aim_deg)
 	_cutout_rig.set_motion(moving, auto_run_ratio if playing else 0.0)
 
 
@@ -816,12 +914,15 @@ func _update_vesper3d_visual() -> void:
 	_vesper3d.set_motion(moving, auto_run_ratio if playing else 0.0)
 
 
-## F6: toggle between the new true-3D VESPER (default) and the 2D v2 cutout rig. Returns true when 2D is active.
+## F6: toggle between the new true-3D VESPER (default) and the 2D alternate (legacy v2 cutout, or the
+## 2.5D Rigby2D rig when rig25d_enabled). Returns true when 2D is active.
 func toggle_cutout_mode() -> bool:
 	cutout_2d_enabled = not cutout_2d_enabled
 	_apply_cutout_visibility()
 	if _cutout_rig != null and bool(_cutout_rig.rig_ready):
 		_cutout_rig.reset_state()
+	if _rig25d_rig != null and bool(_rig25d_rig.rig_ready):
+		_rig25d_rig.reset_state()
 	if _vesper3d != null:
 		_vesper3d.reset_state()
 	if cutout_2d_enabled and alive and model_id == MODEL_VESPER:
@@ -880,11 +981,11 @@ func _apply_model(id: String) -> void:
 		_staff_light.light_color = VESPER_STAFF_LIGHT
 		_staff_light.light_energy = _staff_light_base_energy
 		_staff_light.omni_range = 3.8
-		_staff_light.position = Vector3(0.78, 2.98, 0.10)
+		_staff_light.position = Vector3(0.78, 2.98, 0.10) * PLAYER_VISUAL_SCALE
 		_lantern_light.light_color = VESPER_AURA_LIGHT
 		_lantern_light.light_energy = _lantern_light_base_energy
 		_lantern_light.omni_range = 4.4
-		_lantern_light.position = Vector3(0.0, 1.40, 0.62)
+		_lantern_light.position = Vector3(0.0, 1.40, 0.62) * PLAYER_VISUAL_SCALE
 		_staff_glow_mat.albedo_color = Color(0.86, 0.52, 1.0, _staff_glow_base_alpha)
 		_lantern_glow_mat.albedo_color = Color(0.64, 0.36, 1.0, 0.15)
 	else:
@@ -899,11 +1000,11 @@ func _apply_model(id: String) -> void:
 		_staff_light.light_color = Color("#5cf5e6")
 		_staff_light.light_energy = _staff_light_base_energy
 		_staff_light.omni_range = 3.9
-		_staff_light.position = Vector3(-0.62, 2.65, 0.45)
+		_staff_light.position = Vector3(-0.62, 2.65, 0.45) * PLAYER_VISUAL_SCALE
 		_lantern_light.light_color = Color("#ffb347")
 		_lantern_light.light_energy = _lantern_light_base_energy
 		_lantern_light.omni_range = 4.8
-		_lantern_light.position = Vector3(0, 1.1, 0.85)
+		_lantern_light.position = Vector3(0, 1.1, 0.85) * PLAYER_VISUAL_SCALE
 		_staff_glow_mat.albedo_color = Color(0.42, 0.96, 0.9, _staff_glow_base_alpha)
 		_lantern_glow_mat.albedo_color = Color(1.0, 0.67, 0.25, 0.32)
 	if is_vesper and _vesper3d != null:
@@ -942,8 +1043,11 @@ func apply_damage(amount: float, source_info: Dictionary = {}) -> float:
 	if not ignore_invuln:
 		invuln = INVULN_TIME
 	_flash_left = 0.16
-	if _is_cutout_showing() and _cutout_rig != null and bool(_cutout_rig.rig_ready):
-		_cutout_rig.play_hit()
+	if _is_cutout_showing():
+		if rig25d_enabled and _rig25d_rig != null and bool(_rig25d_rig.rig_ready):
+			_rig25d_rig.play_hit()
+		elif _cutout_rig != null and bool(_cutout_rig.rig_ready):
+			_cutout_rig.play_hit()
 	if _vesper3d_showing():
 		_vesper3d.play_hit()
 	if not _flash_on:
@@ -1043,6 +1147,8 @@ func reset_for_run() -> void:
 			mi.material_override = mi.get_meta("base_mat")
 	if _cutout_rig != null and bool(_cutout_rig.rig_ready):
 		_cutout_rig.reset_state()
+	if _rig25d_rig != null and bool(_rig25d_rig.rig_ready):
+		_rig25d_rig.reset_state()
 	if _vesper3d != null:
 		_vesper3d.reset_state()
 	_apply_cutout_visibility()
@@ -1061,8 +1167,11 @@ func cast_nova() -> bool:
 		return false
 	nova_cd = nova_cd_max
 	_nova_anim = 0.38
-	if _is_cutout_showing() and _cutout_rig != null and bool(_cutout_rig.rig_ready):
-		_cutout_rig.play_cast()
+	if _is_cutout_showing():
+		if rig25d_enabled and _rig25d_rig != null and bool(_rig25d_rig.rig_ready):
+			_rig25d_rig.play_cast()
+		elif _cutout_rig != null and bool(_cutout_rig.rig_ready):
+			_cutout_rig.play_cast()
 	if _vesper3d_showing():
 		_vesper3d.play_cast()
 	combat.do_nova(global_position)
@@ -1398,7 +1507,7 @@ func _process(delta: float) -> void:
 		if _run_dust_timer <= 0.0:
 			_run_dust_timer = 0.105
 			var side_dust: float = 1.0 if randf() > 0.5 else -1.0
-			var dust_pos := Vector3(position.x + side_dust * (0.34 + randf() * 0.42), 0.085, position.z + 0.52 + randf() * 0.32)
+			var dust_pos := Vector3(position.x + side_dust * (0.34 + randf() * 0.42) * PLAYER_VISUAL_SCALE, 0.085, position.z + (0.52 + randf() * 0.32) * PLAYER_VISUAL_SCALE)
 			var dust_col := Color(0.58, 0.46, 0.96, 0.62) if randf() > 0.35 else Color(0.42, 0.94, 0.9, 0.55)
 			Fx.burst(combat.effects_root, dust_pos, dust_col, 2, 1.35, 0.26, 0.17, 0.55, "spark")
 	else:

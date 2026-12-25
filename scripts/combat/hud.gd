@@ -7,6 +7,7 @@ const PF = preload("res://scripts/combat/pixel_font.gd")
 const Data = preload("res://scripts/combat/combat_data.gd")
 const Tokens = preload("res://scripts/ui/ui_tokens.gd")
 const UiSkin = preload("res://scripts/ui/ui_skin.gd")
+const DraftArt = preload("res://scripts/ui/draft_art.gd")
 
 const W := 1280.0
 const H := 720.0
@@ -30,6 +31,9 @@ const C_LIME := Tokens.SUCCESS
 const C_PURPLE := Tokens.MAGIC
 const C_PINK := Tokens.MAGENTA
 const C_BAR_BG := Tokens.BAR_BG
+const C_HP_RED := Color("#ff4054")
+const C_HP_HI := Color("#ff8f86")
+const C_BOSS_HP_RED := Color("#ff3d4f")
 const LOW_HP_WARN_RATIO := 0.30
 
 # Optional QA-only text bounds recorder; it never changes drawing or layout.
@@ -84,6 +88,9 @@ var _draft_open_msec: int = -100000
 var _draft_wait_release: bool = false
 var _draft_last_touch_msec: int = -100000
 var _banish_mode: bool = false
+var _draft_focus_index: int = 0
+var _draft_portrait_checked: bool = false
+var _draft_portrait_ref: Texture2D = null
 var _level_flash: float = 0.0
 var _reactor_flash: float = 0.0
 var _reactor_message: String = ""
@@ -215,6 +222,7 @@ func reset_for_run() -> void:
 	_level_flash = 0.0
 	_overlay_t = 0.0
 	_banish_mode = false
+	_draft_focus_index = 0
 	_reactor_flash = 0.0
 	_reactor_message = ""
 	_reactor_message_t = 0.0
@@ -259,6 +267,7 @@ func on_reactor_closed() -> void:
 
 func on_draft_opened() -> void:
 	_banish_mode = false
+	_draft_focus_index = 0
 	_release_all_joysticks()
 	_draft_open_msec = Time.get_ticks_msec()
 	_draft_wait_release = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
@@ -273,6 +282,7 @@ func _draft_arm_now_for_test() -> void:
 
 func on_draft_closed() -> void:
 	_banish_mode = false
+	_draft_focus_index = 0
 	_draft_wait_release = false
 
 
@@ -298,20 +308,28 @@ func _char_card_rect(i: int) -> Rect2:
 	return Rect2(56.0 + float(i) * 400.0, 136.0, 368.0, 444.0)
 
 
+func _draft_left_panel_rect() -> Rect2:
+	return Rect2(28.0, 24.0, 724.0, 668.0)
+
+
+func _draft_right_panel_rect() -> Rect2:
+	return Rect2(764.0, 24.0, 488.0, 668.0)
+
+
 func _draft_card_rect(i: int) -> Rect2:
-	return Rect2(82.0 + float(i) * 380.0, 158.0, 356.0, 356.0)
+	return Rect2(52.0 + float(i) * 230.0, 242.0, 216.0, 296.0)
 
 
 func _reroll_rect() -> Rect2:
-	return Rect2(308.0, 552.0, 200.0, 42.0)
+	return Rect2(395.0, 552.0, 333.0, 60.0)
 
 
 func _banish_rect() -> Rect2:
-	return Rect2(540.0, 552.0, 200.0, 42.0)
+	return Rect2(578.0, 58.0, 150.0, 34.0)
 
 
 func _skip_rect() -> Rect2:
-	return Rect2(772.0, 552.0, 200.0, 42.0)
+	return Rect2(52.0, 552.0, 333.0, 60.0)
 
 
 # Phase 4 Fusion Reactor overlay geometry
@@ -360,6 +378,24 @@ func _workshop_close_rect() -> Rect2:
 
 func _settlement_rect() -> Rect2:
 	return Rect2(170.0, 78.0, 940.0, 572.0)
+
+
+# Pause overlay clickable buttons (same actions as P / Esc and R).
+func _pause_resume_rect() -> Rect2:
+	return Rect2(460.0, 344.0, 360.0, 44.0)
+
+
+func _pause_restart_rect() -> Rect2:
+	return Rect2(460.0, 396.0, 360.0, 44.0)
+
+
+# Settlement footer clickable buttons (same actions as R and T), equal 380x44 centred.
+func _end_restart_rect() -> Rect2:
+	return Rect2(254.0, 664.0, 380.0, 44.0)
+
+
+func _end_workshop_rect() -> Rect2:
+	return Rect2(646.0, 664.0, 380.0, 44.0)
 
 
 func _wrap_text(text: String, max_chars: int) -> Array:
@@ -622,7 +658,7 @@ func is_scroll_debug_overlay_visible() -> bool:
 
 ## Top-left free corner (left panel starts y=116, banner starts y=154, speed cluster x>=1146).
 func _scroll_debug_overlay_rect() -> Rect2:
-	return Rect2(8.0, 6.0, 304.0, 64.0)
+	return Rect2(8.0, 6.0, 304.0, 92.0)
 
 
 func _draft_action_choose_or_banish(index: int) -> void:
@@ -842,6 +878,67 @@ func _handle_reactor_input(event: InputEvent) -> bool:
 	return false
 
 
+func _is_ui_click_event(event: InputEvent) -> bool:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		return mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT
+	if event is InputEventScreenTouch:
+		return (event as InputEventScreenTouch).pressed
+	return false
+
+
+func _ui_event_pos(event: InputEvent) -> Vector2:
+	if event is InputEventMouseButton:
+		return (event as InputEventMouseButton).position
+	if event is InputEventScreenTouch:
+		return (event as InputEventScreenTouch).position
+	return Vector2(-1.0, -1.0)
+
+
+func _handle_pause_overlay_input(event: InputEvent) -> bool:
+	if combat == null or str(combat.state) != "playing" or not get_tree().paused:
+		return false
+	if not _is_ui_click_event(event):
+		return false
+	var pos: Vector2 = _ui_event_pos(event)
+	if _pause_resume_rect().has_point(pos):
+		get_tree().paused = false
+		_hit_flash = 0.0
+		combat._sfx("select", 1.0)
+		accept_event()
+		return true
+	if _pause_restart_rect().has_point(pos):
+		get_tree().paused = false
+		combat.restart_run()
+		accept_event()
+		return true
+	return false
+
+
+func _handle_end_overlay_input(event: InputEvent) -> bool:
+	if combat == null:
+		return false
+	var st: String = str(combat.state)
+	if st != "victory" and st != "game_over":
+		return false
+	if not _is_ui_click_event(event):
+		return false
+	var ov: float = clampf((_overlay_t - 0.2) / 0.6, 0.0, 1.0)
+	if ov <= 0.85:
+		return false
+	var pos: Vector2 = _ui_event_pos(event)
+	if _end_restart_rect().has_point(pos):
+		get_tree().paused = false
+		combat.restart_run()
+		accept_event()
+		return true
+	if _end_workshop_rect().has_point(pos):
+		if open_workshop():
+			accept_event()
+			return true
+	return false
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if combat == null:
 		return
@@ -863,6 +960,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Level-up draft owns all input while active.
 	if combat.upgrade_manager != null and bool(combat.upgrade_manager.draft_active):
 		_handle_draft_input(event)
+		return
+	# Pointer/touch equivalents for the pause and settlement buttons.
+	if _handle_end_overlay_input(event):
+		return
+	if _handle_pause_overlay_input(event):
 		return
 	# Top-right 2X / 3X speed buttons (gameplay, unpaused, no modal open).
 	if _handle_speed_input(event):
@@ -1025,6 +1127,9 @@ func _speed_controls_rect() -> Rect2:
 
 func _speed_caption_text() -> String:
 	var speed: int = int(combat.get_game_speed()) if combat != null and combat.has_method("get_game_speed") else 1
+	if combat != null and combat.has_method("is_arena_expansion_slow_active") and bool(combat.is_arena_expansion_slow_active()):
+		var eff: float = float(combat.get_effective_game_speed()) if combat.has_method("get_effective_game_speed") else float(speed) * 0.3
+		return "擴闊中 %.1fX" % eff
 	return "速度 %dX" % speed
 
 
@@ -1080,12 +1185,16 @@ func _draw_speed_controls() -> void:
 		cap_col = C_TEAL.lightened(0.18)
 	elif speed == 3:
 		cap_col = C_ORANGE.lightened(0.15)
+	if combat.has_method("is_arena_expansion_slow_active") and bool(combat.is_arena_expansion_slow_active()):
+		# Widening slow-motion: show the effective xN speed in a pulsing gold/teal tint.
+		var pulse: float = 0.5 + 0.5 * sin(_t * 6.0)
+		cap_col = C_TEAL.lightened(0.22).lerp(C_GOLD_HI, 0.35 + 0.35 * pulse)
 	if _speed_flash > 0.0:
 		cap_col = cap_col.lerp(C_TEXT, _speed_flash * 0.6)
-	_text(cap, Vector2(cx, 9.0), 1, cap_col, 1, Color(0.02, 0.02, 0.06, 0.82))
-	var cap_w: float = float(PF.text_width(cap, 1))
-	_draw_small_diamond(Vector2(cx - cap_w * 0.5 - 8.0, 12.5), 2.4, _fade(cap_col, 0.85))
-	_draw_small_diamond(Vector2(cx + cap_w * 0.5 + 8.0, 12.5), 2.4, _fade(cap_col, 0.85))
+	_text_center(cap, Vector2(cx, 16.5), 1, cap_col, "label", Color(0.02, 0.02, 0.06, 0.82))
+	var cap_w: float = float(PF.text_box_size(cap, 1, "label").x)
+	_draw_small_diamond(Vector2(cx - cap_w * 0.5 - 8.0, 16.5), 2.4, _fade(cap_col, 0.85))
+	_draw_small_diamond(Vector2(cx + cap_w * 0.5 + 8.0, 16.5), 2.4, _fade(cap_col, 0.85))
 	var mouse: Vector2 = get_local_mouse_position()
 	for mult in [2, 3]:
 		var m: int = int(mult)
@@ -1106,7 +1215,7 @@ func _draw_speed_controls() -> void:
 		var pip := Vector2(r.position.x + 11.0, r.position.y + r.size.y * 0.5)
 		_draw_small_diamond(pip, 3.2 + 0.4 * flash, Color("#2A1B08") if active else accent.lightened(0.28))
 		var txt_col: Color = Color("#241909") if active else (C_GOLD_HI if (hover or flash > 0.0) else C_TEXT)
-		_text("%dX" % m, Vector2(r.position.x + 32.0, r.position.y + 10.0), 2, txt_col, 1, Color(0.02, 0.02, 0.06, 0.88), false)
+		_text_box(Rect2(r.position.x + 20.0, r.position.y + 1.0, r.size.x - 22.0, r.size.y - 2.0), "%dX" % m, 2, txt_col, 1, "number", Color(0.02, 0.02, 0.06, 0.88), false)
 
 
 func _handle_joystick_pointer(event: InputEvent) -> bool:
@@ -1288,6 +1397,32 @@ func _text(text: String, pos: Vector2, scale: int, color: Color, align: int = 0,
 		})
 
 
+## True-metric box text: horizontally aligned (0 left / 1 center / 2 right) and
+## vertically centered with the real font ascent/descent (no legacy cell drift).
+func _text_box(r: Rect2, text: String, scale: int, color: Color, align: int = 1, role: String = "", shadow: Color = Color(0.02, 0.02, 0.06, 0.62), outline: bool = false) -> void:
+	if text == "" or color.a <= 0.001:
+		return
+	var ink: Rect2 = PF.draw_text_in_box(self, text, r, scale, color, align, role, shadow, outline)
+	if _ui_text_audit:
+		_ui_text_log.append({
+			"text": text, "scale": scale, "align": align, "role": role,
+			"rect": [ink.position.x, ink.position.y, ink.size.x, ink.size.y],
+			"out_of_screen": ink.position.x < 0.0 or ink.end.x > W or ink.position.y < 0.0 or ink.end.y > H + 2.0,
+		})
+
+
+func _text_center(text: String, center: Vector2, scale: int, color: Color, role: String = "", shadow: Color = Color(0.02, 0.02, 0.06, 0.65), outline: bool = false) -> void:
+	_text_box(Rect2(center.x - 320.0, center.y - 40.0, 640.0, 80.0), text, scale, color, 1, role, shadow, outline)
+
+
+func _text_left_mid(text: String, left_x: float, center_y: float, scale: int, color: Color, role: String = "", shadow: Color = Color(0, 0, 0, 0.55), outline: bool = false) -> void:
+	_text_box(Rect2(left_x, center_y - 40.0, 640.0, 80.0), text, scale, color, 0, role, shadow, outline)
+
+
+func _text_right_mid(text: String, right_x: float, center_y: float, scale: int, color: Color, role: String = "", shadow: Color = Color(0, 0, 0, 0.55), outline: bool = false) -> void:
+	_text_box(Rect2(right_x - 640.0, center_y - 40.0, 640.0, 80.0), text, scale, color, 2, role, shadow, outline)
+
+
 func _draw_sigil(pos: Vector2, px: float, alpha: float = 1.0) -> void:
 	# Original vector star emblem inside the same 9*px slot as the legacy sigil.
 	var box := Rect2(pos.x, pos.y, px * 9.0, px * 9.0)
@@ -1395,7 +1530,7 @@ func _draw_joystick() -> void:
 	_draw_small_diamond(kc, 3.0, _fade(Color("#5a3b12") if _joy_active else C_INK, a * 0.9))
 
 	# caption
-	_text("移動", Vector2(c.x, 625.0), 1, _fade(C_GOLD_HI if _joy_active else C_MUTED, (1.0 if _joy_active else 0.85) * a), 1, Color(0.0, 0.0, 0.0, 0.6 * a))
+	_text_box(Rect2(c.x - 80.0, 624.0, 160.0, 16.0), "移動", 1, _fade(C_GOLD_HI if _joy_active else C_MUTED, (1.0 if _joy_active else 0.85) * a), 1, "label", Color(0.0, 0.0, 0.0, 0.6 * a))
 
 
 func _draw_aim_joystick() -> void:
@@ -1447,7 +1582,7 @@ func _draw_aim_joystick() -> void:
 	_draw_small_diamond(kc, 3.0, _fade(Color("#4f250f") if active_here else C_INK, a * 0.9))
 
 	# caption
-	_text("瞄準 / 射擊", Vector2(c.x, 625.0), 1, _fade(C_GOLD_HI if active_here else C_ORANGE.lightened(0.15), (1.0 if active_here else 0.9) * a), 1, Color(0.0, 0.0, 0.0, 0.6 * a))
+	_text_box(Rect2(c.x - 80.0, 624.0, 160.0, 16.0), "瞄準 / 射擊", 1, _fade(C_GOLD_HI if active_here else C_ORANGE.lightened(0.15), (1.0 if active_here else 0.9) * a), 1, "label", Color(0.0, 0.0, 0.0, 0.6 * a))
 
 
 # ---------------------------------------------------------------------------
@@ -1489,8 +1624,8 @@ func _draw() -> void:
 		_draw_workshop_overlay()
 
 
-## Dashed aim preview: only the first (gold) aim segment is drawn. Reflected bounce
-## segments are intentionally hidden; the first wall/top bounce marker is still shown.
+## Dashed aim preview: the first (gold) segment is brightest; reflected bounce segments
+## (walls and enemy base facets) continue at lower alpha, with rune diamonds at bounce points.
 func _draw_aim_preview() -> void:
 	if combat == null or camera == null:
 		return
@@ -1502,14 +1637,14 @@ func _draw_aim_preview() -> void:
 	var screen_pts: Array[Vector2] = []
 	for p in pts:
 		screen_pts.append(camera.unproject_position(Vector3(p.x, 0.07, p.y)))
-	for i in range(mini(1, screen_pts.size() - 1)):
+	for i in range(mini(pts.size() - 1, 4)):
 		var a: Vector2 = screen_pts[i]
 		var b: Vector2 = screen_pts[i + 1]
 		var length: float = a.distance_to(b)
 		if length < 3.0:
 			continue
 		var col: Color = C_GOLD
-		var alpha: float = 0.95
+		var alpha: float = 0.95 if i == 0 else 0.52
 		var dir: Vector2 = (b - a) / length
 		var t: float = 0.0
 		var dash: float = 11.0
@@ -1518,8 +1653,8 @@ func _draw_aim_preview() -> void:
 			var t2: float = minf(length, t + dash)
 			draw_line(a + dir * t, a + dir * t2, Color(col.r, col.g, col.b, alpha), 2.0)
 			t += dash + gap
-		_ui_disc(b, 2.2, Color(col.r, col.g, col.b, alpha))
-	# bounce point rune diamond
+		_ui_disc(b, 2.2 if i == 0 else 1.7, Color(col.r, col.g, col.b, alpha))
+	# bounce point rune diamond (walls and enemy base polygons)
 	for i in range(1, screen_pts.size() - 1):
 		var c: Vector2 = screen_pts[i]
 		_ui_disc(c, 6.0, Color(0.03, 0.03, 0.08, 0.6))
@@ -1726,11 +1861,29 @@ func _draw_low_hp_warning() -> void:
 	var r: Rect2 = _low_hp_warning_rect()
 	_panel(r.grow(1.0 + pulse * 1.5), _fade(C_RED, 0.72 + 0.26 * pulse), Color(0.16, 0.025, 0.065, 0.92), 6.0, C_RED, 0.96)
 	var txt_col := Color(1.0, 0.78 + 0.20 * pulse, 0.80 + 0.18 * pulse, 1.0)
-	_text("!! 血量過低 !!", Vector2(r.position.x + r.size.x * 0.5, r.position.y + 9.0), 2, txt_col, 1, Color(0.12, 0.0, 0.03, 0.95))
+	_text_box(r, "!! 血量過低 !!", 2, txt_col, 1, "label", Color(0.12, 0.0, 0.03, 0.95))
 	# 3) Flashing side blocks beside the badge.
 	var side_a: float = 0.45 + 0.55 * pulse
 	_cut_rect(Rect2(r.position.x - 12.0 - 3.0 * pulse, r.position.y + 12.0, 5.0, 12.0), 2.0, _fade(C_RED, side_a))
 	_cut_rect(Rect2(r.end.x + 7.0 + 3.0 * pulse, r.position.y + 12.0, 5.0, 12.0), 2.0, _fade(C_RED, side_a))
+
+
+## All health bars use a red family. Low HP pulses brighter red (never green/gold);
+## heal feedback turns a warm rose flash while staying red-dominant.
+func _player_hp_fill_color(ratio: float, heal_flash: float = 0.0) -> Color:
+	var col: Color = C_HP_RED
+	if ratio <= 0.35:
+		var pulse: float = 0.5 + 0.5 * sin(_t * 8.0)
+		col = C_HP_RED.lerp(Color("#ff6464"), 0.10 + 0.24 * pulse)
+	elif ratio <= 0.6:
+		col = C_HP_RED.lerp(C_HP_HI, 0.10)
+	if heal_flash > 0.0:
+		col = col.lerp(Color("#ffb3ad"), clampf(heal_flash, 0.0, 1.0) * 0.35)
+	return col
+
+
+func _boss_hp_fill_color() -> Color:
+	return C_BOSS_HP_RED
 
 
 ## Left vertical column: warden name, vertical HP gauge, thin XP gauge, level, HP numbers
@@ -1740,31 +1893,24 @@ func _draw_player_vital_hud() -> void:
 	if p == null:
 		return
 	var r: Rect2 = _player_vital_panel_rect()
-	var cx: float = r.position.x + r.size.x * 0.5
 	var top: float = r.position.y
 	var ch = combat.character
 	var char_name: String = str(ch.display_name) if ch != null else "守夜者"
 	var char_col: Color = ch.color if ch != null else C_TEAL
 	_panel(r, C_BORDER, C_PANEL, 5.0, char_col)
-	_text(char_name, Vector2(cx, top + 8.0), 1, char_col.lightened(0.34), 1, Color(0.02, 0.02, 0.06, 0.75))
+	_text_box(Rect2(r.position.x + 4.0, top + 4.0, r.size.x - 8.0, 15.0), char_name, 1, char_col.lightened(0.34), 1, "label", Color(0.02, 0.02, 0.06, 0.75))
 	draw_rect(Rect2(r.position.x + 10.0, top + 21.0, r.size.x - 20.0, 1.0), _fade(C_BORDER, 0.85))
 
 	var hp: float = float(p.hp)
 	var max_hp: float = float(p.max_hp)
 	var ratio: float = clampf(hp / maxf(max_hp, 1.0), 0.0, 1.0)
-	var hp_col: Color = C_LIME
-	if ratio <= 0.35:
-		hp_col = C_RED.lerp(C_ORANGE, 0.5 + 0.5 * sin(_t * 8.0))
-	elif ratio <= 0.6:
-		hp_col = C_GOLD
-	if _heal_flash > 0.0:
-		hp_col = hp_col.lerp(C_LIME, clampf(_heal_flash, 0.0, 1.0) * 0.65)
+	var hp_col: Color = _player_hp_fill_color(ratio, _heal_flash)
 	var hp_r: Rect2 = _player_hp_bar_rect()
 	if ratio <= 0.35 and bool(p.alive):
 		var la: float = 0.35 + 0.3 * (0.5 + 0.5 * sin(_t * 8.0))
 		UiSkin.draw_round(self, hp_r.grow(3.0), Color(0, 0, 0, 0), 6.0, _fade(C_RED, la * 0.55), 2.0)
 	if _heal_flash > 0.0:
-		UiSkin.draw_round(self, hp_r.grow(4.0), Color(0, 0, 0, 0), 7.0, _fade(C_LIME, 0.50 * clampf(_heal_flash, 0.0, 1.0)), 2.0)
+		UiSkin.draw_round(self, hp_r.grow(4.0), Color(0, 0, 0, 0), 7.0, _fade(C_HP_HI, 0.50 * clampf(_heal_flash, 0.0, 1.0)), 2.0)
 	_vbar(hp_r, ratio, hp_col, 4, 1.0)
 
 	var um = combat.upgrade_manager
@@ -1772,24 +1918,24 @@ func _draw_player_vital_hud() -> void:
 	var xp_r: float = um.xp_ratio() if um != null else 0.0
 	var xp_col: Color = C_PURPLE.lerp(C_GOLD_HI, 0.45 + 0.25 * sin(_t * 5.0))
 	_vbar(_player_xp_bar_rect(), xp_r, xp_col, 4, 1.0)
-	_text("等級 %02d" % lv, Vector2(cx, top + 260.0), 1, C_GOLD_HI if _level_flash > 0.0 else C_TEAL.lightened(0.25), 1, Color(0.02, 0.02, 0.06, 0.7))
+	_text_box(Rect2(r.position.x + 4.0, top + 257.0, r.size.x - 8.0, 17.0), "等級 %02d" % lv, 1, C_GOLD_HI if _level_flash > 0.0 else C_TEAL.lightened(0.25), 1, "label", Color(0.02, 0.02, 0.06, 0.7))
 	draw_rect(Rect2(r.position.x + 10.0, top + 276.0, r.size.x - 20.0, 1.0), _fade(C_BORDER, 0.85))
 
-	var hp_num_col: Color = (C_TEXT if ratio > 0.35 else Color("#ffd7dc")).lerp(C_LIME, clampf(_heal_flash, 0.0, 1.0) * 0.85)
-	_text(str(int(ceil(hp))), Vector2(cx, top + 284.0), 2, hp_num_col, 1, Color(0.02, 0.02, 0.06, 0.7))
-	_text("/ %d" % int(max_hp), Vector2(cx, top + 302.0), 1, C_MUTED, 1, Color(0.02, 0.02, 0.06, 0.6))
-	draw_rect(Rect2(r.position.x + 10.0, top + 318.0, r.size.x - 20.0, 1.0), _fade(C_BORDER, 0.85))
+	var hp_num_col: Color = (Color("#fff1ef") if ratio > 0.35 else Color("#ffd1d4")).lerp(Color("#ffe2dc"), clampf(_heal_flash, 0.0, 1.0) * 0.75)
+	_text_box(Rect2(r.position.x + 2.0, top + 282.0, r.size.x - 4.0, 22.0), str(int(ceil(hp))), 2, hp_num_col, 1, "number", Color(0.02, 0.02, 0.06, 0.7))
+	_text_box(Rect2(r.position.x + 2.0, top + 304.0, r.size.x - 4.0, 16.0), "/ %d" % int(max_hp), 1, C_MUTED, 1, "number", Color(0.02, 0.02, 0.06, 0.6))
+	draw_rect(Rect2(r.position.x + 10.0, top + 322.0, r.size.x - 20.0, 1.0), _fade(C_BORDER, 0.85))
 
 	var af_txt: String = "自動射擊 開" if bool(p.autofire_enabled) else "自動射擊 關"
 	var af_col: Color = C_TEAL.lightened(0.22) if bool(p.autofire_enabled) else C_GOLD
 	if ch != null and bool(ch.autofire_only):
 		af_txt = "自動鎖定中"
 		af_col = C_GOLD_HI
-	_text(af_txt, Vector2(cx, top + 328.0), 1, af_col, 1, Color(0.02, 0.02, 0.06, 0.65))
+	_text_box(Rect2(r.position.x + 2.0, top + 328.0, r.size.x - 4.0, 16.0), af_txt, 1, af_col, 1, "label", Color(0.02, 0.02, 0.06, 0.65))
 
 
-## Right vertical column: 3-segment run rail (M1 / M2 / F boss markers), live segment
-## progress, continuous-spawn status + foes, boss phase/HP readout and elapsed time.
+## Right vertical column: 3-segment run rail, live progress, status/enemy counts, boss
+## readout and elapsed time. Official rects stay untouched; text uses true metric centering.
 func _draw_combat_progress_hud() -> void:
 	if combat == null:
 		return
@@ -1802,18 +1948,18 @@ func _draw_combat_progress_hud() -> void:
 	var cur_def: StageDefinition = Data.run_segment(cur)
 	var col: Color = cur_def.color if cur_def != null else C_GOLD
 	_panel(r, C_BORDER, C_PANEL, 5.0, col)
-	_text("區段", Vector2(cx, top + 8.0), 1, col.lightened(0.25), 1, Color(0.02, 0.02, 0.06, 0.75))
+	_text_box(Rect2(r.position.x + 4.0, top + 4.0, r.size.x - 8.0, 15.0), "區段", 1, col.lightened(0.25), 1, "label", Color(0.02, 0.02, 0.06, 0.75))
 	_draw_small_diamond(Vector2(r.position.x + 14.0, top + 11.5), 2.5, _fade(col, 0.85))
 	_draw_small_diamond(Vector2(r.position.x + r.size.x - 14.0, top + 11.5), 2.5, _fade(col, 0.85))
 	draw_rect(Rect2(r.position.x + 10.0, top + 21.0, r.size.x - 20.0, 1.0), _fade(C_BORDER, 0.85))
 
-	# big segment counter + wrapped segment title
-	_text("%d/%d" % [cur + 1, total], Vector2(cx, top + 26.0), 2, col.lightened(0.22), 1, Color(0.02, 0.02, 0.06, 0.75))
-	var title_lines: Array = _wrap_px(str(cur_def.title), 74.0, 1)
-	for li in mini(2, title_lines.size()):
-		_text(str(title_lines[li]), Vector2(cx, top + 46.0 + float(li) * 14.0), 1, _fade(col.lightened(0.32), 0.95), 1, Color(0.02, 0.02, 0.06, 0.6))
+	# Segment counter + single-line title (ellipsis instead of colliding with the rail).
+	_text_box(Rect2(r.position.x + 4.0, top + 23.0, r.size.x - 8.0, 22.0), "%d/%d" % [cur + 1, total], 2, col.lightened(0.22), 1, "number", Color(0.02, 0.02, 0.06, 0.75))
+	var title_txt: String = _draft_ellipsis(str(cur_def.title), 68.0, 1) if cur_def != null else ""
+	if title_txt != "":
+		_text_box(Rect2(r.position.x + 4.0, top + 48.0, r.size.x - 8.0, 17.0), title_txt, 1, _fade(col.lightened(0.32), 0.95), 1, "label", Color(0.02, 0.02, 0.06, 0.6))
 
-	# 3-segment run rail: partial fill per segment cell; boss markers at each segment end.
+	# 3-segment rail: centered cell indices + boss-mark diamonds (labels no longer collide below).
 	var rail: Rect2 = _segment_rail_rect()
 	for i in total:
 		var cell: Rect2 = _segment_cell_rect(i)
@@ -1826,8 +1972,7 @@ func _draw_combat_progress_hud() -> void:
 		if is_cur:
 			var pulse: float = 0.5 + 0.5 * sin(_t * 4.8)
 			UiSkin.draw_round(self, cell.grow(-1.0), Color(0, 0, 0, 0), 2.0, _fade(scol.lightened(0.3), 0.50 + 0.35 * pulse), 1.0)
-		_text("%d" % (i + 1), Vector2(cell.position.x + 3.0, cell.position.y + 2.5), 1, C_INK if seg_ratio > 0.65 else C_DIM, 0, Color(0, 0, 0, 0.25))
-		# Boss icons: M1 at end of segment 1, M2 at end of segment 2, F at end of segment 3.
+		_text_box(cell, "%d" % (i + 1), 1, C_INK if seg_ratio > 0.65 else C_DIM, 1, "number", Color(0, 0, 0, 0.25))
 		var mp: Vector2 = _segment_marker_pos(i)
 		var finished_marker: bool = i < cur
 		var marker_col: Color = scol.lightened(0.32) if finished_marker else (Color("#ff6b81") if i == total - 1 else C_GOLD_HI)
@@ -1835,17 +1980,14 @@ func _draw_combat_progress_hud() -> void:
 			marker_col = marker_col.lerp(C_TEXT, 0.35 + 0.35 * sin(_t * 9.0))
 		_draw_small_diamond(mp, 4.6, marker_col)
 		_draw_small_diamond(mp, 1.8, C_INK)
-		var lbl: String = _segment_marker_label(i)
-		var lw: float = float(PF.text_width(lbl, 1))
-		_text(lbl, Vector2(round(mp.x - lw * 0.5), rail.end.y + 1.0), 1, marker_col if not finished_marker else _fade(scol.lightened(0.3), 0.85), 0, Color(0.02, 0.02, 0.06, 0.65))
 
-	# current segment progress bar
+	# Current segment progress bar + percentage (single clean line in the gap before divider).
 	var seg_prog: float = clampf(float(sd.progress), 0.0, 1.0) if sd != null else 0.0
 	_bar(_segment_progress_rect(), seg_prog, col, 4, 1.0, C_BAR_BG)
-	_text("%d%%" % int(floor(seg_prog * 100.0 + 0.0001)), Vector2(cx, top + 112.0), 1, col.lightened(0.3), 1, Color(0.02, 0.02, 0.06, 0.65))
+	_text_box(Rect2(r.position.x + 4.0, top + 108.0, r.size.x - 8.0, 18.0), "%d%%" % int(floor(seg_prog * 100.0 + 0.0001)), 1, col.lightened(0.3), 1, "number", Color(0.02, 0.02, 0.06, 0.65))
 	draw_rect(Rect2(r.position.x + 10.0, top + 127.0, r.size.x - 20.0, 1.0), _fade(C_BORDER, 0.85))
 
-	# state / foes summary
+	# State / foe summary on fixed vertical rhythm.
 	var status_txt: String = _stage_status_label(sd)
 	var status_col: Color = col.lightened(0.25)
 	if sd != null:
@@ -1855,44 +1997,45 @@ func _draw_combat_progress_hud() -> void:
 			status_col = Color("#ff6b81") if bool(sd.pressure_started) else Color("#ff9a3d")
 		elif str(sd.state) == "expanding":
 			status_col = C_GOLD_HI
-	_text(status_txt, Vector2(cx, top + 134.0), 1, status_col, 1, Color(0.02, 0.02, 0.06, 0.7))
-	_text("敵人", Vector2(cx, top + 148.5), 1, C_MUTED, 1, Color(0.02, 0.02, 0.06, 0.6))
-	_text("%02d" % int(combat.enemies_remaining()), Vector2(cx, top + 162.0), 2, C_TEXT, 1, Color(0.02, 0.02, 0.06, 0.75))
+	_text_box(Rect2(r.position.x + 4.0, top + 130.0, r.size.x - 8.0, 15.0), status_txt, 1, status_col, 1, "label", Color(0.02, 0.02, 0.06, 0.7))
+	_text_box(Rect2(r.position.x + 4.0, top + 144.0, r.size.x - 8.0, 15.0), "敵人", 1, C_MUTED, 1, "label", Color(0.02, 0.02, 0.06, 0.6))
+	_text_box(Rect2(r.position.x + 4.0, top + 157.0, r.size.x - 8.0, 20.0), "%02d" % int(combat.enemies_remaining()), 2, C_TEXT, 1, "number", Color(0.02, 0.02, 0.06, 0.75))
 	var cap_n: int = int(sd.get_live_alive_cap()) if sd != null else 0
-	_text("上限 %02d" % cap_n, Vector2(cx, top + 180.0), 1, C_DIM, 1, Color(0.02, 0.02, 0.06, 0.6))
+	_text_box(Rect2(r.position.x + 4.0, top + 176.0, r.size.x - 8.0, 15.0), "上限 %02d" % cap_n, 1, C_DIM, 1, "label", Color(0.02, 0.02, 0.06, 0.6))
 
-	# contextual info block (subtitle in normal hunt; countdowns / pressure readout otherwise)
-	var info_y: float = top + 198.0
+	# Context info slot: two centred lines at consistent baselines.
+	var info_y1: float = top + 201.0
+	var info_y2: float = top + 217.0
 	if sd != null and str(sd.state) == "expanding":
-		_text("下區倒數", Vector2(cx, info_y), 1, C_MUTED, 1, Color(0.02, 0.02, 0.06, 0.6))
-		_text("%.1f秒" % float(sd.get_transition_time_left()), Vector2(cx, info_y + 15.0), 2, C_GOLD_HI, 1, Color(0.02, 0.02, 0.06, 0.75))
+		_text_box(Rect2(r.position.x + 4.0, info_y1 - 8.0, r.size.x - 8.0, 16.0), "下區倒數", 1, C_MUTED, 1, "label", Color(0.02, 0.02, 0.06, 0.6))
+		_text_box(Rect2(r.position.x + 4.0, info_y2 - 10.0, r.size.x - 8.0, 20.0), "%.1f秒" % float(sd.get_transition_time_left()), 2, C_GOLD_HI, 1, "number", Color(0.02, 0.02, 0.06, 0.75))
 	elif sd != null and str(sd.state) == "boss_warning":
-		_text("首領來襲", Vector2(cx, info_y), 1, C_MUTED, 1, Color(0.02, 0.02, 0.06, 0.6))
-		_text("%.1f秒" % float(sd.get_warning_time_left()), Vector2(cx, info_y + 15.0), 2, C_GOLD_HI, 1, Color(0.02, 0.02, 0.06, 0.75))
+		_text_box(Rect2(r.position.x + 4.0, info_y1 - 8.0, r.size.x - 8.0, 16.0), "首領來襲", 1, C_MUTED, 1, "label", Color(0.02, 0.02, 0.06, 0.6))
+		_text_box(Rect2(r.position.x + 4.0, info_y2 - 10.0, r.size.x - 8.0, 20.0), "%.1f秒" % float(sd.get_warning_time_left()), 2, C_GOLD_HI, 1, "number", Color(0.02, 0.02, 0.06, 0.75))
 	elif sd != null and str(sd.state) == "final_boss":
 		if bool(sd.pressure_started):
 			var pa: float = 0.65 + 0.35 * sin(_t * 9.0)
-			_text("壓迫中", Vector2(cx, info_y), 1, _fade(C_RED.lightened(0.18), pa), 1, Color(0.05, 0.0, 0.02, 0.8))
+			_text_box(Rect2(r.position.x + 4.0, info_y1 - 8.0, r.size.x - 8.0, 16.0), "壓迫中", 1, _fade(C_RED.lightened(0.18), pa), 1, "label", Color(0.05, 0.0, 0.02, 0.8))
 			var dps_n: int = int(round(float(sd.definition.boss_pressure_tick_damage) / maxf(0.1, float(sd.definition.boss_pressure_tick_interval))))
-			_text("每秒 %d" % dps_n, Vector2(cx, info_y + 15.0), 2, _fade(C_GOLD_HI if int(_t * 4.0) % 2 == 0 else C_RED.lightened(0.25), pa), 1, Color(0.02, 0.02, 0.06, 0.7))
+			_text_box(Rect2(r.position.x + 4.0, info_y2 - 10.0, r.size.x - 8.0, 20.0), "每秒 %d" % dps_n, 2, _fade(C_GOLD_HI if int(_t * 4.0) % 2 == 0 else C_RED.lightened(0.25), pa), 1, "number", Color(0.02, 0.02, 0.06, 0.7))
 		else:
-			_text("首領推進", Vector2(cx, info_y), 1, C_MUTED, 1, Color(0.02, 0.02, 0.06, 0.6))
-			_text("%d%%" % int(round(float(sd.get_boss_push_ratio()) * 100.0)), Vector2(cx, info_y + 15.0), 2, C_GOLD_HI, 1, Color(0.02, 0.02, 0.06, 0.75))
+			_text_box(Rect2(r.position.x + 4.0, info_y1 - 8.0, r.size.x - 8.0, 16.0), "首領推進", 1, C_MUTED, 1, "label", Color(0.02, 0.02, 0.06, 0.6))
+			_text_box(Rect2(r.position.x + 4.0, info_y2 - 10.0, r.size.x - 8.0, 20.0), "%d%%" % int(round(float(sd.get_boss_push_ratio()) * 100.0)), 2, C_GOLD_HI, 1, "number", Color(0.02, 0.02, 0.06, 0.75))
 	elif combat.has_method("is_scroll_mode") and bool(combat.is_scroll_mode()) and sd != null and str(sd.state) == "segment":
-		# Scrolling mode: distance progress values in the existing info slot (same rects).
 		var sm = combat.get_scroll_manager()
 		var seg_d: float = float(sm.segment_distance) if sm != null else 0.0
 		var seg_len: float = float(sm.stage_length) if sm != null else 210.0
 		var remain_d: float = maxf(0.0, seg_len - seg_d)
-		_text("行進 %03dm" % int(floor(seg_d)), Vector2(cx, info_y), 1, C_MUTED, 1, Color(0.02, 0.02, 0.06, 0.6))
-		_text("剩餘 %03dm" % int(ceil(remain_d)), Vector2(cx, info_y + 15.0), 1, col.lightened(0.15), 1, Color(0.02, 0.02, 0.06, 0.65))
+		_text_box(Rect2(r.position.x + 4.0, info_y1 - 8.0, r.size.x - 8.0, 16.0), "行進 %03dm" % int(floor(seg_d)), 1, C_MUTED, 1, "label", Color(0.02, 0.02, 0.06, 0.6))
+		_text_box(Rect2(r.position.x + 4.0, info_y2 - 8.0, r.size.x - 8.0, 16.0), "剩餘 %03dm" % int(ceil(remain_d)), 1, col.lightened(0.15), 1, "label", Color(0.02, 0.02, 0.06, 0.65))
 	else:
 		var sub_lines: Array = _wrap_px(str(cur_def.subtitle), 74.0, 1)
 		for sli in mini(2, sub_lines.size()):
-			_text(str(sub_lines[sli]), Vector2(cx, info_y + float(sli) * 14.0), 1, _fade(col.lightened(0.15), 0.9), 1, Color(0.02, 0.02, 0.06, 0.6))
+			var sy: float = (info_y1 if sli == 0 else info_y2) - 8.0
+			_text_box(Rect2(r.position.x + 4.0, sy, r.size.x - 8.0, 16.0), str(sub_lines[sli]), 1, _fade(col.lightened(0.15), 0.9), 1, "label", Color(0.02, 0.02, 0.06, 0.6))
 
+	# Boss readout: phase-coloured name/pips, but the HP bar itself is always red.
 	var boss_present: bool = combat.boss_enemy != null and is_instance_valid(combat.boss_enemy) and not bool(combat.boss_enemy.is_dead)
-	# boss readout: name, phase pips, segmented HP bar, percentage
 	if boss_present:
 		var boss = combat.boss_enemy
 		var bd = boss.definition
@@ -1901,7 +2044,7 @@ func _draw_combat_progress_hud() -> void:
 		var max_p: int = maxi(1, int(boss.boss_phase_count) if boss.get("boss_phase_count") != null else 1)
 		var pcol: Color = boss.get_phase_color() if boss.has_method("get_phase_color") else Color("#ff5ce0")
 		draw_rect(Rect2(r.position.x + 10.0, top + 248.0, r.size.x - 20.0, 1.0), _fade(C_BORDER, 0.85))
-		_text(bname, Vector2(cx, top + 256.0), 1, pcol.lightened(0.28), 1, Color(0.02, 0.02, 0.06, 0.75))
+		_text_box(Rect2(r.position.x + 4.0, top + 251.0, r.size.x - 8.0, 15.0), _draft_ellipsis(bname, 68.0, 1), 1, pcol.lightened(0.28), 1, "label", Color(0.02, 0.02, 0.06, 0.75))
 		var pip_w: float = 12.0
 		var pip_gap: float = 4.0
 		var pips_w: float = float(max_p) * pip_w + float(max_p - 1) * pip_gap
@@ -1911,14 +2054,13 @@ func _draw_combat_progress_hud() -> void:
 			var pr := Rect2(px0 + float(pi) * (pip_w + pip_gap), top + 270.0, pip_w, 5.0)
 			UiSkin.draw_bar(self, pr, 1.0 if lit else 0.0, pcol, Color("#171228"), Color(C_GOLD.r, C_GOLD.g, C_GOLD.b, 0.55), false, 0, 1.0)
 		var hp_ratio: float = clampf(float(boss.hp) / maxf(float(boss.max_hp), 1.0), 0.0, 1.0)
-		_bar(_boss_bar_rect(), hp_ratio, pcol, 8, 1.0, Color("#1c0d24"), Color("#0a0414"))
-		_text("%d%%" % int(ceil(hp_ratio * 100.0)), Vector2(cx, top + 302.0), 1, pcol.lightened(0.3), 1, Color(0.02, 0.02, 0.06, 0.65))
+		_bar(_boss_bar_rect(), hp_ratio, _boss_hp_fill_color(), 8, 1.0, Color("#260910"), Color("#0a0414"))
+		_text_box(Rect2(r.position.x + 4.0, top + 299.0, r.size.x - 8.0, 14.0), "%d%%" % int(ceil(hp_ratio * 100.0)), 1, C_HP_HI, 1, "number", Color(0.04, 0.0, 0.01, 0.72))
 	elif sd != null and bool(sd.is_boss_state()):
-		# Defensive fallback: boss state while transient enemy reference is not ready yet.
-		_text("首領", Vector2(cx, top + 256.0), 1, C_RED.lightened(0.2), 1, Color(0.02, 0.02, 0.06, 0.75))
+		_text_box(Rect2(r.position.x + 4.0, top + 251.0, r.size.x - 8.0, 15.0), "首領", 1, C_RED.lightened(0.2), 1, "label", Color(0.02, 0.02, 0.06, 0.75))
 
-	# elapsed time footer
-	_text("時間 %s" % _fmt_time(float(combat.elapsed)), Vector2(cx, top + 328.0), 1, C_DIM, 1, Color(0.02, 0.02, 0.06, 0.6))
+	# Elapsed time footer.
+	_text_box(Rect2(r.position.x + 4.0, top + 325.0, r.size.x - 8.0, 15.0), "時間 %s" % _fmt_time(float(combat.elapsed)), 1, C_DIM, 1, "label", Color(0.02, 0.02, 0.06, 0.6))
 
 
 ## Optional scroll debug readout (F9, default OFF) in the free top-left corner.
@@ -1936,15 +2078,16 @@ func _draw_scroll_debug_overlay() -> void:
 	var total_d: float = float(sm.distance_travelled) if sm != null else 0.0
 	var seg_d: float = float(sm.segment_distance) if sm != null else 0.0
 	var seg_len: float = float(sm.stage_length) if sm != null else 0.0
-	var x: float = r.position.x + 9.0
-	_text("除錯 [F7] 模式:%s  [F8] 捲速×%d  [F9] 關閉" % [mode_txt, mult_n if scroll_mode else 1], Vector2(x, r.position.y + 5.0), 1, C_TEAL.lightened(0.25), 0, Color(0.02, 0.02, 0.06, 0.8))
-	_text("速度 %.2f/%.2f u/s  FPS %d" % [cur_spd, base_spd * float(mult_n if scroll_mode else 1), Engine.get_frames_per_second()], Vector2(x, r.position.y + 17.0), 1, C_TEXT, 0, Color(0.02, 0.02, 0.06, 0.8))
-	_text("總距離 %.1fm  區段 %.1f/%.0fm" % [total_d, seg_d, seg_len], Vector2(x, r.position.y + 29.0), 1, C_GOLD_HI, 0, Color(0.02, 0.02, 0.06, 0.8))
+	var x: float = r.position.x + 10.0
+	var line_w: float = r.size.x - 20.0
+	_text_box(Rect2(x, r.position.y + 4.0, line_w, 16.0), "除錯 模式:%s  捲速×%d" % [mode_txt, mult_n if scroll_mode else 1], 1, C_TEAL.lightened(0.25), 0, "label", Color(0.02, 0.02, 0.06, 0.8))
+	_text_box(Rect2(x, r.position.y + 21.0, line_w, 16.0), "速度 %.2f/%.2f u/s  FPS %d" % [cur_spd, base_spd * float(mult_n if scroll_mode else 1), Engine.get_frames_per_second()], 1, C_TEXT, 0, "number", Color(0.02, 0.02, 0.06, 0.8))
+	_text_box(Rect2(x, r.position.y + 38.0, line_w, 16.0), "總距離 %.1fm  區段 %.1f/%.0fm" % [total_d, seg_d, seg_len], 1, C_GOLD_HI, 0, "label", Color(0.02, 0.02, 0.06, 0.8))
 	var drops: int = int(combat.drop_manager.pickup_count()) + int(combat.drop_manager.gem_count()) if combat.drop_manager != null else 0
 	var obs_n: int = int(sm.obstacle_count()) if sm != null else 0
-	_text("敵人 %02d  球 %02d  掉落 %02d  障礙 %d" % [combat.get_living_enemy_count(), combat.ball_pool.total_active_count(), drops, obs_n], Vector2(x, r.position.y + 41.0), 1, C_MUTED.lightened(0.2), 0, Color(0.02, 0.02, 0.06, 0.8))
+	_text_box(Rect2(x, r.position.y + 55.0, line_w, 16.0), "敵人 %02d  球 %02d  掉落 %02d  障礙 %d" % [combat.get_living_enemy_count(), combat.ball_pool.total_active_count(), drops, obs_n], 1, C_MUTED.lightened(0.2), 0, "label", Color(0.02, 0.02, 0.06, 0.8))
 	if sm != null:
-		_text("逃脫 %d  重生池 %d" % [int(sm.enemies_escaped), int(sm.pooled_escape_reuses)], Vector2(x, r.position.y + 52.0), 1, C_DIM.lightened(0.15), 0, Color(0.02, 0.02, 0.06, 0.8))
+		_text_box(Rect2(x, r.position.y + 72.0, line_w, 16.0), "逃脫 %d  重生池 %d" % [int(sm.enemies_escaped), int(sm.pooled_escape_reuses)], 1, C_DIM.lightened(0.15), 0, "label", Color(0.02, 0.02, 0.06, 0.8))
 
 
 func _draw_banner() -> void:
@@ -1993,12 +2136,12 @@ func _draw_character_select() -> void:
 	UiSkin.draw_backdrop(self, Vector2(W, H), 0.94)
 	UiSkin.draw_round(self, Rect2(0, 0, W, 5), C_GOLD, 0.0)
 	UiSkin.draw_round(self, Rect2(0, H - 5, W, 5), C_GOLD.darkened(0.15), 0.0)
-	# header
 	_draw_sigil(Vector2(438, 18), 4.0)
 	_draw_sigil(Vector2(806, 18), 4.0)
-	_text("ABYSS BALLADE", Vector2(640, 20), 4, C_GOLD_HI, 1, Color(0.02, 0.02, 0.06, 0.9), true)
-	_text("選擇你的守夜者", Vector2(640, 56), 2, C_TEAL.lightened(0.22), 1, Color(0.02, 0.02, 0.06, 0.85))
-	_text("三位原創守夜者，三種方式守住沉沒的通道。", Vector2(640, 84), 1, C_MUTED, 1, Color(0, 0, 0, 0.6))
+	_text_center("ABYSS BALLADE", Vector2(640.0, 36.0), 4, C_GOLD_HI, "title", Color(0.02, 0.02, 0.06, 0.9), true)
+	_text_center("選擇你的守夜者", Vector2(640.0, 68.0), 2, C_TEAL.lightened(0.22), "heading", Color(0.02, 0.02, 0.06, 0.85))
+	_text_center("三位原創守夜者，三種方式守住沉沒的通道。", Vector2(640.0, 91.0), 1, C_MUTED, "label", Color(0, 0, 0, 0.6))
+	_text_box(Rect2(200.0, 104.0, 880.0, 18.0), "點擊卡片開始遊戲 ／ 每位守夜者開局皆配備一顆特殊球", 1, C_MUTED, 1, "label", Color(0, 0, 0, 0.65))
 
 	var ids: Array = Data.character_ids()
 	var mouse: Vector2 = get_local_mouse_position()
@@ -2015,40 +2158,46 @@ func _draw_character_select() -> void:
 		_cut_rect(Rect2(r.position.x + 12, r.position.y + 5, r.size.x - 24, 2), 1.0, col)
 		var x: float = r.position.x + 20.0
 		var y: float = r.position.y
-		_text("%02d" % (i + 1), Vector2(r.position.x + r.size.x - 20, y + 16), 2, col.lightened(0.3), 2, Color(0, 0, 0, 0.6))
-		_text(str(ch.display_name), Vector2(x, y + 26), 3, col.lightened(0.32), 0, Color(0.01, 0.01, 0.04, 0.88), true)
-		_text(str(ch.tagline), Vector2(x, y + 56), 1, C_GOLD_HI)
-		draw_rect(Rect2(x, y + 68, r.size.x - 40, 1), _fade(C_BORDER, 0.85))
+		_text_right_mid("%02d" % (i + 1), r.end.x - 20.0, y + 25.0, 2, col.lightened(0.3), "number", Color(0, 0, 0, 0.6))
+		_text_left_mid(str(ch.display_name), x, y + 34.0, 3, col.lightened(0.32), "heading", Color(0.01, 0.01, 0.04, 0.88), true)
+		_text_left_mid(str(ch.tagline), x, y + 63.0, 1, C_GOLD_HI, "label", Color(0, 0, 0, 0.55))
+		draw_rect(Rect2(x, y + 78.0, r.size.x - 40.0, 1.0), _fade(C_BORDER, 0.85))
 		# starting orb
-		_text("起始球", Vector2(x, y + 78), 1, C_MUTED)
+		_text_left_mid("起始球", x, y + 90.0, 1, C_MUTED, "label", Color(0, 0, 0, 0.5))
 		var bdef: BallDefinition = Data.ball(str(ch.starting_ball_id))
-		_draw_orb_icon(Vector2(x + 2, y + 92), 2.6, bdef.color)
-		_text(str(bdef.display_name), Vector2(x + 36, y + 94), 2, bdef.color.lightened(0.25), 0, Color(0, 0, 0, 0.65))
-		_text(str(bdef.description), Vector2(x + 36, y + 112), 1, C_TEXT.darkened(0.08))
+		_draw_orb_icon(Vector2(x + 2.0, y + 100.0), 2.6, bdef.color)
+		_text_left_mid(str(bdef.display_name), x + 36.0, y + 112.0, 2, bdef.color.lightened(0.25), "heading", Color(0, 0, 0, 0.65))
+		_text_left_mid(str(bdef.description), x + 36.0, y + 133.0, 1, C_TEXT.darkened(0.08), "body", Color(0, 0, 0, 0.55))
 		# six attributes
-		_text("屬性", Vector2(x, y + 134), 1, C_MUTED)
-		_text("平均 = 5", Vector2(x + r.size.x - 40, y + 134), 1, C_DIM, 2)
+		_text_left_mid("屬性", x, y + 152.0, 1, C_MUTED, "label", Color(0, 0, 0, 0.5))
+		_text_right_mid("平均 = 5", r.end.x - 20.0, y + 152.0, 1, C_DIM, "label", Color(0, 0, 0, 0.5))
 		var attrs: Array = [
 			["耐力", ch.endurance], ["力量", ch.strength], ["領導力", ch.leadership],
 			["速度", ch.speed], ["敏捷", ch.dexterity], ["智慧", ch.intelligence],
 		]
 		for a_i in attrs.size():
-			var ry: float = y + 148.0 + float(a_i) * 22.0
+			var cy: float = y + 172.0 + float(a_i) * 22.0
 			var av: int = int(attrs[a_i][1])
 			var a_col: Color = col.lightened(0.28) if av > 5 else (C_ORANGE if av < 5 else C_MUTED)
-			_text(str(attrs[a_i][0]), Vector2(x, ry), 1, C_TEXT if av != 5 else C_MUTED)
-			_text(str(av), Vector2(x + 188, ry), 1, a_col, 2, Color(0, 0, 0, 0.5))
-			var bar_r := Rect2(x + 202, ry + 1, 118, 7)
+			_text_left_mid(str(attrs[a_i][0]), x, cy, 1, C_TEXT if av != 5 else C_MUTED, "label", Color(0, 0, 0, 0.5))
+			_text_right_mid(str(av), x + 188.0, cy, 1, a_col, "number", Color(0, 0, 0, 0.5))
+			var bar_r := Rect2(x + 202.0, cy - 3.5, 118.0, 7.0)
 			_bar(bar_r, clampf(float(av) / 8.0, 0.0, 1.0), col if av >= 5 else col.darkened(0.25), 0, 1.0)
-		draw_rect(Rect2(x, y + 290, r.size.x - 40, 1), _fade(C_BORDER, 0.85))
-		# rules
-		_text("守夜者規則", Vector2(x, y + 300), 1, C_MUTED)
-		_draw_paragraph(str(ch.rules_text), Vector2(x, y + 314), 324.0, 1, C_TEXT.darkened(0.05), 0, 2)
-		# footer prompt
-		var foot_y: float = y + r.size.y - 27.0
-		UiSkin.draw_gold_button(self, Rect2(x - 4, foot_y - 6, r.size.x - 32, 23), "hover" if hover else "normal", 1.0)
-		_text("[%d]  開始遊戲" % (i + 1), Vector2(r.position.x + r.size.x * 0.5, foot_y - 2.0), 2, col.lightened(0.35) if hover else C_TEXT, 1, Color(0, 0, 0, 0.72))
-	_text("點擊卡片或按 [1] [2] [3] 開始遊戲 ／ 每位守夜者開局皆配備一顆特殊球", Vector2(640, 582), 1, C_MUTED, 1, Color(0, 0, 0, 0.65))
+		draw_rect(Rect2(x, y + 297.0, r.size.x - 40.0, 1.0), _fade(C_BORDER, 0.85))
+		# rules (max 3 aligned lines, ellipsis if ever longer)
+		_text_left_mid("守夜者規則", x, y + 309.0, 1, C_MUTED, "label", Color(0, 0, 0, 0.5))
+		var rule_lines: Array = _wrap_px(str(ch.rules_text), 324.0, 1)
+		if rule_lines.size() > 3:
+			rule_lines = rule_lines.slice(0, 3)
+			rule_lines[2] = _draft_ellipsis(str(rule_lines[2]), 324.0, 1)
+		for li in rule_lines.size():
+			_text_box(Rect2(x, y + 322.0 + float(li) * 17.0, 324.0, 17.0), str(rule_lines[li]), 1, C_TEXT.darkened(0.05), 0, "body", Color(0, 0, 0, 0.55))
+		# aligned footer button inside card
+		var btn_r := Rect2(x - 4.0, y + 392.0, r.size.x - 32.0, 28.0)
+		UiSkin.draw_gold_button(self, btn_r, "hover" if hover else "normal", 1.0)
+		if hover:
+			UiSkin.draw_round(self, btn_r.grow(-2.0), Color(0, 0, 0, 0), 5.0, _fade(col.lightened(0.2), 0.45), 1.0)
+		_text_box(btn_r, "開始遊戲", 2, col.lightened(0.35) if hover else C_TEXT, 1, "label", Color(0, 0, 0, 0.72))
 	_draw_select_profile_strip()
 
 
@@ -2059,49 +2208,49 @@ func _draw_select_profile_strip() -> void:
 		return
 	var mouse: Vector2 = get_local_mouse_position()
 	# --- profile strip (left) ---
-	_panel(Rect2(56, 596, 760, 104), C_BORDER, C_PANEL, 5.0, C_TEAL)
+	var panel_r := Rect2(56.0, 596.0, 760.0, 104.0)
+	_panel(panel_r, C_BORDER, C_PANEL, 5.0, C_TEAL)
 	var x: float = 72.0
 	var y: float = 596.0
 	var stored: String = "已儲存至 " + str(pm.storage_path).to_upper() if bool(pm.disk_enabled) else "記憶體暫存檔案（--script 沙盒）"
-	_text("守夜者檔案", Vector2(x, y + 9), 1, C_TEAL.lightened(0.2))
-	_text(stored, Vector2(800, y + 9), 1, C_DIM, 2)
-	_text("最高分 %06d" % int(pm.best_score()), Vector2(x, y + 23), 2, C_GOLD_HI, 0, Color(0.02, 0.02, 0.06, 0.7))
-	_text("區段 %02d" % int(pm.best_stage()), Vector2(x + 190, y + 23), 2, C_TEAL.lightened(0.2), 0, Color(0.02, 0.02, 0.06, 0.7))
+	_text_left_mid("守夜者檔案", x, y + 15.0, 1, C_TEAL.lightened(0.2), "label", Color(0, 0, 0, 0.5))
+	_text_right_mid(_draft_ellipsis(stored, 360.0, 1), panel_r.end.x - 16.0, y + 15.0, 1, C_DIM, "label", Color(0, 0, 0, 0.5))
+	_text_left_mid("最高分 %06d" % int(pm.best_score()), x, y + 39.0, 2, C_GOLD_HI, "number", Color(0.02, 0.02, 0.06, 0.7))
+	_text_left_mid("區段 %02d" % int(pm.best_stage()), x + 190.0, y + 39.0, 2, C_TEAL.lightened(0.2), "number", Color(0.02, 0.02, 0.06, 0.7))
 	var lt: Dictionary = pm.lifetime()
-	_text("局數 %d   勝場 %d   擊倒 %d   融合 %d   進化 %d" % [
+	_text_right_mid("局數 %d　勝場 %d　擊倒 %d　融合 %d　進化 %d" % [
 		int(lt.get("runs", 0)), int(lt.get("victories", 0)), int(lt.get("kills", 0)),
 		int(lt.get("fusions", 0)), int(lt.get("evolutions", 0)),
-	], Vector2(x + 350, y + 28), 1, C_MUTED)
+	], panel_r.end.x - 16.0, y + 39.0, 1, C_MUTED, "label", Color(0, 0, 0, 0.5))
 	# banked currencies row
 	var cx: float = x
-	var cy: float = y + 50.0
 	for cid in Data.CURRENCY_IDS:
 		var col: Color = Data.currency_color(str(cid))
-		_draw_currency_icon(Vector2(cx + 6, cy + 5), 5.5, col)
-		_text(Data.currency_name(str(cid)) + " " + str(pm.currency(str(cid))), Vector2(cx + 18, cy), 2, col.lightened(0.28), 0, Color(0, 0, 0, 0.6))
+		_draw_currency_icon(Vector2(cx + 8.0, y + 65.0), 5.5, col)
+		_text_left_mid(Data.currency_name(str(cid)) + " " + str(pm.currency(str(cid))), cx + 20.0, y + 65.0, 2, col.lightened(0.28), "number", Color(0, 0, 0, 0.6))
 		cx += 178.0
-	_text("累計金幣 %d   強化等級 %d" % [int(lt.get("gold_collected", 0)), int(pm.total_meta_levels())], Vector2(x, y + 77), 1, C_MUTED)
-	_text("碎片於結算時入帳 ／ 未花費金幣轉化為乙太", Vector2(800, y + 90), 1, C_DIM, 2)
+	_text_left_mid("累計金幣 %d　強化等級 %d" % [int(lt.get("gold_collected", 0)), int(pm.total_meta_levels())], x, y + 88.0, 1, C_MUTED, "label", Color(0, 0, 0, 0.5))
+	_text_right_mid("碎片於結算時入帳 ／ 未花費金幣轉化為乙太", panel_r.end.x - 16.0, y + 88.0, 1, C_DIM, "label", Color(0, 0, 0, 0.5))
 	# --- workshop button (right) ---
 	var r: Rect2 = _workshop_button_rect()
 	var hover: bool = r.has_point(mouse)
 	if hover:
 		_cut_rect(Rect2(r.position.x - 3, r.position.y - 3, r.size.x + 6, r.size.y + 6), 6.0, _fade(C_GOLD, 0.32 + 0.12 * sin(_t * 5.0)))
 	_panel(r, C_GOLD_HI if hover else C_GOLD, Color("#141633") if hover else C_PANEL, 5.0, C_GOLD)
-	_draw_small_diamond(Vector2(r.position.x + 22, r.position.y + 22), 8.0, C_GOLD)
-	_draw_small_diamond(Vector2(r.position.x + 22, r.position.y + 22), 3.4, C_PANEL)
-	_text("鍛造工坊", Vector2(r.position.x + 40, r.position.y + 10), 2, C_GOLD_HI if hover else C_GOLD, 0, Color(0.02, 0.02, 0.06, 0.8))
-	_text("[T] 開啟 ／ 永久守夜者強化", Vector2(r.position.x + 40, r.position.y + 33), 1, C_TEXT if hover else C_MUTED)
-	_text("花費 餘燼、寒霜、虛空、乙太", Vector2(r.position.x + 40, r.position.y + 53), 1, C_TEAL.lightened(0.15))
+	_draw_small_diamond(Vector2(r.position.x + 22.0, r.position.y + 22.0), 8.0, C_GOLD)
+	_draw_small_diamond(Vector2(r.position.x + 22.0, r.position.y + 22.0), 3.4, C_PANEL)
+	_text_left_mid("鍛造工坊", r.position.x + 40.0, r.position.y + 22.0, 2, C_GOLD_HI if hover else C_GOLD, "heading", Color(0.02, 0.02, 0.06, 0.8))
+	_text_left_mid("開啟 ／ 永久守夜者強化", r.position.x + 40.0, r.position.y + 43.0, 1, C_TEXT if hover else C_MUTED, "label", Color(0, 0, 0, 0.5))
+	_text_left_mid("花費 餘燼、寒霜、虛空、乙太", r.position.x + 40.0, r.position.y + 61.0, 1, C_TEAL.lightened(0.15), "label", Color(0, 0, 0, 0.5))
 	var next_hint: Dictionary = pm.next_meta_hint()
 	if not next_hint.is_empty() and str(next_hint.get("name", "")) != "":
 		var hint_col: Color = C_LIME if bool(next_hint.get("affordable", false)) else C_DIM
 		var hint_txt: String = "%s 等級 %d" % [str(next_hint.name), int(next_hint.next_level)]
 		if bool(next_hint.get("affordable", false)):
 			hint_txt += "  可立即鍛造！"
-		_text("下一個：" + hint_txt, Vector2(r.position.x + 40, r.position.y + 74), 1, hint_col)
+		_text_left_mid(_draft_ellipsis("下一個：" + hint_txt, r.size.x - 56.0, 1), r.position.x + 40.0, r.position.y + 82.0, 1, hint_col, "label", Color(0, 0, 0, 0.5))
 	else:
-		_text("所有鍛造強化皆已滿級", Vector2(r.position.x + 40, r.position.y + 74), 1, C_GOLD_HI)
+		_text_left_mid("所有鍛造強化皆已滿級", r.position.x + 40.0, r.position.y + 82.0, 1, C_GOLD_HI, "label", Color(0, 0, 0, 0.5))
 
 
 func _reroll_subtitle(um) -> String:
@@ -2110,50 +2259,215 @@ func _reroll_subtitle(um) -> String:
 	return "金幣 %d" % int(um.reroll_cost())
 
 
-func _draw_draft_card(index: int, card: Dictionary) -> void:
+func _draft_ellipsis(text: String, max_width: float, scale: int = 1) -> String:
+	if PF.text_width(text, scale) <= int(round(max_width)):
+		return text
+	var out: String = text
+	while out.length() > 1 and PF.text_width(out + "…", scale) > int(round(max_width)):
+		out = out.substr(0, out.length() - 1)
+	return out + "…"
+
+
+## Deep navy double-gold frame with corner brackets and border studs (strictly inside r).
+func _draft_ornate_frame(r: Rect2, border: Color, accent: Color, alpha: float = 1.0) -> void:
+	_cut_rect(Rect2(r.position.x + 5.0, r.position.y + 7.0, r.size.x, r.size.y), 12.0, Color(0.0, 0.0, 0.0, 0.42 * alpha))
+	UiSkin.draw_panel(self, r, border, accent, alpha, "", 10.0)
+	var gold_hi: Color = _fade(C_GOLD_HI, 0.78 * alpha)
+	var gold_lo: Color = _fade(C_GOLD, 0.42 * alpha)
+	# Slim inner rules kept clear of UiSkin's tiny corner stars.
+	draw_line(Vector2(r.position.x + 46.0, r.position.y + 5.0), Vector2(r.end.x - 46.0, r.position.y + 5.0), gold_lo, 1.0, true)
+	draw_line(Vector2(r.position.x + 46.0, r.end.y - 5.0), Vector2(r.end.x - 46.0, r.end.y - 5.0), gold_lo, 1.0, true)
+	draw_line(Vector2(r.position.x + 5.0, r.position.y + 46.0), Vector2(r.position.x + 5.0, r.end.y - 46.0), gold_lo, 1.0, true)
+	draw_line(Vector2(r.end.x - 5.0, r.position.y + 46.0), Vector2(r.end.x - 5.0, r.end.y - 46.0), gold_lo, 1.0, true)
+	# Corner brackets + rivets.
+	var corners: Array = [
+		[r.position + Vector2(15.0, 15.0), Vector2(1.0, 1.0)],
+		[Vector2(r.end.x - 15.0, r.position.y + 15.0), Vector2(-1.0, 1.0)],
+		[Vector2(r.position.x + 15.0, r.end.y - 15.0), Vector2(1.0, -1.0)],
+		[Vector2(r.end.x - 15.0, r.end.y - 15.0), Vector2(-1.0, -1.0)],
+	]
+	for c in corners:
+		var cp: Vector2 = c[0]
+		var cd: Vector2 = c[1]
+		draw_line(cp, cp + Vector2(cd.x * 26.0, 0.0), gold_hi, 1.6, true)
+		draw_line(cp, cp + Vector2(0.0, cd.y * 26.0), gold_hi, 1.6, true)
+		_draw_small_diamond(cp + Vector2(cd.x * 6.0, cd.y * 6.0), 2.8, gold_hi)
+	# Top / bottom centre diamonds with short wing rules.
+	var top_c := Vector2(r.position.x + r.size.x * 0.5, r.position.y)
+	var bot_c := Vector2(r.position.x + r.size.x * 0.5, r.end.y)
+	_draw_small_diamond(top_c, 4.2, gold_hi)
+	_draw_small_diamond(bot_c, 4.2, gold_hi)
+	draw_line(top_c + Vector2(-40.0, 0.0), top_c + Vector2(-8.0, 0.0), gold_lo, 1.2, true)
+	draw_line(top_c + Vector2(8.0, 0.0), top_c + Vector2(40.0, 0.0), gold_lo, 1.2, true)
+	draw_line(bot_c + Vector2(-40.0, 0.0), bot_c + Vector2(-8.0, 0.0), gold_lo, 1.2, true)
+	draw_line(bot_c + Vector2(8.0, 0.0), bot_c + Vector2(40.0, 0.0), gold_lo, 1.2, true)
+
+
+func _draft_portrait_tex() -> Texture2D:
+	if not _draft_portrait_checked:
+		_draft_portrait_checked = true
+		var path: String = "res://assets/characters/demon_girl/parts/views/aim_0/body_texture.png"
+		if ResourceLoader.exists(path):
+			_draft_portrait_ref = load(path) as Texture2D
+	return _draft_portrait_ref
+
+
+func _draw_draft_roster_slot(r: Rect2, kind: String, id: String, col: Color, level: int, filled: bool) -> void:
+	_cut_rect(r, 4.0, Color(0.022, 0.029, 0.075, 0.96))
+	UiSkin.draw_round(self, r, Color(0, 0, 0, 0), 4.0, _fade(col.lightened(0.12), 0.70) if filled else _fade(C_BORDER, 0.42), 1.2 if filled else 1.0)
+	if filled:
+		DraftArt.draw_emblem(self, kind, id, r.get_center() + Vector2(0.0, -1.0), 11.5, col)
+		var badge := Rect2(r.end.x - 15.0, r.end.y - 14.0, 13.0, 13.0)
+		_cut_rect(badge, 2.5, Color(0.012, 0.018, 0.05, 0.92))
+		_text_box(badge, str(level), 1, C_GOLD_HI, 1, "number", Color(0, 0, 0, 0.5))
+	else:
+		_draw_small_diamond(r.get_center(), 4.5, _fade(C_BORDER, 0.24))
+
+
+func _draw_draft_roster(um, ch, r: Rect2) -> void:
+	_cut_rect(r, 7.0, Color(0.024, 0.031, 0.083, 0.86))
+	UiSkin.draw_round(self, r, Color(0, 0, 0, 0), 7.0, _fade(C_GOLD, 0.34), 1.0)
+	var char_col: Color = ch.color if ch != null else C_PURPLE
+	# Character portrait frame: VESPER uses the existing character art; other wardens get a class crest.
+	var pr := Rect2(r.position.x + 12.0, r.position.y + 10.0, 88.0, 88.0)
+	_cut_rect(pr, 6.0, Color(0.035, 0.045, 0.115, 0.98))
+	var p_center: Vector2 = pr.get_center()
+	if ch != null and str(ch.model_id) == "vesper":
+		var tex: Texture2D = _draft_portrait_tex()
+		if tex != null:
+			draw_texture_rect_region(tex, pr.grow(-2.0), Rect2(155.0, 35.0, 190.0, 190.0))
+		else:
+			_draw_small_diamond(p_center, 28.0, _fade(char_col, 0.88))
+			_draw_small_diamond(p_center, 18.0, Color("#0b1026"))
+			_draw_small_diamond(p_center, 9.0, char_col.lightened(0.3))
+	else:
+		_draw_small_diamond(p_center, 31.0, _fade(char_col.darkened(0.25), 0.95))
+		_draw_small_diamond(p_center, 22.0, Color("#0b1026"))
+		var start_id: String = str(ch.starting_ball_id) if ch != null else "serrated"
+		var bdef: BallDefinition = Data.ball(start_id)
+		if bdef != null:
+			DraftArt.draw_emblem(self, "special", start_id, p_center, 15.0, bdef.color)
+	UiSkin.draw_round(self, pr, Color(0, 0, 0, 0), 6.0, _fade(char_col.lightened(0.18), 0.9), 1.6)
+	UiSkin.draw_round(self, pr.grow(-3.0), Color(0, 0, 0, 0), 4.0, _fade(C_GOLD_HI, 0.32), 1.0)
+	# Character name / tagline / level.
+	var name_x: float = r.position.x + 112.0
+	var cname: String = str(ch.display_name) if ch != null else "WARDEN"
+	var cscale: int = 3 if PF.text_width(cname, 3) <= 164 else 2
+	_text_box(Rect2(name_x, r.position.y + 11.0, 174.0, 30.0), cname, cscale, char_col.lightened(0.32), 0, "heading", Color(0.01, 0.01, 0.05, 0.88), true)
+	if ch != null:
+		_text_left_mid(str(ch.tagline), name_x, r.position.y + 54.0, 1, C_GOLD_HI, "label", Color(0, 0, 0, 0.55))
+	_draw_small_diamond(Vector2(name_x + 4.0, r.position.y + 78.0), 3.0, _fade(C_TEAL, 0.88))
+	_text_left_mid("等級 %02d" % maxi(1, int(um.level)), name_x + 13.0, r.position.y + 78.0, 1, C_TEAL.lightened(0.2), "label", Color(0, 0, 0, 0.55))
+	# Inventory: 4 special ball slots + 4 passive relic slots.
+	var slots_x: float = r.position.x + 356.0
+	var row_y: Array = [r.position.y + 12.0, r.position.y + 56.0]
+	_text_left_mid("特殊球", r.position.x + 300.0, r.position.y + 31.0, 1, C_MUTED, "label", Color(0, 0, 0, 0.5))
+	_text_left_mid("遺物", r.position.x + 300.0, r.position.y + 75.0, 1, C_MUTED, "label", Color(0, 0, 0, 0.5))
+	var specials: Array = []
+	if combat != null and combat.ball_pool != null:
+		specials = combat.ball_pool.special_slots
+	var passives: Array = um.passive_slots if um != null else []
+	var rows_data: Array = [[], []]
+	for i in 4:
+		var row_s: Array = []
+		if i < specials.size():
+			var inst = specials[i].get("instance", null)
+			if inst != null and inst.definition != null:
+				row_s = [str(inst.definition.id), inst.definition.color, int(inst.level)]
+		rows_data[0].append(row_s)
+		var row_p: Array = []
+		if i < passives.size():
+			var pinst = passives[i]
+			if pinst != null and pinst.definition != null:
+				row_p = [str(pinst.definition.id), pinst.definition.color, int(pinst.level)]
+		rows_data[1].append(row_p)
+	for row_i in 2:
+		for i in 4:
+			var sr := Rect2(slots_x + float(i) * 44.0, float(row_y[row_i]), 38.0, 38.0)
+			var info: Array = rows_data[row_i][i]
+			var has_item: bool = info.size() > 0
+			var sid: String = str(info[0]) if has_item else ""
+			var scol: Color = info[1] if has_item else C_BORDER
+			var slv: int = int(info[2]) if has_item else 1
+			_draw_draft_roster_slot(sr, "special" if row_i == 0 else "passive", sid, scol, slv, has_item)
+	# Gold counter on the right of the roster strip.
+	draw_line(Vector2(r.position.x + 544.0, r.position.y + 14.0), Vector2(r.position.x + 544.0, r.end.y - 14.0), _fade(C_BORDER, 0.4), 1.0, true)
+	_draw_currency_icon(Vector2(r.position.x + 570.0, r.position.y + 54.0), 11.0, C_GOLD_HI)
+	_text_left_mid(str(int(um.gold)), r.position.x + 590.0, r.position.y + 42.0, 3, C_GOLD_HI, "number", Color(0, 0, 0, 0.65))
+	_text_left_mid("金幣", r.position.x + 592.0, r.position.y + 69.0, 1, C_MUTED, "label", Color(0, 0, 0, 0.55))
+
+
+func _draw_draft_medallion(center: Vector2, radius: float, card: Dictionary, col: Color) -> void:
+	_ui_disc(center, radius + 8.0, _fade(col, 0.07))
+	_ui_disc(center, radius + 2.0, Color(0.018, 0.024, 0.066, 0.98))
+	_ui_disc(center, radius - 3.0, Color(0.044, 0.056, 0.138, 0.98))
+	_ui_disc(center + Vector2(-radius * 0.18, -radius * 0.2), radius * 0.55, _fade(col, 0.08))
+	draw_arc(center, radius, 0.0, TAU, 56, _fade(col, 0.9), maxf(2.0, radius * 0.045), true)
+	draw_arc(center, radius - 6.0, 0.0, TAU, 56, _fade(col, 0.28), 1.0, true)
+	for ang in [0.0, PI * 0.5, PI, PI * 1.5]:
+		_draw_small_diamond(center + Vector2(cos(ang), sin(ang)) * radius, maxf(2.4, radius * 0.075), _fade(C_GOLD_HI, 0.92))
+	DraftArt.draw_emblem(self, str(card.get("kind", "")), str(card.get("id", "")), center, radius * 0.68, col)
+
+
+func _draw_draft_card(index: int, card: Dictionary, focused: bool, hovered: bool) -> void:
 	var r: Rect2 = _draft_card_rect(index)
 	var col: Color = card.get("color", C_PURPLE)
-	var hover: bool = r.has_point(get_local_mouse_position())
-	var border: Color = (C_RED.lightened(0.15) if _banish_mode else col) if hover else C_BORDER_HI
-	if hover:
-		_cut_rect(Rect2(r.position.x - 4, r.position.y - 4, r.size.x + 8, r.size.y + 8), 8.0, _fade(C_RED if _banish_mode else col, 0.34 + 0.12 * sin(_t * 6.0)))
-	_panel(r, border, Color("#10142f"), 7.0, col)
-	_cut_rect(Rect2(r.position.x + 12, r.position.y + 5, r.size.x - 24, 2), 1.0, C_RED if _banish_mode else col)
-	var x: float = r.position.x + 20.0
-	var y: float = r.position.y
-	# category chip + index
-	var tag: String = str(card.tag)
-	_cut_rect(Rect2(x, y + 15, float(PF.text_width(tag, 1)) + 14, 18), 2.0, _fade(col.darkened(0.55), 0.95))
-	_text(tag, Vector2(x + 7, y + 19), 1, col.lightened(0.38))
-	_text("[%d]" % (index + 1), Vector2(r.position.x + r.size.x - 18, y + 14), 2, col.lightened(0.3), 2, Color(0, 0, 0, 0.65))
-	# name + tagline
-	var nm: String = str(card.name)
-	var name_scale: int = 3
-	if PF.text_width(nm, 3) > int(r.size.x - 40):
-		name_scale = 2
-	_text(nm, Vector2(x, y + 42), name_scale, col.lightened(0.34), 0, Color(0.01, 0.01, 0.04, 0.88), true)
-	_text(str(card.tagline), Vector2(x, y + 70), 1, C_GOLD_HI)
-	draw_rect(Rect2(x, y + 84, r.size.x - 40, 1), _fade(C_BORDER, 0.85))
-	# orb / relic emblem + level arrow label
-	if str(card.kind) == "special":
-		_draw_orb_icon(Vector2(x, y + 96), 3.0, col)
+	var is_new: bool = bool(card.get("is_new", false))
+	var active: bool = focused or hovered
+	var banish: bool = _banish_mode
+	var border: Color = C_BORDER_HI
+	var accent: Color = col
+	if banish:
+		accent = C_RED
+		border = C_RED.lightened(0.22) if active else C_RED
 	else:
-		_draw_small_diamond(Vector2(x + 14, y + 110), 13.0, col.darkened(0.2))
-		_draw_small_diamond(Vector2(x + 14, y + 110), 9.0, Color("#10142f"))
-		_draw_small_diamond(Vector2(x + 14, y + 110), 5.0, col.lightened(0.32))
-	_text(str(card.level_label), Vector2(x + 44, y + 100), 2, C_TEAL.lightened(0.22), 0, Color(0, 0, 0, 0.65))
-	_text("特殊球" if str(card.kind) == "special" else "被動遺物", Vector2(x + 44, y + 121), 1, C_DIM)
-	draw_rect(Rect2(x, y + 142, r.size.x - 40, 1), _fade(C_BORDER, 0.65))
-	# Explicit numeric next-level effect text
-	_text("目標等級效果", Vector2(x, y + 152), 1, C_MUTED)
-	var lines: Array = _wrap_px(str(card.text), 316.0, 2)
-	var py: float = y + 169.0
-	for ln in lines:
-		_text(str(ln), Vector2(x, py), 2, C_TEXT.darkened(0.04), 0, Color(0, 0, 0, 0.55))
-		py += float(PF.line_height(2))
-	# footer
-	var foot_txt: String = "點擊或按 [%d] 移除" % (index + 1) if _banish_mode else "點擊或按 [%d] 選擇" % (index + 1)
-	_text(foot_txt, Vector2(r.position.x + r.size.x * 0.5, y + r.size.y - 24), 1, C_RED.lightened(0.22) if _banish_mode else col.lightened(0.28), 1, Color(0, 0, 0, 0.6))
+		if hovered:
+			border = C_GOLD_HI
+		elif focused:
+			border = col.lightened(0.28)
+	if active:
+		var gcol: Color = C_RED if banish else col
+		var ga: float = (0.26 + 0.08 * sin(_t * 6.0)) if hovered else 0.14
+		_cut_rect(Rect2(r.position.x - 4.0, r.position.y - 4.0, r.size.x + 8.0, r.size.y + 8.0), 11.0, _fade(gcol, ga))
+	_panel(r, border, Color("#0b0f26"), 7.0, accent, 1.0)
+	_cut_rect(Rect2(r.position.x + 16.0, r.position.y + 5.0, r.size.x - 32.0, 2.0), 1.0, _fade(accent, 0.95))
+	# Item-kind badge (no keyboard hotkey text).
+	var kind_txt: String = "特殊球" if str(card.get("kind", "special")) == "special" else "遺物"
+	var ib_w: float = float(PF.text_width(kind_txt, 1)) + 16.0
+	var ib := Rect2(r.position.x + 12.0, r.position.y + 12.0, ib_w, 24.0)
+	_cut_rect(ib, 4.0, Color(0.025, 0.034, 0.09, 0.94))
+	UiSkin.draw_round(self, ib, Color(0, 0, 0, 0), 4.0, _fade(accent if active else C_BORDER, 0.78 if active else 0.55), 1.0)
+	_text_box(ib, kind_txt, 1, C_GOLD_HI if active else C_TEXT, 1, "label", Color(0, 0, 0, 0.6))
+	# Status ribbon: NEW! or level transition.
+	var target_level: int = maxi(1, int(card.get("target_level", 1)))
+	var rib_txt: String = "NEW!" if is_new else "Lv %d→%d" % [maxi(0, target_level - 1), target_level]
+	var rib_w: float = float(PF.text_width(rib_txt, 1)) + 18.0
+	var rb := Rect2(r.end.x - 12.0 - rib_w, r.position.y + 12.0, rib_w, 24.0)
+	var rib_col: Color = C_GOLD_HI if is_new else col.lightened(0.25)
+	_cut_rect(rb, 4.0, _fade(col, 0.32) if is_new else Color(0.028, 0.036, 0.092, 0.92))
+	UiSkin.draw_round(self, rb, Color(0, 0, 0, 0), 4.0, _fade(rib_col, 0.85), 1.0)
+	_text_box(rb, rib_txt, 1, Color("#fff3c4") if is_new else col.lightened(0.36), 1, "number" if not is_new else "label", Color(0, 0, 0, 0.6))
+	# Big centred emblem.
+	_draw_draft_medallion(Vector2(r.position.x + r.size.x * 0.5, r.position.y + 103.0), 44.0, card, col)
+	# Name.
+	var nm: String = str(card.get("name", "?"))
+	var ns: int = 3 if PF.text_width(nm, 3) <= int(r.size.x - 30.0) else 2
+	_text_box(Rect2(r.position.x + 8.0, r.position.y + 157.0, r.size.x - 16.0, 32.0), nm, ns, col.lightened(0.42), 1, "heading", Color(0.01, 0.01, 0.05, 0.88), true)
+	# Short tagline (max two centred lines).
+	var tag: String = str(card.get("tagline", ""))
+	var max_tw: float = r.size.x - 30.0
+	var tlines: Array = _wrap_px(tag, max_tw, 1)
+	if tlines.size() > 2:
+		tlines = tlines.slice(0, 2)
+		tlines[1] = _draft_ellipsis(str(tlines[1]), max_tw, 1)
+	var ty: float = r.position.y + 196.0
+	for li in tlines.size():
+		_text_box(Rect2(r.position.x + 10.0, ty + float(li) * 17.0, r.size.x - 20.0, 17.0), str(tlines[li]), 1, C_MUTED, 1, "body", Color(0, 0, 0, 0.55))
+	# Footer divider + action cue.
+	draw_line(Vector2(r.position.x + 18.0, r.position.y + 246.0), Vector2(r.end.x - 18.0, r.position.y + 246.0), _fade(C_BORDER, 0.45), 1.0, true)
+	var prompt: String = "點擊永久移除" if banish else "點擊選擇"
+	var pcol: Color = C_RED.lightened(0.24) if banish else (col.lightened(0.34) if active else C_DIM)
+	_text_box(Rect2(r.position.x + 10.0, r.position.y + 252.0, r.size.x - 20.0, 18.0), prompt, 1, pcol, 1, "label", Color(0, 0, 0, 0.6))
 
 
 func _draft_button(r: Rect2, title: String, sub: String, enabled: bool, hover: bool, col: Color) -> void:
@@ -2177,47 +2491,216 @@ func _draft_button(r: Rect2, title: String, sub: String, enabled: bool, hover: b
 		scol = C_GOLD_HI.darkened(0.08)
 	elif state == "hover":
 		tcol = C_GOLD_HI
-	var compact: bool = r.size.y < 40.0
-	var title_y: float = r.position.y + (3.0 if compact else 5.0)
-	var sub_y: float = r.position.y + (21.0 if compact else 24.0)
-	_text(title, Vector2(r.position.x + r.size.x * 0.5, title_y), 2, tcol, 1, Color(0, 0, 0, 0.65))
-	_text(sub, Vector2(r.position.x + r.size.x * 0.5, sub_y), 1, scol, 1, Color(0, 0, 0, 0.55))
+	if sub == "":
+		_text_box(Rect2(r.position.x + 6.0, r.position.y + 2.0, r.size.x - 12.0, r.size.y - 4.0), title, 2, tcol, 1, "heading", Color(0, 0, 0, 0.68))
+	else:
+		var title_h: float = clampf(r.size.y * 0.52, 18.0, 23.0)
+		_text_box(Rect2(r.position.x + 6.0, r.position.y + 1.0, r.size.x - 12.0, title_h), title, 2, tcol, 1, "heading", Color(0, 0, 0, 0.68))
+		var sub_y: float = r.position.y + 1.0 + title_h
+		_text_box(Rect2(r.position.x + 6.0, sub_y, r.size.x - 12.0, maxf(13.0, r.end.y - sub_y - 1.0)), sub, 1, scol, 1, "label", Color(0, 0, 0, 0.55))
+
+
+func _draft_reroll_sub(um) -> String:
+	if int(um.rerolls_free_left) > 0:
+		var next_cost: int = int(Data.REROLL_BASE_COST) + int(Data.REROLL_COST_STEP) * int(um.rerolls_paid)
+		return "免費 x%d  ·  之後 %d 金幣" % [int(um.rerolls_free_left), next_cost]
+	var cost: int = int(um.reroll_cost())
+	if int(um.gold) >= cost:
+		return "花費 %d 金幣" % cost
+	return "金幣不足  ·  需要 %d" % cost
+
+
+func _draw_draft_chip(r: Rect2, title: String, enabled: bool, active: bool, hover: bool) -> void:
+	var state: String = "normal"
+	if not enabled:
+		state = "disabled"
+	elif active:
+		state = "pressed"
+	elif hover:
+		state = "hover"
+	UiSkin.draw_gold_button(self, r, state, 1.0)
+	if active:
+		UiSkin.draw_round(self, r.grow(-2.0), Color(0, 0, 0, 0), 5.0, _fade(C_RED, 0.85), 1.3)
+	var tcol: Color = C_DIM if not enabled else (C_RED.lightened(0.3) if active else (C_GOLD_HI if hover else C_TEXT))
+	_text_box(r, title, 2, tcol, 1, "label", Color(0, 0, 0, 0.68))
+
+
+func _draft_big_button(r: Rect2, title: String, sub: String, enabled: bool, hover: bool, col: Color) -> void:
+	var pressed: bool = enabled and hover and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	var state: String = "normal"
+	if not enabled:
+		state = "disabled"
+	elif pressed:
+		state = "pressed"
+	elif hover:
+		state = "hover"
+	if hover and enabled and not pressed:
+		_cut_rect(Rect2(r.position.x - 3.0, r.position.y - 3.0, r.size.x + 6.0, r.size.y + 6.0), 8.0, _fade(col, 0.20 + 0.08 * sin(_t * 6.0)))
+	UiSkin.draw_gold_button(self, r, state, 1.0)
+	var accent_col: Color = col if enabled else C_DIM
+	_cut_rect(Rect2(r.position.x + 12.0, r.position.y + 12.0, 4.0, r.size.y - 24.0), 2.0, _fade(accent_col, 0.82 if enabled else 0.4))
+	_draw_small_diamond(Vector2(r.position.x + 31.0, r.position.y + 20.0), 5.0, _fade(accent_col.lightened(0.25), 0.92 if enabled else 0.45))
+	var tcol: Color = C_DIM if not enabled else (C_GOLD_HI if hover else C_TEXT)
+	var scol: Color = Color(C_DIM.r, C_DIM.g, C_DIM.b, 0.72) if not enabled else (col.lightened(0.32) if hover else col.lightened(0.18))
+	_text_box(Rect2(r.position.x + 6.0, r.position.y + 2.0, r.size.x - 12.0, 32.0), title, 3, tcol, 1, "heading", Color(0, 0, 0, 0.7))
+	_text_box(Rect2(r.position.x + 6.0, r.position.y + 35.0, r.size.x - 12.0, 18.0), sub, 1, scol, 1, "label", Color(0, 0, 0, 0.55))
 
 
 func _draw_draft_buttons(um) -> void:
 	var mouse: Vector2 = get_local_mouse_position()
-	# Reroll
+	# Two large split buttons: skip (left) / reroll (right).
+	var sr: Rect2 = _skip_rect()
+	var skip_sub: String = "+%d 金幣  ·  回復 %d%% 生命" % [int(Data.SKIP_GOLD), int(round(float(Data.SKIP_HEAL_PERCENT) * 100.0))]
+	_draft_big_button(sr, "跳過", skip_sub, true, sr.has_point(mouse), C_GOLD)
 	var can_r: bool = bool(um.can_reroll())
 	var rr: Rect2 = _reroll_rect()
-	_draft_button(rr, "重抽 [R]", _reroll_subtitle(um), can_r, rr.has_point(mouse), C_TEAL)
-	# Banish
+	_draft_big_button(rr, "重抽", _draft_reroll_sub(um), can_r, rr.has_point(mouse), C_TEAL)
+	# Banish toggle chip sits in the header, keeps the full-width bottom clear.
 	var can_b: bool = bool(um.can_banish())
 	var br: Rect2 = _banish_rect()
-	var b_sub: String = "模式開啟：選卡" if _banish_mode else "剩餘 %d 次" % int(um.banishes_left)
-	_draft_button(br, "移除 [B]", b_sub, can_b, br.has_point(mouse) or (_banish_mode and can_b), C_RED if _banish_mode else C_ORANGE)
-	# Skip
-	var sr: Rect2 = _skip_rect()
-	_draft_button(sr, "跳過 [S]", "+%d 金幣  +%d%% 生命" % [int(Data.SKIP_GOLD), int(round(float(Data.SKIP_HEAL_PERCENT) * 100.0))], true, sr.has_point(mouse), C_GOLD)
-	_text("重抽：每局前 2 次免費，之後花費金幣 15 / 30 / 45　　移除：每局 2 次，被移除的項目永不再出現", Vector2(640, 604), 1, C_DIM, 1, Color(0, 0, 0, 0.6))
+	var b_txt: String = "取消移除" if _banish_mode else "移除 ×%d" % int(um.banishes_left)
+	_draw_draft_chip(br, b_txt, can_b, _banish_mode, br.has_point(mouse))
+
+
+func _draw_draft_detail(card: Dictionary, index: int, count: int, r: Rect2) -> void:
+	var col: Color = card.get("color", C_PURPLE)
+	var cx: float = r.position.x + r.size.x * 0.5
+	var kind: String = str(card.get("kind", "special"))
+	var is_new: bool = bool(card.get("is_new", false))
+	var kicker: String
+	if kind == "special":
+		kicker = "新特殊球！" if is_new else "特殊球升級！"
+	else:
+		kicker = "新遺物！" if is_new else "遺物升級！"
+	# Kicker flanked by gold wing rules.
+	var kw: float = float(PF.text_width(kicker, 2))
+	var ky: float = r.position.y + 23.0
+	_text_box(Rect2(cx - 190.0, ky, 380.0, 22.0), kicker, 2, col.lightened(0.34), 1, "heading", Color(0, 0, 0, 0.68), true)
+	var kline_y: float = ky + 11.0
+	draw_line(Vector2(cx - kw * 0.5 - 48.0, kline_y), Vector2(cx - kw * 0.5 - 14.0, kline_y), _fade(col, 0.55), 1.2, true)
+	draw_line(Vector2(cx + kw * 0.5 + 14.0, kline_y), Vector2(cx + kw * 0.5 + 48.0, kline_y), _fade(col, 0.55), 1.2, true)
+	_draw_small_diamond(Vector2(cx - kw * 0.5 - 54.0, kline_y), 2.8, _fade(col, 0.8))
+	_draw_small_diamond(Vector2(cx + kw * 0.5 + 54.0, kline_y), 2.8, _fade(col, 0.8))
+	# Large emblem medallion.
+	_draw_draft_medallion(Vector2(cx, r.position.y + 118.0), 48.0, card, col)
+	# Name.
+	var nm: String = str(card.get("name", "?"))
+	var ns: int = 5 if PF.text_width(nm, 5) <= int(r.size.x - 72.0) else 4
+	_text_box(Rect2(cx - 210.0, r.position.y + 186.0, 420.0, 52.0), nm, ns, Color("#fff0c4"), 1, "heading", Color(0.01, 0.01, 0.05, 0.92), true)
+	# Level pill.
+	var lvl: String = str(card.get("level_label", "")).replace(" > ", "  →  ")
+	if lvl != "":
+		var lw: float = float(PF.text_width(lvl, 2)) + 34.0
+		var lr := Rect2(cx - lw * 0.5, r.position.y + 248.0, lw, 28.0)
+		_cut_rect(lr, 5.0, Color(0.028, 0.038, 0.10, 0.86))
+		UiSkin.draw_round(self, lr, Color(0, 0, 0, 0), 5.0, _fade(col.lightened(0.16), 0.66), 1.0)
+		_text_box(lr, lvl, 2, col.lightened(0.38), 1, "number", Color(0, 0, 0, 0.58))
+	# Tagline.
+	var tag: String = str(card.get("tagline", ""))
+	if tag != "":
+		var tsc: int = 2 if PF.text_width(tag, 2) <= int(r.size.x - 64.0) else 1
+		_text_box(Rect2(r.position.x + 20.0, r.position.y + 280.0, r.size.x - 40.0, 22.0), tag, tsc, C_GOLD_HI, 1, "heading" if tsc >= 2 else "body", Color(0, 0, 0, 0.62))
+	# Divider + effect heading.
+	var div_y: float = r.position.y + 318.0
+	draw_line(Vector2(r.position.x + 56.0, div_y), Vector2(cx - 14.0, div_y), _fade(C_GOLD, 0.44), 1.0, true)
+	draw_line(Vector2(cx + 14.0, div_y), Vector2(r.end.x - 56.0, div_y), _fade(C_GOLD, 0.44), 1.0, true)
+	_draw_small_diamond(Vector2(cx, div_y), 4.0, _fade(C_GOLD_HI, 0.82))
+	_text_box(Rect2(r.position.x + 20.0, r.position.y + 329.0, r.size.x - 40.0, 16.0), "新獲得效果" if is_new else "下一等級效果", 1, C_MUTED, 1, "label", Color(0, 0, 0, 0.55))
+	# Effect description: large serif when it fits, compact body fallback.
+	var body: String = str(card.get("text", "")).replace("->", "→")
+	var body_top: float = r.position.y + 352.0
+	var body_bottom: float = r.position.y + 582.0
+	var max_w: float = r.size.x - 72.0
+	var body_scale: int = 3
+	var lines: Array = _wrap_px(body, max_w, body_scale)
+	var step: float = float(PF.line_height(body_scale)) + 5.0
+	if float(lines.size()) * step - 5.0 > body_bottom - body_top:
+		body_scale = 2
+		lines = _wrap_px(body, max_w, body_scale)
+		step = float(PF.line_height(body_scale)) + 5.0
+	var total_h: float = maxf(0.0, float(lines.size()) * step - 5.0)
+	var y0: float = body_top + maxf(0.0, (body_bottom - body_top - total_h) * 0.5)
+	var bcol: Color = Color("#f3ead7") if body_scale == 3 else C_TEXT
+	for li in lines.size():
+		_text_box(Rect2(cx - 215.0, y0 + float(li) * step, 430.0, step - 5.0), str(lines[li]), body_scale, bcol, 1, "heading" if body_scale >= 3 else "body", Color(0, 0, 0, 0.64))
+	# Footer.
+	var fy: float = r.position.y + 598.0
+	draw_line(Vector2(r.position.x + 42.0, fy), Vector2(r.end.x - 42.0, fy), _fade(C_GOLD, 0.32), 1.0, true)
+	if _banish_mode:
+		_text_box(Rect2(r.position.x + 16.0, r.position.y + 606.0, r.size.x - 32.0, 18.0), "取消移除模式：點擊右上「取消移除」返回", 1, C_RED.lightened(0.28), 1, "label", Color(0, 0, 0, 0.6))
+		_text_box(Rect2(r.position.x + 16.0, r.position.y + 626.0, r.size.x - 32.0, 16.0), "點擊左邊卡牌永久移除（本局不再出現）", 1, C_MUTED, 1, "label", Color(0, 0, 0, 0.55))
+	else:
+		_text_box(Rect2(r.position.x + 16.0, r.position.y + 610.0, r.size.x - 32.0, 18.0), "預覽 %02d / %02d  ·  滑鼠移過卡牌切換詳情" % [index + 1, count], 1, C_MUTED, 1, "label", Color(0, 0, 0, 0.55))
 
 
 func _draw_draft_overlay() -> void:
 	var um = combat.upgrade_manager
 	if um == null:
 		return
-	UiSkin.draw_backdrop(self, Vector2(W, H), 0.90)
-	UiSkin.draw_header_band(self, Rect2(0, 40, W, 98), 0.96, C_PURPLE)
-	draw_rect(Rect2(0, 40, W, 2), _fade(C_GOLD, 0.78))
-	draw_rect(Rect2(0, 137, W, 1), _fade(C_BORDER, 0.85))
-	_text("升級 // 等級 %02d" % int(um.level), Vector2(640, 50), 2, C_TEAL.lightened(0.25), 1, Color(0, 0, 0, 0.7))
-	_text("選擇一項", Vector2(640, 70), 4, C_GOLD_HI, 1, Color(0.02, 0.02, 0.06, 0.9), true)
-	var sub: String = "選擇一張卡牌，新增或強化你的球與遺物"
-	if _banish_mode:
-		sub = "移除模式：選擇一張卡牌，本局剩餘時間內不再出現　[B] 取消"
-	_text(sub, Vector2(640, 110), 1, C_RED.lightened(0.25) if _banish_mode else C_MUTED, 1, Color(0, 0, 0, 0.65))
-	for i in um.draft_options.size():
-		_draw_draft_card(i, um.draft_options[i])
+	UiSkin.draw_backdrop(self, Vector2(W, H), 0.93)
+	var count: int = um.draft_options.size()
+	if count <= 0:
+		return
+	var mouse: Vector2 = get_local_mouse_position()
+	var hovered_i: int = -1
+	for i in count:
+		if _draft_card_rect(i).has_point(mouse):
+			hovered_i = i
+			break
+	if hovered_i >= 0:
+		_draft_focus_index = hovered_i
+	_draft_focus_index = clampi(_draft_focus_index, 0, count - 1)
+	var focus_i: int = _draft_focus_index
+	var card: Dictionary = um.draft_options[focus_i]
+	var focus_col: Color = card.get("color", C_PURPLE)
+	# Soft atmosphere glows behind the two panels.
+	UiSkin.draw_round(self, Rect2(16.0, 12.0, 752.0, 696.0), _fade(C_PURPLE, 0.045), 40.0)
+	UiSkin.draw_round(self, Rect2(752.0, 12.0, 512.0, 696.0), _fade(focus_col, 0.035), 40.0)
+	# ---- Left panel: loadout + cards + two big action buttons -------------------
+	var lr: Rect2 = _draft_left_panel_rect()
+	_draft_ornate_frame(lr, _fade(C_GOLD_HI.darkened(0.12), 0.95), C_PURPLE, 1.0)
+	_text_left_mid("升級 // 等級 %02d" % maxi(1, int(um.level)), lr.position.x + 24.0, lr.position.y + 20.0, 1, C_TEAL.lightened(0.22), "label", Color(0, 0, 0, 0.55))
+	_text_left_mid("選擇一項升級", lr.position.x + 24.0, lr.position.y + 54.0, 4, C_GOLD_HI, "heading", Color(0.01, 0.01, 0.05, 0.9), true)
+	var pts_txt: String = "可選 %d 項" % maxi(1, int(um.pending_level_ups))
+	var tw: float = float(PF.text_box_size("選擇一項升級", 4, "heading").x)
+	var pw: float = float(PF.text_box_size(pts_txt, 1, "label").x) + 22.0
+	var pts_r := Rect2(lr.position.x + 24.0 + tw + 16.0, lr.position.y + 41.0, pw, 26.0)
+	_cut_rect(pts_r, 4.0, _fade(C_TEAL_D, 0.62))
+	UiSkin.draw_round(self, pts_r, Color(0, 0, 0, 0), 4.0, _fade(C_TEAL, 0.58), 1.0)
+	_text_box(pts_r, pts_txt, 1, C_TEAL.lightened(0.28), 1, "label", Color(0, 0, 0, 0.55))
+	# Header divider.
+	draw_line(Vector2(lr.position.x + 24.0, lr.position.y + 80.0), Vector2(lr.end.x - 24.0, lr.position.y + 80.0), _fade(C_GOLD, 0.36), 1.0, true)
+	_draw_small_diamond(Vector2(lr.position.x + lr.size.x * 0.5, lr.position.y + 80.0), 3.5, _fade(C_GOLD_HI, 0.65))
+	# Loadout strip.
+	_draw_draft_roster(um, combat.character, Rect2(lr.position.x + 24.0, lr.position.y + 88.0, lr.size.x - 48.0, 108.0))
+	# Divider between roster and cards.
+	draw_line(Vector2(lr.position.x + 24.0, lr.position.y + 206.0), Vector2(lr.end.x - 24.0, lr.position.y + 206.0), _fade(C_GOLD, 0.28), 1.0, true)
+	_draw_small_diamond(Vector2(lr.position.x + lr.size.x * 0.5, lr.position.y + 206.0), 3.2, _fade(C_GOLD_HI, 0.55))
+	# Cards.
+	for i in count:
+		_draw_draft_card(i, um.draft_options[i], i == focus_i, i == hovered_i)
+	# Buttons + rules.
 	_draw_draft_buttons(um)
+	var hint1: String
+	var hint_col: Color
+	if _banish_mode:
+		hint1 = "移除模式：點選一張卡牌永久移除（本局不再出現） · 點擊右上「取消移除」返回"
+		hint_col = C_RED.lightened(0.26)
+	else:
+		hint1 = "點擊卡牌選擇 · 滑鼠移過卡牌預覽詳情"
+		hint_col = C_MUTED
+	_text_box(Rect2(lr.position.x + 10.0, lr.position.y + 598.0, lr.size.x - 20.0, 20.0), hint1, 1, hint_col, 1, "label", Color(0, 0, 0, 0.6))
+	var hint2: String = "重抽：每局首 %d 次免費，之後 %d / %d / %d 金幣  ·  移除：每局 %d 次" % [
+		int(Data.REROLL_FREE_COUNT), int(Data.REROLL_BASE_COST),
+		int(Data.REROLL_BASE_COST + Data.REROLL_COST_STEP),
+		int(Data.REROLL_BASE_COST + Data.REROLL_COST_STEP * 2),
+		int(Data.BANISH_COUNT),
+	]
+	_text_box(Rect2(lr.position.x + 10.0, lr.position.y + 619.0, lr.size.x - 20.0, 18.0), hint2, 1, C_DIM, 1, "label", Color(0, 0, 0, 0.55))
+	# ---- Right panel: focused upgrade detail -----------------------------------
+	var dr: Rect2 = _draft_right_panel_rect()
+	_draft_ornate_frame(dr, _fade(C_GOLD_HI.darkened(0.12), 0.95), focus_col, 1.0)
+	_draw_draft_detail(card, focus_i, count, dr)
 
 
 # ---------------------------------------------------------------------------
@@ -2230,29 +2713,29 @@ func _draw_reactor_overlay() -> void:
 	UiSkin.draw_backdrop(self, Vector2(W, H), 0.92)
 	UiSkin.draw_header_band(self, Rect2(0, 0, W, 104), 0.97, C_PURPLE)
 	draw_rect(Rect2(0, 102, W, 2), _fade(C_PURPLE, 0.8))
-	_text("融合反應爐", Vector2(640, 16), 4, C_GOLD_HI, 1, Color(0.02, 0.02, 0.06, 0.9), true)
-	_text("融合兩顆 Lv3 球 ／ 將 Lv3 融合球進化至巔峰 ／ 分裂返還兩顆 Lv3 材料球", Vector2(640, 50), 1, C_TEAL.lightened(0.15), 1, Color(0, 0, 0, 0.65))
-	_text("融合 %02d　分裂 %02d　進化 %02d" % [int(fm.fusions_done), int(fm.fissions_done), int(fm.evolutions_done)], Vector2(54, 87), 1, C_MUTED, 0, Color(0, 0, 0, 0.6))
+	_text_center("融合反應爐", Vector2(640.0, 31.0), 4, C_GOLD_HI, "heading", Color(0.02, 0.02, 0.06, 0.9), true)
+	_text_center("融合兩顆 Lv3 球 ／ 將 Lv3 融合球進化至巔峰 ／ 分裂返還兩顆 Lv3 材料球", Vector2(640.0, 64.0), 1, C_TEAL.lightened(0.15), "label", Color(0, 0, 0, 0.65))
+	_text_left_mid("融合 %02d　分裂 %02d　進化 %02d" % [int(fm.fusions_done), int(fm.fissions_done), int(fm.evolutions_done)], 54.0, 88.0, 1, C_MUTED, "label", Color(0, 0, 0, 0.6))
 	if _reactor_message != "" and _reactor_message_t > 0.0:
 		var ma: float = clampf(_reactor_message_t / 0.5, 0.0, 1.0)
-		_text(_reactor_message, Vector2(1226, 82), 2, _fade(C_GOLD_HI, ma), 2, Color(0, 0, 0, 0.65))
+		_text_right_mid(_reactor_message, 1228.0, 88.0, 2, _fade(C_GOLD_HI, ma), "label", Color(0, 0, 0, 0.65))
 	else:
-		_text("巔峰加成：傷害 x1.30　球速 x1.08　裝填 x0.85　效果 +25%", Vector2(1226, 87), 1, C_DIM, 2, Color(0, 0, 0, 0.6))
+		_text_right_mid("巔峰加成：傷害 x1.30　球速 x1.08　裝填 x0.85　效果 +25%", 1228.0, 88.0, 1, C_DIM, "label", Color(0, 0, 0, 0.6))
 	var flash_border: Color = C_BORDER_HI if _reactor_flash > 0.0 else C_BORDER
 	_panel(Rect2(46, 108, 420, 492), flash_border, Color("#0d122b"), 6.0, C_PURPLE, 1.0)
-	_text("鍛造球槽", Vector2(62, 118), 1, C_MUTED)
-	_text("點擊球槽以選取", Vector2(450, 118), 1, C_DIM, 2)
+	_text_left_mid("鍛造球槽", 62.0, 128.0, 1, C_MUTED, "label", Color(0, 0, 0, 0.5))
+	_text_right_mid("點擊球槽以選取", 450.0, 128.0, 1, C_DIM, "label", Color(0, 0, 0, 0.5))
 	_draw_reactor_slots(fm)
 	_panel(Rect2(486, 108, 748, 468), flash_border, Color("#0d122b"), 6.0, C_GOLD, 1.0)
-	_text("融合配方 ／ 共 6 種", Vector2(500, 116), 1, C_MUTED)
+	_text_left_mid("融合配方 ／ 共 6 種", 500.0, 128.0, 1, C_MUTED, "label", Color(0, 0, 0, 0.5))
 	_draw_reactor_recipes(fm)
 	var mouse: Vector2 = get_local_mouse_position()
 	var can_evo: bool = int(fm.first_evolvable()) >= 0
 	var can_fis: bool = int(fm.first_fissionable()) >= 0
-	_draft_button(_reactor_evolve_rect(), "進化 [E]", "就緒" if can_evo else "需要 Lv3 融合球", can_evo, _reactor_evolve_rect().has_point(mouse), C_TEAL)
-	_draft_button(_reactor_fission_rect(), "分裂 [X]", "就緒" if can_fis else "沒有可分裂的融合球", can_fis, _reactor_fission_rect().has_point(mouse), C_ORANGE)
-	_draft_button(_reactor_close_rect(), "關閉 [G]", "返回通道", true, _reactor_close_rect().has_point(mouse), C_GOLD)
-	_text("1-6 融合配方　點擊球槽選取　E 進化　X 分裂　G / ESC 關閉", Vector2(640, 670), 1, C_DIM, 1, Color(0, 0, 0, 0.6))
+	_draft_button(_reactor_evolve_rect(), "進化", "就緒" if can_evo else "需要 Lv3 融合球", can_evo, _reactor_evolve_rect().has_point(mouse), C_TEAL)
+	_draft_button(_reactor_fission_rect(), "分裂", "就緒" if can_fis else "沒有可分裂的融合球", can_fis, _reactor_fission_rect().has_point(mouse), C_ORANGE)
+	_draft_button(_reactor_close_rect(), "關閉", "返回通道", true, _reactor_close_rect().has_point(mouse), C_GOLD)
+	_text_box(Rect2(120.0, 662.0, 1040.0, 18.0), "點擊配方融合　點擊球槽選取　可進化或分裂所選融合球　點擊關閉返回通道", 1, C_DIM, 1, "label", Color(0, 0, 0, 0.6))
 
 
 func _slot_state_label(state_id: String) -> String:
@@ -2289,41 +2772,41 @@ func _draw_reactor_slots(fm) -> void:
 		elif hover or selected:
 			border = C_BORDER_HI
 		_panel(r, border, Color("#10142f"), 5.0, col if not empty else C_BORDER)
-		_text("球槽 %d" % (i + 1), Vector2(r.position.x + 10, r.position.y + 8), 1, C_GOLD_HI if selected else C_MUTED)
+		_text_left_mid("球槽 %d" % (i + 1), r.position.x + 16.0, r.position.y + 16.0, 1, C_GOLD_HI if selected else C_MUTED, "label", Color(0, 0, 0, 0.5))
 		if selected:
-			_text("已選取", Vector2(r.position.x + r.size.x - 10, r.position.y + 8), 1, C_GOLD_HI, 2)
+			_text_right_mid("已選取", r.end.x - 16.0, r.position.y + 16.0, 1, C_GOLD_HI, "label", Color(0, 0, 0, 0.5))
 		if empty:
-			_text("空置", Vector2(r.position.x + r.size.x * 0.5, r.position.y + 74), 2, C_DIM, 1)
-			_text("尚未裝備球", Vector2(r.position.x + r.size.x * 0.5, r.position.y + 98), 1, C_DIM, 1)
+			_text_box(Rect2(r.position.x, r.position.y + 70.0, r.size.x, 22.0), "空置", 2, C_DIM, 1, "heading", Color(0, 0, 0, 0.5))
+			_text_box(Rect2(r.position.x, r.position.y + 97.0, r.size.x, 16.0), "尚未裝備球", 1, C_DIM, 1, "label", Color(0, 0, 0, 0.5))
 			continue
 		var def = inst.definition
 		var ox: float = r.position.x + 14.0
 		var oy: float = r.position.y + 22.0
 		_draw_orb_icon(Vector2(ox, oy), 3.2, def.color, false)
-		_text("融合球" if def.is_fusion else "基礎球", Vector2(ox + 38, oy + 2), 1, C_PURPLE.lightened(0.3) if def.is_fusion else C_MUTED)
+		_text_left_mid("融合球" if def.is_fusion else "基礎球", ox + 38.0, oy + 9.0, 1, C_PURPLE.lightened(0.3) if def.is_fusion else C_MUTED, "label", Color(0, 0, 0, 0.5))
 		var evolved_now: bool = bool(info.get("evolved", false))
 		var lvl_txt: String = "巔峰" if evolved_now else "等級 %d" % int(info.get("level", 1))
-		_text(lvl_txt, Vector2(ox + 38, oy + 15), 2, C_GOLD_HI if evolved_now else C_TEAL.lightened(0.2), 0, Color(0, 0, 0, 0.6))
+		_text_left_mid(lvl_txt, ox + 38.0, oy + 28.0, 2, C_GOLD_HI if evolved_now else C_TEAL.lightened(0.2), "number", Color(0, 0, 0, 0.6))
 		var state_id: String = str(info.get("state", "ready"))
 		var state_txt: String = _slot_state_label(state_id)
-		_text(state_txt, Vector2(ox + 38, oy + 34), 1, C_TEAL if state_id == "ready" else C_ORANGE)
-		_text(str(info.get("name", def.display_name)), Vector2(r.position.x + 12, r.position.y + 82), 2, col.lightened(0.25), 0, Color(0, 0, 0, 0.65), true)
+		_text_left_mid(state_txt, ox + 38.0, oy + 46.0, 1, C_TEAL if state_id == "ready" else C_ORANGE, "label", Color(0, 0, 0, 0.5))
+		_text_left_mid(str(info.get("name", def.display_name)), r.position.x + 12.0, r.position.y + 96.0, 2, col.lightened(0.25), "heading", Color(0, 0, 0, 0.65), true)
 		if def.is_fusion:
 			if bool(info.get("can_evolve", false)):
-				_text("[E] 進化至巔峰", Vector2(r.position.x + 12, r.position.y + 142), 1, C_TEAL)
+				_text_left_mid("可進化至巔峰", r.position.x + 12.0, r.position.y + 149.0, 1, C_TEAL, "label", Color(0, 0, 0, 0.5))
 			elif evolved_now:
-				_text("巔峰形態", Vector2(r.position.x + 12, r.position.y + 142), 1, C_GOLD_HI)
+				_text_left_mid("巔峰形態", r.position.x + 12.0, r.position.y + 149.0, 1, C_GOLD_HI, "label", Color(0, 0, 0, 0.5))
 			else:
-				_text(str(info.get("evolve_reason", "")), Vector2(r.position.x + 12, r.position.y + 142), 1, C_DIM)
+				_text_left_mid(str(info.get("evolve_reason", "")), r.position.x + 12.0, r.position.y + 149.0, 1, C_DIM, "label", Color(0, 0, 0, 0.45))
 			if bool(info.get("can_fission", false)):
-				_text("[X] 分裂", Vector2(r.position.x + 12, r.position.y + 157), 1, C_ORANGE)
+				_text_left_mid("可分裂", r.position.x + 12.0, r.position.y + 166.0, 1, C_ORANGE, "label", Color(0, 0, 0, 0.5))
 			else:
-				_text(str(info.get("fission_reason", "")), Vector2(r.position.x + 12, r.position.y + 157), 1, C_DIM)
+				_text_left_mid(str(info.get("fission_reason", "")), r.position.x + 12.0, r.position.y + 166.0, 1, C_DIM, "label", Color(0, 0, 0, 0.45))
 		else:
 			if int(info.get("level", 1)) >= int(Data.FUSION_LEVEL):
-				_text("Lv3 可進行融合", Vector2(r.position.x + 12, r.position.y + 142), 1, C_GOLD)
+				_text_left_mid("Lv3 可進行融合", r.position.x + 12.0, r.position.y + 149.0, 1, C_GOLD, "label", Color(0, 0, 0, 0.5))
 			else:
-				_text("升至 Lv3 即可融合", Vector2(r.position.x + 12, r.position.y + 142), 1, C_DIM)
+				_text_left_mid("升至 Lv3 即可融合", r.position.x + 12.0, r.position.y + 149.0, 1, C_DIM, "label", Color(0, 0, 0, 0.45))
 
 
 func _draw_reactor_recipes(fm) -> void:
@@ -2341,51 +2824,58 @@ func _draw_reactor_recipes(fm) -> void:
 		_panel(r, border, Color("#111631") if eligible else Color("#0c1024"), 4.0, pcol if eligible else C_DIM, 1.0)
 		var x: float = r.position.x
 		var y: float = r.position.y
-		_text("[%d]" % (i + 1), Vector2(x + 8, y + 7), 1, C_GOLD_HI if eligible else C_MUTED)
+		_text_left_mid("%02d" % (i + 1), x + 10.0, y + 21.0, 1, C_GOLD_HI if eligible else C_MUTED, "number", Color(0, 0, 0, 0.5))
 		var da: BallDefinition = Data.ball(str(st.inputs[0]))
 		var db: BallDefinition = Data.ball(str(st.inputs[1]))
 		_draw_orb_icon(Vector2(x + 34, y + 16), 2.0, da.color, not eligible)
-		_text(str(da.display_name), Vector2(x + 58, y + 10), 1, C_TEXT if eligible else C_MUTED)
+		_text_left_mid(str(da.display_name), x + 58.0, y + 16.0, 1, C_TEXT if eligible else C_MUTED, "label", Color(0, 0, 0, 0.55))
 		var la: int = int(st.input_levels[0])
 		var sa: String = str(st.input_states[0])
 		var la_txt: String = "飛行中" if sa == "in_flight" else ("缺少" if la == 0 else "Lv%d" % la)
 		var la_col: Color = C_TEAL if (la >= int(Data.FUSION_LEVEL) and sa != "in_flight") else (C_ORANGE if la > 0 else C_DIM)
-		_text(la_txt, Vector2(x + 58, y + 22), 1, la_col)
-		_text("+", Vector2(x + 150, y + 24), 1, C_GOLD)
+		_text_left_mid(la_txt, x + 58.0, y + 34.0, 1, la_col, "number", Color(0, 0, 0, 0.5))
+		_text_center("+", Vector2(x + 150.0, y + 23.0), 1, C_GOLD, "label", Color(0, 0, 0, 0.5))
 		_draw_orb_icon(Vector2(x + 172, y + 16), 2.0, db.color, not eligible)
-		_text(str(db.display_name), Vector2(x + 196, y + 10), 1, C_TEXT if eligible else C_MUTED)
+		_text_left_mid(str(db.display_name), x + 196.0, y + 16.0, 1, C_TEXT if eligible else C_MUTED, "label", Color(0, 0, 0, 0.55))
 		var lb: int = int(st.input_levels[1])
 		var sb: String = str(st.input_states[1])
 		var lb_txt: String = "飛行中" if sb == "in_flight" else ("缺少" if lb == 0 else "Lv%d" % lb)
 		var lb_col: Color = C_TEAL if (lb >= int(Data.FUSION_LEVEL) and sb != "in_flight") else (C_ORANGE if lb > 0 else C_DIM)
-		_text(lb_txt, Vector2(x + 196, y + 22), 1, lb_col)
-		_text(">", Vector2(x + 292, y + 24), 1, C_DIM)
+		_text_left_mid(lb_txt, x + 196.0, y + 34.0, 1, lb_col, "number", Color(0, 0, 0, 0.5))
+		_text_center(">", Vector2(x + 292.0, y + 23.0), 1, C_DIM, "label", Color(0, 0, 0, 0.5))
 		_draw_orb_icon(Vector2(x + 314, y + 12), 2.4, pcol, not eligible)
-		_text(res_def.display_name, Vector2(x + 342, y + 10), 2, pcol.lightened(0.28) if eligible else C_MUTED, 0, Color(0, 0, 0, 0.65))
-		_text(str(st.summary), Vector2(x + 342, y + 32), 1, C_DIM)
+		_text_left_mid(str(res_def.display_name), x + 342.0, y + 15.0, 2, pcol.lightened(0.28) if eligible else C_MUTED, "heading", Color(0, 0, 0, 0.65))
+		_text_left_mid(str(st.summary), x + 342.0, y + 35.0, 1, C_DIM, "label", Color(0, 0, 0, 0.5))
 		var ax: float = x + r.size.x - 190.0
 		if eligible:
 			var br := Rect2(ax, y + 13, 176, 38)
 			var bh: bool = br.has_point(mouse)
 			_panel(br, C_GOLD_HI if bh else C_GOLD, Color("#1a1c3e") if bh else Color("#141a3a"), 4.0, C_GOLD, 1.0)
-			_text("[%d] 融合" % (i + 1), Vector2(br.position.x + br.size.x * 0.5, br.position.y + 10), 2, C_GOLD_HI if bh else C_TEXT, 1, Color(0, 0, 0, 0.7))
+			_text_box(br, "融合", 2, C_GOLD_HI if bh else C_TEXT, 1, "heading", Color(0, 0, 0, 0.7))
 		else:
-			_text("未解鎖", Vector2(ax + 176, y + 10), 1, C_DIM, 2)
-			_draw_paragraph(str(st.reason), Vector2(ax, y + 24), 186.0, 1, C_ORANGE.darkened(0.1), 0, 2)
+			_text_right_mid("未解鎖", ax + 176.0, y + 19.0, 1, C_DIM, "label", Color(0, 0, 0, 0.5))
+			var reason_lines: Array = _wrap_px(str(st.reason), 180.0, 1)
+			if reason_lines.size() > 2:
+				reason_lines = reason_lines.slice(0, 2)
+				reason_lines[1] = _draft_ellipsis(str(reason_lines[1]), 180.0, 1)
+			for li in reason_lines.size():
+				_text_box(Rect2(ax, y + 27.0 + float(li) * 15.0, 180.0, 15.0), str(reason_lines[li]), 1, C_ORANGE.darkened(0.1), 0, "body", Color(0, 0, 0, 0.5))
 
 
 func _draw_pause_overlay() -> void:
 	UiSkin.draw_backdrop(self, Vector2(W, H), 0.72)
 	var r := Rect2(400, 236, 480, 248)
 	_panel(r, C_BORDER_HI, C_PANEL, 8.0, C_GOLD, 1.0)
-	_text("暫停", Vector2(640, 256), 5, C_GOLD_HI, 1, Color(0.0, 0.0, 0.03, 0.9), true)
-	_text("通道屏息以待", Vector2(640, 312), 1, C_MUTED, 1)
-	draw_rect(Rect2(460, 328, 360, 1), C_BORDER)
-	_text("[P]  繼續遊戲", Vector2(640, 350), 2, C_TEAL.lightened(0.2), 1, Color(0, 0, 0, 0.7))
-	_text("[R]  重新開始", Vector2(640, 380), 2, C_GOLD_HI, 1, Color(0, 0, 0, 0.7))
-	draw_rect(Rect2(460, 408, 360, 1), C_BORDER)
-	_text("WASD 移動　滑鼠 瞄準　F 自動射擊　空白鍵 新星", Vector2(640, 430), 1, C_MUTED, 1)
-	draw_rect(Rect2(560, 456, 160, 2), _fade(C_GOLD, 0.6 + 0.4 * sin(_t * 4.0)))
+	_text_center("暫停", Vector2(640.0, 274.0), 5, C_GOLD_HI, "heading", Color(0.0, 0.0, 0.03, 0.9), true)
+	_text_center("通道屏息以待", Vector2(640.0, 316.0), 1, C_MUTED, "label", Color(0, 0, 0, 0.55))
+	draw_rect(Rect2(460, 330, 360, 1), C_BORDER)
+	var mouse: Vector2 = get_local_mouse_position()
+	var rr: Rect2 = _pause_resume_rect()
+	_draft_button(rr, "繼續遊戲", "返回戰鬥", true, rr.has_point(mouse), C_TEAL)
+	var rs: Rect2 = _pause_restart_rect()
+	_draft_button(rs, "重新開始", "放棄本局", true, rs.has_point(mouse), C_GOLD)
+	draw_rect(Rect2(460, 452, 360, 1), C_BORDER)
+	draw_rect(Rect2(560, 466, 160, 2), _fade(C_GOLD, 0.6 + 0.4 * sin(_t * 4.0)))
 
 
 ## Phase 5: formal end-of-run settlement (victory / game over) with run tally,
@@ -2401,21 +2891,23 @@ func _draw_end_overlay() -> void:
 	var stl: Dictionary = combat.last_settlement if combat.last_settlement != null else {}
 	var stl_ok: bool = not stl.is_empty()
 	var r: Rect2 = _settlement_rect()
+	var mouse: Vector2 = get_local_mouse_position()
+	var ov_sh: Color = Color(0.0, 0.0, 0.03, 0.62 * ov)
 	# dim + panel + darker footer band so the live HUD behind never bleeds into the prompts
 	UiSkin.draw_backdrop(self, Vector2(W, H), 0.90 * ov)
 	UiSkin.draw_round(self, Rect2(0, r.end.y - 2.0, W, H - r.end.y + 2.0), Color(0.012, 0.015, 0.045, 0.82 * ov), 0.0)
 	_panel(r, C_BORDER_HI, C_PANEL, 8.0, accent, ov)
 	# ---- header ----
 	var kicker: String = "勝利 // 本局結算" if victory else "戰敗 // 本局結算"
-	_text(kicker, Vector2(640, 88), 2, _fade(accent.lightened(0.25), ov), 1, Color(0, 0, 0, 0.8 * ov), true)
+	_text_center(kicker, Vector2(640.0, 94.0), 2, _fade(accent.lightened(0.25), ov), "label", Color(0, 0, 0, 0.8 * ov), true)
 	var title_txt: String = "深淵已封印" if victory else "提燈即將熄滅"
-	_text(title_txt, Vector2(640, 112), 4, _fade(Color("#fff5db"), ov), 1, Color(0.0, 0.0, 0.03, 0.9 * ov), true)
+	_text_center(title_txt, Vector2(640.0, 127.0), 4, _fade(Color("#fff5db"), ov), "heading", Color(0.0, 0.0, 0.03, 0.9 * ov), true)
 	var sub_txt: String = "GRAVEMAW 已倒下，裂隙即將閉合" if victory else "球珠在深淵中黯淡無光"
-	_text(sub_txt, Vector2(640, 146), 1, _fade(C_MUTED, ov), 1, Color(0, 0, 0, 0.6 * ov))
+	_text_center(sub_txt, Vector2(640.0, 157.0), 1, _fade(C_MUTED, ov), "label", Color(0, 0, 0, 0.6 * ov))
 	var lw: float = clampf((_overlay_t - 0.35) / 0.4, 0.0, 1.0) * 300.0
 	if lw > 0.0:
-		draw_rect(Rect2(640 - lw, 162, lw * 2.0, 2), _fade(accent, ov))
-		_draw_small_diamond(Vector2(640, 163), 5.0, _fade(accent, ov))
+		draw_rect(Rect2(640 - lw, 171, lw * 2.0, 2), _fade(accent, ov))
+		_draw_small_diamond(Vector2(640, 172), 5.0, _fade(accent, ov))
 
 	# ---- left: run results ----
 	var score_now: int = int(stl.get("score", combat.score))
@@ -2435,14 +2927,14 @@ func _draw_end_overlay() -> void:
 	var fissions_now: int = int(stl.get("fissions", 0))
 	var evos_now: int = int(stl.get("evolutions", 0))
 	var lx: float = 194.0
-	_text("最終得分", Vector2(lx, 177), 1, _fade(C_MUTED, ov))
-	_text("%06d" % score_now, Vector2(lx, 192), 5, _fade(C_GOLD_HI, ov), 0, Color(0.0, 0.0, 0.03, 0.85 * ov))
+	_text_left_mid("最終得分", lx, 185.0, 1, _fade(C_MUTED, ov), "label", ov_sh)
+	_text_left_mid("%06d" % score_now, lx, 221.0, 5, _fade(C_GOLD_HI, ov), "number", Color(0.0, 0.0, 0.03, 0.85 * ov), true)
 	if new_best:
 		var nb_a: float = 0.65 + 0.35 * sin(_t * 6.0)
-		_text("新紀錄！", Vector2(lx + 214, 194), 2, _fade(C_LIME.lightened(0.15), ov * nb_a), 0, Color(0, 0, 0, 0.75), true)
-		_text("已存入檔案", Vector2(lx + 214, 217), 1, _fade(C_TEAL.lightened(0.15), ov))
-	_text("最高分 %06d" % best_now, Vector2(lx, 240), 2, _fade(C_TEAL.lightened(0.2), ov), 0, Color(0, 0, 0, 0.65 * ov))
-	draw_rect(Rect2(lx, 262, 404, 1), _fade(C_BORDER, ov))
+		_text_left_mid("新紀錄！", lx + 214.0, 216.0, 2, _fade(C_LIME.lightened(0.15), ov * nb_a), "label", Color(0, 0, 0, 0.75 * ov), true)
+		_text_left_mid("已存入檔案", lx + 214.0, 238.0, 1, _fade(C_TEAL.lightened(0.15), ov), "label", ov_sh)
+	_text_left_mid("最高分 %06d" % best_now, lx, 266.0, 2, _fade(C_TEAL.lightened(0.2), ov), "number", Color(0, 0, 0, 0.65 * ov))
+	draw_rect(Rect2(lx, 285.0, 404.0, 1.0), _fade(C_BORDER, ov))
 
 	var c1: float = lx
 	var c2: float = lx + 206.0
@@ -2454,61 +2946,61 @@ func _draw_end_overlay() -> void:
 		["融合次數", "%d" % fusions_now, "進化次數", "%d" % evos_now],
 	]
 	for ri in rows.size():
-		var ry: float = 274.0 + float(ri) * 38.0
+		var label_y: float = 299.0 + float(ri) * 36.0
+		var value_y: float = label_y + 17.0
 		var row: Array = rows[ri]
-		_text(str(row[0]), Vector2(c1, ry), 1, _fade(C_MUTED, ov))
-		_text(str(row[1]), Vector2(c1, ry + 14), 2, _fade(C_TEXT, ov), 0, Color(0, 0, 0, 0.67 * ov))
-		_text(str(row[2]), Vector2(c2, ry), 1, _fade(C_MUTED, ov))
-		_text(str(row[3]), Vector2(c2, ry + 14), 2, _fade(C_TEXT, ov), 0, Color(0, 0, 0, 0.67 * ov))
+		_text_left_mid(str(row[0]), c1, label_y, 1, _fade(C_MUTED, ov), "label", ov_sh)
+		_text_left_mid(str(row[1]), c1, value_y, 2, _fade(C_TEXT, ov), "", Color(0, 0, 0, 0.67 * ov))
+		_text_left_mid(str(row[2]), c2, label_y, 1, _fade(C_MUTED, ov), "label", ov_sh)
+		_text_left_mid(str(row[3]), c2, value_y, 2, _fade(C_TEXT, ov), "", Color(0, 0, 0, 0.67 * ov))
 
-	# materials gathered during the run (colour chips)
-	_text("本局收集材料", Vector2(lx, 467), 1, _fade(C_MUTED, ov))
+	# materials gathered during the run (equal aligned chips)
+	_text_left_mid("本局收集材料", lx, 482.0, 1, _fade(C_MUTED, ov), "label", ov_sh)
 	var mats: Dictionary = stl.get("materials", combat.materials if combat.materials != null else {})
 	for mi in Data.MATERIAL_IDS.size():
 		var mid: String = str(Data.MATERIAL_IDS[mi])
 		var mcol: Color = Data.material_color(mid)
-		var chip := Rect2(lx + float(mi) * 138.0, 480.0, 128.0, 30.0)
+		var chip := Rect2(lx + float(mi) * 138.0, 494.0, 128.0, 30.0)
 		_cut_rect(chip, 3.0, Color(0.06, 0.07, 0.16, 0.9 * ov))
 		draw_rect(Rect2(chip.position.x + 6, chip.position.y + 2, chip.size.x - 12, 1), _fade(mcol, 0.6 * ov))
-		_draw_currency_icon(Vector2(chip.position.x + 15, chip.position.y + 15), 5.5, mcol, ov)
-		_text(Data.currency_name(mid), Vector2(chip.position.x + 27, chip.position.y + 7), 1, _fade(mcol.lightened(0.25), ov))
-		_text("x%d" % int(mats.get(mid, 0)), Vector2(chip.position.x + chip.size.x - 10, chip.position.y + 6), 2, _fade(C_TEXT, ov), 2, Color(0, 0, 0, 0.65 * ov))
+		_draw_currency_icon(Vector2(chip.position.x + 17.0, chip.position.y + 15.0), 5.5, mcol, ov)
+		_text_left_mid(Data.currency_name(mid), chip.position.x + 29.0, chip.position.y + 15.0, 1, _fade(mcol.lightened(0.25), ov), "label", ov_sh)
+		_text_right_mid("x%d" % int(mats.get(mid, 0)), chip.end.x - 10.0, chip.position.y + 15.0, 2, _fade(C_TEXT, ov), "number", Color(0, 0, 0, 0.65 * ov))
 
 	# ---- right: permanent rewards panel ----
 	var pr := Rect2(628, 176, 458, 350)
 	_panel(pr, _fade(C_GOLD, 0.8 * ov), Color("#0c1024"), 5.0, C_GOLD)
-	_text("永久獎勵", Vector2(644, 185), 2, _fade(C_GOLD_HI, ov), 0, Color(0, 0, 0, 0.7 * ov))
+	_text_left_mid("永久獎勵", 644.0, 193.0, 2, _fade(C_GOLD_HI, ov), "label", Color(0, 0, 0, 0.7 * ov))
 	var bank_note: String = "已存入檔案"
 	if pm != null and not bool(pm.disk_enabled):
 		bank_note = "記憶體暫存檔案"
-	_text(bank_note, Vector2(1072, 190), 1, _fade(C_TEAL.lightened(0.15), ov), 2)
+	_text_right_mid(bank_note, 1072.0, 193.0, 1, _fade(C_TEAL.lightened(0.15), ov), "label", ov_sh)
 	var gains: Dictionary = stl.get("gains", Data.empty_currencies())
 	var bank: Dictionary = stl.get("currencies", pm.currencies() if pm != null else Data.empty_currencies())
 	for gi in Data.CURRENCY_IDS.size():
 		var gid: String = str(Data.CURRENCY_IDS[gi])
 		var gcol: Color = Data.currency_color(gid)
-		var gy: float = 214.0 + float(gi) * 24.0
+		var gy: float = 222.0 + float(gi) * 24.0
 		var gain_n: int = int(gains.get(gid, 0))
-		_draw_currency_icon(Vector2(654, gy + 6), 5.0, gcol, ov)
-		_text(Data.currency_name(gid), Vector2(668, gy), 1, _fade(gcol.lightened(0.25), ov))
-		_text("+%d" % gain_n, Vector2(758, gy - 4), 2, _fade(C_GOLD_HI if gain_n > 0 else C_DIM, ov), 0, Color(0, 0, 0, 0.67 * ov))
+		_draw_currency_icon(Vector2(654.0, gy), 5.0, gcol, ov)
+		_text_left_mid(Data.currency_name(gid), 668.0, gy, 1, _fade(gcol.lightened(0.25), ov), "label", ov_sh)
+		_text_left_mid("+%d" % gain_n, 758.0, gy, 2, _fade(C_GOLD_HI if gain_n > 0 else C_DIM, ov), "number", Color(0, 0, 0, 0.67 * ov))
 		var note: String = "剩餘金幣" if gid == "aether" else ("結餘 %d" % int(bank.get(gid, 0)))
-		_text(note, Vector2(1072, gy + 2), 1, _fade(C_DIM, ov), 2)
-	draw_rect(Rect2(644, 314, 426, 1), _fade(C_BORDER, 0.8 * ov))
-	_text("未花費金幣 %d -> 乙太 +%d（%d 金幣 = 1 乙太）" % [int(stl.get("gold_unspent", 0)), int(gains.get("aether", 0)), int(Data.AETHER_GOLD_COST)], Vector2(644, 322), 1, _fade(C_MUTED, ov))
-	_text("本局總計　融合 %d　分裂 %d　進化 %d" % [fusions_now, fissions_now, evos_now], Vector2(644, 339), 1, _fade(C_TEXT.darkened(0.08), ov))
+		_text_right_mid(note, 1072.0, gy, 1, _fade(C_DIM, ov), "label", ov_sh)
+	draw_rect(Rect2(644, 318, 426, 1), _fade(C_BORDER, 0.8 * ov))
+	_text_left_mid(_draft_ellipsis("未花費金幣 %d -> 乙太 +%d（%d 金幣 = 1 乙太）" % [int(stl.get("gold_unspent", 0)), int(gains.get("aether", 0)), int(Data.AETHER_GOLD_COST)], 426.0, 1), 644.0, 331.0, 1, _fade(C_MUTED, ov), "label", ov_sh)
+	_text_left_mid("本局總計　融合 %d　分裂 %d　進化 %d" % [fusions_now, fissions_now, evos_now], 644.0, 349.0, 1, _fade(C_TEXT.darkened(0.08), ov), "label", ov_sh)
 	if pm != null:
 		var lt: Dictionary = pm.lifetime()
-		_text("累計　局數 %d　勝場 %d　強化等級 %d" % [int(lt.get("runs", 0)), int(lt.get("victories", 0)), int(pm.total_meta_levels())], Vector2(644, 356), 1, _fade(C_TEAL.lightened(0.12), ov))
-		draw_rect(Rect2(644, 370, 426, 1), _fade(C_BORDER, 0.8 * ov))
-		_text("下一個鍛造目標", Vector2(644, 378), 1, _fade(C_MUTED, ov))
+		_text_left_mid("累計　局數 %d　勝場 %d　強化等級 %d" % [int(lt.get("runs", 0)), int(lt.get("victories", 0)), int(pm.total_meta_levels())], 644.0, 367.0, 1, _fade(C_TEAL.lightened(0.12), ov), "label", ov_sh)
+		draw_rect(Rect2(644, 380, 426, 1), _fade(C_BORDER, 0.8 * ov))
+		_text_left_mid("下一個鍛造目標", 644.0, 391.0, 1, _fade(C_MUTED, ov), "label", ov_sh)
 		var hint: Dictionary = stl.get("meta_hint", pm.next_meta_hint())
 		var hid: String = str(hint.get("id", ""))
 		if hid != "":
 			var hdef: Dictionary = Data.meta_upgrade(hid)
 			var hcol: Color = hdef.get("color", C_GOLD)
-			_text("%s　等級 %d" % [str(hint.get("name", hid)), int(hint.get("next_level", 1))], Vector2(644, 393), 2, _fade(hcol.lightened(0.28), ov), 0, Color(0, 0, 0, 0.7 * ov))
-			# cost line: show which shards are still missing in red
+			_text_left_mid(_draft_ellipsis("%s　等級 %d" % [str(hint.get("name", hid)), int(hint.get("next_level", 1))], 428.0, 2), 644.0, 411.0, 2, _fade(hcol.lightened(0.28), ov), "heading", Color(0, 0, 0, 0.7 * ov))
 			var cost: Dictionary = hint.get("cost", {})
 			var cost_parts: Array = []
 			for cid in Data.CURRENCY_IDS:
@@ -2516,27 +3008,27 @@ func _draw_end_overlay() -> void:
 					var need_n: int = int(cost[cid])
 					var have_n: int = int(bank.get(cid, 0))
 					cost_parts.append("%s %d（持有 %d）" % [Data.currency_name(str(cid)), need_n, have_n])
-			_text("花費　" + "　".join(cost_parts), Vector2(644, 415), 1, _fade(C_MUTED, ov))
+			_text_left_mid(_draft_ellipsis("花費　" + "　".join(cost_parts), 428.0, 1), 644.0, 430.0, 1, _fade(C_MUTED, ov), "label", ov_sh)
 			if bool(hint.get("affordable", false)):
 				var ready_a: float = 0.7 + 0.3 * sin(_t * 6.0)
-				_text("可以鍛造了！按 [T] 開啟工坊", Vector2(644, 434), 1, _fade(C_LIME.lightened(0.15), ov * ready_a))
+				_text_left_mid("可以鍛造了！點擊下方「鍛造工坊」開啟", 644.0, 448.0, 1, _fade(C_LIME.lightened(0.15), ov * ready_a), "label", ov_sh)
 			else:
-				_text("繼續深入吧！碎片會在每次結算時入帳", Vector2(644, 434), 1, _fade(C_ORANGE.lightened(0.1), ov))
+				_text_left_mid("繼續深入吧！碎片會在每次結算時入帳", 644.0, 448.0, 1, _fade(C_ORANGE.lightened(0.1), ov), "label", ov_sh)
 		else:
-			_text("所有鍛造強化皆已滿級", Vector2(644, 398), 2, _fade(C_GOLD_HI, ov))
-		_text("最高分 %06d　最佳區段 %02d" % [int(pm.best_score()), int(pm.best_stage())], Vector2(644, 507), 1, _fade(C_DIM, ov))
+			_text_left_mid("所有鍛造強化皆已滿級", 644.0, 411.0, 2, _fade(C_GOLD_HI, ov), "heading", ov_sh)
+		_text_left_mid("最高分 %06d　最佳區段 %02d" % [int(pm.best_score()), int(pm.best_stage())], 644.0, 513.0, 1, _fade(C_DIM, ov), "label", ov_sh)
 	else:
-		_text("無法讀取檔案", Vector2(644, 380), 1, _fade(C_DIM, ov))
+		_text_left_mid("無法讀取檔案", 644.0, 391.0, 1, _fade(C_DIM, ov), "label", ov_sh)
 
-	# ---- footer prompts ----
+	# ---- footer: two equal clickable buttons, centred around x=640 ----
 	if ov > 0.85:
-		var pa: float = 0.65 + 0.35 * sin(_t * 5.0)
-		var prompt: String = "[R]  再次踏上通道" if victory else "[R]  重新點亮提燈"
-		_text(prompt, Vector2(498, 662), 2, _fade(accent.lightened(0.3), pa), 1, Color(0.0, 0.0, 0.03, 0.9), true)
-		var flavor: String = "通道銘記每一次傳承" if victory else "每次傳承都會重燃提燈"
-		_text(flavor, Vector2(498, 686), 1, _fade(C_MUTED, pa * 0.8), 1)
-		_text("[T]  鍛造工坊", Vector2(896, 662), 2, _fade(C_GOLD_HI, pa), 1, Color(0.0, 0.0, 0.03, 0.9), true)
-		_text("花費入帳碎片購買永久強化", Vector2(896, 686), 1, _fade(C_MUTED, pa * 0.8), 1)
+		var pa: float = 0.7 + 0.3 * sin(_t * 5.0)
+		var er: Rect2 = _end_restart_rect()
+		var restart_title: String = "再次踏上通道" if victory else "重新點亮提燈"
+		_draft_button(er, restart_title, "開始新一局", true, er.has_point(mouse), accent)
+		var ew: Rect2 = _end_workshop_rect()
+		_draft_button(ew, "鍛造工坊", "永久強化", true, ew.has_point(mouse), C_GOLD)
+		_draw_small_diamond(Vector2(640.0, er.position.y + er.size.y * 0.5), 3.2, _fade(C_GOLD_HI, pa))
 
 
 # ---------------------------------------------------------------------------
@@ -2546,14 +3038,16 @@ func _draw_workshop_overlay() -> void:
 	var pm = combat.profile_manager if combat != null else null
 	if pm == null:
 		return
-	UiSkin.draw_backdrop(self, Vector2(W, H), 0.985)
+	# Opaque base so a settlement / character-select overlay behind never ghosts through this screen.
+	draw_rect(Rect2(0, 0, W, H), Color("#070a1c"))
+	UiSkin.draw_backdrop(self, Vector2(W, H), 0.42)
 	# header band + currency bank
 	UiSkin.draw_header_band(self, Rect2(0, 0, W, 96), 0.98, C_PURPLE)
 	draw_rect(Rect2(0, 94, W, 2), _fade(C_GOLD, 0.85))
 	_draw_sigil(Vector2(330, 28), 4.0)
 	_draw_sigil(Vector2(950, 28), 4.0)
-	_text("鍛造工坊", Vector2(640, 10), 4, C_GOLD_HI, 1, Color(0.02, 0.02, 0.06, 0.9), true)
-	_text("永久守夜者強化 ／ 花費入帳碎片 ／ 每次購買立即儲存", Vector2(640, 48), 1, C_MUTED, 1, Color(0, 0, 0, 0.6))
+	_text_center("鍛造工坊", Vector2(640.0, 26.0), 4, C_GOLD_HI, "heading", Color(0.02, 0.02, 0.06, 0.9), true)
+	_text_center("永久守夜者強化 ／ 花費入帳碎片 ／ 每次購買立即儲存", Vector2(640.0, 55.0), 1, C_MUTED, "label", Color(0, 0, 0, 0.6))
 	for ci in Data.CURRENCY_IDS.size():
 		var cid: String = str(Data.CURRENCY_IDS[ci])
 		_workshop_currency_chip(Vector2(268.0 + float(ci) * 188.0, 64.0), Vector2(180.0, 26.0), cid, int(pm.currency(cid)))
@@ -2566,32 +3060,33 @@ func _draw_workshop_overlay() -> void:
 	var max_total: int = 0
 	for mid in Data.META_UPGRADE_IDS:
 		max_total += Data.meta_max_level(str(mid))
-	_text("生涯紀錄", Vector2(64, 579), 1, C_TEAL.lightened(0.15))
-	_text("局數 %d　勝場 %d　擊倒 %d　金幣 %d　融合 %d　分裂 %d　進化 %d" % [
+	_text_left_mid("生涯紀錄", 64.0, 582.0, 1, C_TEAL.lightened(0.15), "label", Color(0, 0, 0, 0.5))
+	_text_left_mid("局數 %d　勝場 %d　擊倒 %d　金幣 %d　融合 %d　分裂 %d　進化 %d" % [
 		int(lt.get("runs", 0)), int(lt.get("victories", 0)), int(lt.get("kills", 0)), int(lt.get("gold_collected", 0)),
 		int(lt.get("fusions", 0)), int(lt.get("fissions", 0)), int(lt.get("evolutions", 0)),
-	], Vector2(64, 595), 1, C_TEXT)
-	_text("最高分 %06d　最佳區段 %02d　強化等級 %d / %d　%s" % [
+	], 64.0, 600.0, 1, C_TEXT, "label", Color(0, 0, 0, 0.5))
+	_text_left_mid(_draft_ellipsis("最高分 %06d　最佳區段 %02d　強化等級 %d / %d　%s" % [
 		int(pm.best_score()), int(pm.best_stage()), int(pm.total_meta_levels()), max_total,
 		("已儲存至 " + str(pm.storage_path).to_upper()) if bool(pm.disk_enabled) else "記憶體暫存檔案",
-	], Vector2(64, 609), 1, C_MUTED)
+	], 1152.0, 1), 64.0, 616.0, 1, C_MUTED, "label", Color(0, 0, 0, 0.5))
 	# feedback message / default hint
 	if _workshop_message != "" and _workshop_message_t > 0.0:
 		var ma: float = clampf(_workshop_message_t / 0.5, 0.0, 1.0)
-		_text(_workshop_message, Vector2(640, 640), 2, _fade(C_GOLD_HI.lerp(C_LIME, _workshop_flash), ma), 1, Color(0, 0, 0, 0.7), true)
+		_text_box(Rect2(80.0, 635.0, W - 160.0, 22.0), _workshop_message, 2, _fade(C_GOLD_HI.lerp(C_LIME, _workshop_flash), ma), 1, "heading", Color(0, 0, 0, 0.7), true)
 	else:
-		_text("[1]-[6] 或點擊卡片購買 ／ 強化解鎖後套用於未來的每一局", Vector2(640, 640), 1, C_MUTED, 1, Color(0, 0, 0, 0.6))
-	_draft_button(_workshop_close_rect(), "關閉 [T]", "返回", true, _workshop_close_rect().has_point(mouse), C_GOLD)
-	_text("結算時每 5 枚未花費金幣化為 1 枚乙太 ／ 碎片於勝利或戰敗時入帳", Vector2(640, 704), 1, C_DIM, 1, Color(0, 0, 0, 0.6))
+		_text_box(Rect2(140.0, 636.0, W - 280.0, 18.0), "點擊卡片購買 ／ 強化解鎖後套用於未來的每一局", 1, C_MUTED, 1, "label", Color(0, 0, 0, 0.6))
+	_draft_button(_workshop_close_rect(), "關閉", "返回", true, _workshop_close_rect().has_point(mouse), C_GOLD)
+	_text_box(Rect2(60.0, 700.0, W - 120.0, 17.0), "結算時每 5 枚未花費金幣化為 1 枚乙太 ／ 碎片於勝利或戰敗時入帳", 1, C_DIM, 1, "label", Color(0, 0, 0, 0.6))
 
 
 func _workshop_currency_chip(pos: Vector2, size: Vector2, cid: String, amount: int) -> void:
 	var col: Color = Data.currency_color(cid)
 	UiSkin.draw_round(self, Rect2(pos.x, pos.y, size.x, size.y), Color(0.027, 0.037, 0.09, 0.94), minf(size.y * 0.5, 14.0), Color(C_BORDER.r, C_BORDER.g, C_BORDER.b, 0.62), 1.0)
 	_cut_rect(Rect2(pos.x + 12, pos.y + 2, size.x - 24, 1), 0.5, _fade(col, 0.5))
-	_draw_currency_icon(Vector2(pos.x + 16, pos.y + size.y * 0.5), 6.0, col)
-	_text(Data.currency_name(cid), Vector2(pos.x + 28, pos.y + (size.y - 7.0) * 0.5), 1, col.lightened(0.25))
-	_text(str(amount), Vector2(pos.x + size.x - 10, pos.y + (size.y - 14.0) * 0.5), 2, C_GOLD_HI, 2, Color(0, 0, 0, 0.65))
+	var cy: float = pos.y + size.y * 0.5
+	_draw_currency_icon(Vector2(pos.x + 17.0, cy), 6.0, col)
+	_text_left_mid(Data.currency_name(cid), pos.x + 29.0, cy, 1, col.lightened(0.25), "label", Color(0, 0, 0, 0.5))
+	_text_right_mid(str(amount), pos.x + size.x - 12.0, cy, 2, C_GOLD_HI, "number", Color(0, 0, 0, 0.65))
 
 
 func _draw_workshop_card(i: int, pm, mouse: Vector2) -> void:
@@ -2615,35 +3110,37 @@ func _draw_workshop_card(i: int, pm, mouse: Vector2) -> void:
 	_cut_rect(Rect2(r.position.x + 12, r.position.y + 5, r.size.x - 24, 2), 1.0, col if not maxed else C_GOLD)
 	var x: float = r.position.x + 16.0
 	var y: float = r.position.y
-	_text(str(d.display_name), Vector2(x, y + 12), 2, col.lightened(0.3), 0, Color(0.01, 0.01, 0.04, 0.85), true)
-	_text("[%d]" % (i + 1), Vector2(r.position.x + r.size.x - 16, y + 13), 1, C_GOLD_HI, 2, Color(0, 0, 0, 0.7))
-	_text(str(d.tagline), Vector2(x, y + 34), 1, C_GOLD_HI)
+	var inner_w: float = r.size.x - 32.0
+	_text_left_mid(_draft_ellipsis(str(d.display_name), inner_w, 2), x, y + 21.0, 2, col.lightened(0.3), "heading", Color(0.01, 0.01, 0.04, 0.85), true)
+	_text_left_mid(_draft_ellipsis(str(d.tagline), inner_w, 1), x, y + 42.0, 1, C_GOLD_HI, "label", Color(0, 0, 0, 0.5))
 	# level pips
 	for p in max_lvl:
 		var px: float = x + float(p) * 31.0
 		var on: bool = p < lvl
-		_cut_rect(Rect2(px, y + 46, 26, 6), 3.0, col if on else Color(0.08, 0.10, 0.20, 0.95))
+		_cut_rect(Rect2(px, y + 53.0, 26.0, 6.0), 3.0, col if on else Color(0.08, 0.10, 0.20, 0.95))
 		if on:
-			_cut_rect(Rect2(px + 4, y + 47, 18, 1), 0.5, col.lightened(0.45))
-	_text("等級 %d / %d" % [lvl, max_lvl], Vector2(r.position.x + r.size.x - 16, y + 44), 1, C_GOLD_HI if maxed else C_MUTED, 2)
+			_cut_rect(Rect2(px + 4.0, y + 54.0, 18.0, 1.0), 0.5, col.lightened(0.45))
+	_text_right_mid("等級 %d / %d" % [lvl, max_lvl], r.end.x - 16.0, y + 56.0, 1, C_GOLD_HI if maxed else C_MUTED, "number", Color(0, 0, 0, 0.5))
 	# current effect
-	_text("目前加成", Vector2(x, y + 63), 1, C_MUTED)
+	_text_left_mid("目前加成", x, y + 74.0, 1, C_MUTED, "label", Color(0, 0, 0, 0.5))
 	var cur_txt: String = "尚未鍛造"
 	var cur_col: Color = C_DIM
 	if lvl > 0:
 		cur_txt = str(d.level_texts[lvl - 1])
 		cur_col = C_TEXT
-	_text(cur_txt, Vector2(x, y + 78), 1, cur_col, 0, Color(0, 0, 0, 0.5))
+	_text_left_mid(_draft_ellipsis(cur_txt, inner_w, 1), x, y + 91.0, 1, cur_col, "label", Color(0, 0, 0, 0.5))
 	# next level effect + cost
 	if not maxed:
-		_text("下一級 等級 %d" % (lvl + 1), Vector2(x, y + 100), 1, C_TEAL.lightened(0.15))
-		var lines: Array = _wrap_px(str(d.level_texts[lvl]), 348.0, 1)
-		var ny: float = y + 114.0
-		for li in mini(lines.size(), 2):
-			_text(str(lines[li]), Vector2(x, ny), 1, C_TEXT.darkened(0.05))
-			ny += 14.0
+		_text_left_mid("下一級 等級 %d" % (lvl + 1), x, y + 111.0, 1, C_TEAL.lightened(0.15), "label", Color(0, 0, 0, 0.5))
+		var lines: Array = _wrap_px(str(d.level_texts[lvl]), inner_w, 1)
+		if lines.size() > 2:
+			lines = lines.slice(0, 2)
+			lines[1] = _draft_ellipsis(str(lines[1]), inner_w, 1)
+		for li in lines.size():
+			_text_box(Rect2(x, y + 120.0 + float(li) * 15.0, inner_w, 15.0), str(lines[li]), 1, C_TEXT.darkened(0.05), 0, "body", Color(0, 0, 0, 0.5))
+		var cy: float = y + 159.0
 		var cx: float = x
-		_text("花費", Vector2(cx, y + 145), 1, C_MUTED)
+		_text_left_mid("花費", cx, cy, 1, C_MUTED, "label", Color(0, 0, 0, 0.5))
 		cx += 40.0
 		for cid in Data.CURRENCY_IDS:
 			if not cost.has(cid):
@@ -2652,15 +3149,15 @@ func _draw_workshop_card(i: int, pm, mouse: Vector2) -> void:
 			var ccol: Color = Data.currency_color(str(cid))
 			var have: int = int(pm.currency(str(cid)))
 			var ok_c: bool = have >= cnum
-			_draw_currency_icon(Vector2(cx + 4, y + 149), 4.4, ccol if ok_c else ccol.darkened(0.45))
+			_draw_currency_icon(Vector2(cx + 5.0, cy), 4.4, ccol if ok_c else ccol.darkened(0.45))
 			var ctxt: String = "%d" % cnum
-			_text(ctxt, Vector2(cx + 12, y + 146), 1, ccol.lightened(0.25) if ok_c else C_RED.lightened(0.1))
-			cx += 18.0 + float(PF.text_width(ctxt, 1)) + 10.0
+			_text_left_mid(ctxt, cx + 13.0, cy, 1, ccol.lightened(0.25) if ok_c else C_RED.lightened(0.1), "number", Color(0, 0, 0, 0.5))
+			cx += 20.0 + float(PF.text_box_size(ctxt, 1, "number").x) + 8.0
 	else:
-		_text("已達最高等級", Vector2(x, y + 108), 2, C_GOLD_HI)
-		_text("此項祝福已圓滿", Vector2(x, y + 131), 1, C_MUTED)
+		_text_left_mid("已達最高等級", x, y + 122.0, 2, C_GOLD_HI, "heading", Color(0, 0, 0, 0.6))
+		_text_left_mid("此項祝福已圓滿", x, y + 145.0, 1, C_MUTED, "label", Color(0, 0, 0, 0.5))
 	# buy button
 	var br: Rect2 = _workshop_buy_rect(i)
-	var title: String = "已滿級" if maxed else ("購買 [%d]" % (i + 1))
+	var title: String = "已滿級" if maxed else "購買"
 	var sub: String = "已圓滿" if maxed else ("%s 等級 %d" % [str(d.display_name), lvl + 1] if afford else "碎片不足")
 	_draft_button(br, title, sub, afford, buy_hover, col)

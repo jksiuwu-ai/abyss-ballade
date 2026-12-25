@@ -5,6 +5,7 @@ render_mode unshaded;
 uniform float hit_flash : hint_range(0.0, 1.0) = 0.0;
 uniform float low_hp : hint_range(0.0, 1.0) = 0.0;
 uniform float pulse : hint_range(0.0, 1.0) = 0.0;
+uniform float depth : hint_range(0.0, 1.0) = 0.0;
 
 void fragment() {
 	vec2 p = (UV - vec2(0.5)) * vec2(1.0, 0.86);
@@ -16,8 +17,11 @@ void fragment() {
 	float band = smoothstep(0.30, 0.60, d) * (1.0 - smoothstep(0.46, 0.70, d));
 	vig += band * mix(0.05, 0.14, checker);
 	vig = clamp(vig, 0.0, 0.86);
+	// As the run deepens, corners close in slightly and shift from indigo to abyssal violet-black.
+	vig = clamp(vig + depth * 0.14 * smoothstep(0.30, 0.86, d), 0.0, 0.90);
 
-	vec3 dark = vec3(0.016, 0.014, 0.052);
+	vec3 dark = mix(vec3(0.016, 0.014, 0.052), vec3(0.010, 0.007, 0.040), depth);
+	dark = mix(dark, vec3(0.085, 0.035, 0.155), smoothstep(0.55, 1.0, d) * depth * 0.65);
 	float border = smoothstep(0.80, 0.99, max(abs(UV.x * 2.0 - 1.0), abs(UV.y * 2.0 - 1.0)));
 	float edge_band = smoothstep(0.72, 0.98, border);
 	float red_amt = clamp(hit_flash * 0.9 + low_hp * (0.42 + 0.34 * pulse), 0.0, 1.0);

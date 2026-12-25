@@ -10,10 +10,19 @@ const KIND_CIRCLE := "circle"
 const KIND_RECT := "rect"
 const KIND_TRIANGLE := "triangle"
 const KIND_DIAMOND := "diamond"
+const KIND_TRAPEZOID := "trapezoid"
+const KIND_KITE := "kite"
+const KIND_PENTAGON := "pentagon"
 const KIND_HEXAGON := "hexagon"
+const KIND_HEPTAGON := "heptagon"
 const KIND_OCTAGON := "octagon"
+const KIND_NONAGON := "nonagon"
+const KIND_DECAGON := "decagon"
 
-const SUPPORTED_KINDS := [KIND_CIRCLE, KIND_RECT, KIND_TRIANGLE, KIND_DIAMOND, KIND_HEXAGON, KIND_OCTAGON]
+const SUPPORTED_KINDS := [
+	KIND_CIRCLE, KIND_RECT, KIND_TRIANGLE, KIND_DIAMOND, KIND_TRAPEZOID, KIND_KITE,
+	KIND_PENTAGON, KIND_HEXAGON, KIND_HEPTAGON, KIND_OCTAGON, KIND_NONAGON, KIND_DECAGON,
+]
 
 
 static func normalize_kind(value: String) -> String:
@@ -27,10 +36,22 @@ static func normalize_kind(value: String) -> String:
 			return KIND_TRIANGLE
 		"diamond", "rhombus":
 			return KIND_DIAMOND
+		"trapezoid", "trapezium":
+			return KIND_TRAPEZOID
+		"kite", "dart":
+			return KIND_KITE
+		"pentagon", "pent", "shield":
+			return KIND_PENTAGON
 		"hex", "hexagon":
 			return KIND_HEXAGON
+		"heptagon", "hept":
+			return KIND_HEPTAGON
 		"oct", "octagon", "octogon":
 			return KIND_OCTAGON
+		"nonagon", "non":
+			return KIND_NONAGON
+		"decagon", "dec":
+			return KIND_DECAGON
 	return KIND_CIRCLE
 
 
@@ -46,17 +67,35 @@ static func shape_label(kind: String) -> String:
 			return "三角形"
 		KIND_DIAMOND:
 			return "菱形"
+		KIND_TRAPEZOID:
+			return "梯形"
+		KIND_KITE:
+			return "風箏形"
+		KIND_PENTAGON:
+			return "五邊形"
 		KIND_HEXAGON:
 			return "六邊形"
+		KIND_HEPTAGON:
+			return "七邊形"
 		KIND_OCTAGON:
 			return "八邊形"
+		KIND_NONAGON:
+			return "九邊形"
+		KIND_DECAGON:
+			return "十邊形"
 	return "圓形"
 
 
-## Build the local convex polygon for a shape. `size` is full width x depth in world
-## units. Rectangles use (width, depth); the triangle uses width and depth with its
-## apex pointing toward +Z (toward the player); diamond uses its two diagonals;
-## hexagon/octagon use `size.x` as the circumdiameter. Empty for circles.
+## Build the local convex polygon for a shape. `size` is the full bounding-box
+## width x depth in world units (exactly centred on the origin). Every polygon is
+## counter-clockwise in (x, z) space and +Z is the front (toward the player):
+## - rect: flat all round
+## - triangle: flat back, apex toward +Z
+## - diamond / kite: vertices on +/-X, front tip toward +Z (kite has a longer front)
+## - trapezoid: wide front edge, narrow back
+## - pentagon: shield with apex toward +Z
+## - hexagon/heptagon/octagon/nonagon/decagon: regular n-gons with a flat edge facing +Z
+## Empty for circles (legacy round shape).
 static func local_polygon(kind: String, size: Vector2, fallback_radius: float = 1.0) -> PackedVector2Array:
 	var k: String = normalize_kind(kind)
 	var fallback_d: float = maxf(0.2, fallback_radius * 2.0)
@@ -64,45 +103,77 @@ static func local_polygon(kind: String, size: Vector2, fallback_radius: float = 
 	var d: float = size.y if size.y > 0.001 else w
 	if k == KIND_CIRCLE:
 		return PackedVector2Array()
-	var pts := PackedVector2Array()
+	var unit := PackedVector2Array()
 	match k:
 		KIND_RECT:
-			var hx: float = w * 0.5
-			var hz: float = d * 0.5
-			pts.append(Vector2(-hx, -hz))
-			pts.append(Vector2(hx, -hz))
-			pts.append(Vector2(hx, hz))
-			pts.append(Vector2(-hx, hz))
+			unit = PackedVector2Array([Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)])
 		KIND_TRIANGLE:
-			# Isosceles wedge: flat back edge toward the top of the lane, apex toward +Z.
-			var hw: float = w * 0.5
-			pts.append(Vector2(-hw, -d * 0.38))
-			pts.append(Vector2(hw, -d * 0.38))
-			pts.append(Vector2(0.0, d * 0.62))
+			unit = PackedVector2Array([Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.0, 0.5)])
 		KIND_DIAMOND:
-			pts.append(Vector2(-w * 0.5, 0.0))
-			pts.append(Vector2(0.0, -d * 0.5))
-			pts.append(Vector2(w * 0.5, 0.0))
-			pts.append(Vector2(0.0, d * 0.5))
+			unit = PackedVector2Array([Vector2(-0.5, 0.0), Vector2(0.0, -0.5), Vector2(0.5, 0.0), Vector2(0.0, 0.5)])
+		KIND_TRAPEZOID:
+			# narrow back (-Z), full-width front edge (+Z)
+			unit = PackedVector2Array([Vector2(-0.28, -0.5), Vector2(0.28, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)])
+		KIND_KITE:
+			# short rear tip at -Z, wide shoulders behind centre, long front tip at +Z
+			unit = PackedVector2Array([Vector2(0.0, -0.5), Vector2(0.5, -0.14), Vector2(0.0, 0.5), Vector2(-0.5, -0.14)])
+		KIND_PENTAGON:
+			unit = PackedVector2Array([
+				Vector2(-0.42, -0.5), Vector2(0.42, -0.5), Vector2(0.5, 0.05),
+				Vector2(0.0, 0.5), Vector2(-0.5, 0.05),
+			])
 		KIND_HEXAGON:
-			pts = regular_polygon(6, maxf(0.1, w * 0.5))
+			unit = regular_polygon(6, 1.0)
+		KIND_HEPTAGON:
+			unit = regular_polygon(7, 1.0)
 		KIND_OCTAGON:
-			pts = regular_polygon(8, maxf(0.1, w * 0.5))
+			unit = regular_polygon(8, 1.0)
+		KIND_NONAGON:
+			unit = regular_polygon(9, 1.0)
+		KIND_DECAGON:
+			unit = regular_polygon(10, 1.0)
 		_:
 			return PackedVector2Array()
+	# Normalise the unit polygon so its bounding box is exactly [-w/2, w/2] x [-d/2, d/2]
+	# (keeps aspect ratios and centres odd-sided regular n-gons inside the enemy footprint).
+	var minx: float = INF
+	var maxx: float = -INF
+	var minz: float = INF
+	var maxz: float = -INF
+	for p in unit:
+		minx = minf(minx, p.x)
+		maxx = maxf(maxx, p.x)
+		minz = minf(minz, p.y)
+		maxz = maxf(maxz, p.y)
+	var cx: float = (minx + maxx) * 0.5
+	var cz: float = (minz + maxz) * 0.5
+	var sx: float = 1.0 / maxf(maxx - minx, 0.0001)
+	var sz: float = 1.0 / maxf(maxz - minz, 0.0001)
+	var pts := PackedVector2Array()
+	for p in unit:
+		pts.append(Vector2((p.x - cx) * sx * w, (p.y - cz) * sz * d))
 	return ensure_ccw(pts)
 
 
-## Regular n-gon. Hexagons get vertices on +/-X so the top and bottom edges are flat;
-## octagons are rotated half a step so all four cardinal sides are flat.
+## Regular n-gon with a flat edge centred on +Z (front, toward the player).
+## `radius` is the circumradius; local_polygon() normalises the bounding box.
 static func regular_polygon(sides: int, radius: float) -> PackedVector2Array:
 	var pts := PackedVector2Array()
 	var n: int = maxi(3, sides)
-	var offset: float = PI / float(n) if n == 8 else 0.0
+	var offset: float = PI * 0.5 - PI / float(n)
 	for i in n:
 		var ang: float = offset + TAU * float(i) / float(n)
 		pts.append(Vector2(cos(ang), sin(ang)) * radius)
 	return pts
+
+
+## Outward unit normals of every edge, in the same order as the polygon vertices.
+static func edge_normals(points: PackedVector2Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var n: int = points.size()
+	for i in n:
+		out.append(edge_outward_normal(points[i], points[(i + 1) % n]))
+	return out
 
 
 static func ensure_ccw(points: PackedVector2Array) -> PackedVector2Array:
@@ -282,3 +353,68 @@ static func circle_vs_circle(diff: Vector2, radius: float, shape_radius: float) 
 		"penetration": maxf(0.0, min_d - dist),
 		"point": normal * shape_radius,
 	}
+
+
+## Swept circle (radius) along a ray `origin + direction * t` against a convex polygon.
+## Used by the aim preview so dotted lines can show enemy-base bounces.
+## Returns {} when the ray never overlaps; otherwise:
+##   { "t": earliest travel distance >= 0, "normal": outward normal at contact,
+##     "point": contact point on the polygon boundary }
+static func sweep_circle_vs_polygon(origin: Vector2, direction: Vector2, radius: float, polygon: PackedVector2Array) -> Dictionary:
+	var n: int = polygon.size()
+	if n < 3 or radius <= 0.0 or direction.length_squared() < 0.0000001:
+		return {}
+	var d: Vector2 = direction.normalized()
+	var start_contact: Dictionary = circle_vs_polygon(origin, radius, polygon)
+	if not start_contact.is_empty():
+		return {"t": 0.0, "normal": start_contact.get("normal", Vector2(0.0, 1.0)), "point": start_contact.get("point", origin)}
+	var best_t: float = INF
+	# Vertex disks: earliest ray entry into any disc of radius r around a polygon vertex.
+	for i in n:
+		var v: Vector2 = polygon[i]
+		var m: Vector2 = origin - v
+		var b: float = m.dot(d)
+		if b >= 0.0:
+			continue
+		var c: float = m.length_squared() - radius * radius
+		if c <= 0.0:
+			continue
+		var disc: float = b * b - c
+		if disc < 0.0:
+			continue
+		var t_v: float = -b - sqrt(disc)
+		if t_v > 0.00001 and t_v < best_t:
+			best_t = t_v
+	# Offset edge lines: crossing distance = radius from an edge segment.
+	for i in n:
+		var a: Vector2 = polygon[i]
+		var b2: Vector2 = polygon[(i + 1) % n]
+		var en: Vector2 = edge_outward_normal(a, b2)
+		var dn: float = d.dot(en)
+		if dn >= -0.000001:
+			continue
+		var dist_a: float = (origin - a).dot(en)
+		if dist_a <= radius:
+			continue
+		var t_edge: float = (dist_a - radius) / (-dn)
+		if t_edge <= 0.00001 or t_edge >= best_t:
+			continue
+		var hit: Vector2 = origin + d * t_edge
+		var ab: Vector2 = b2 - a
+		var ab2: float = ab.length_squared()
+		if ab2 < 0.0000001:
+			continue
+		var u: float = (hit - a).dot(ab) / ab2
+		if u < 0.0 or u > 1.0:
+			continue
+		best_t = t_edge
+	if best_t == INF:
+		return {}
+	var hit_center: Vector2 = origin + d * best_t
+	var contact: Dictionary = circle_vs_polygon(hit_center, radius + 0.0005, polygon)
+	var normal := Vector2(0.0, 1.0)
+	var point: Vector2 = hit_center
+	if not contact.is_empty():
+		normal = contact.get("normal", normal)
+		point = contact.get("point", point)
+	return {"t": best_t, "normal": normal, "point": point}
