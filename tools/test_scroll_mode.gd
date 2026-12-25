@@ -657,7 +657,7 @@ func _test_enemy_lifecycle_and_pool() -> void:
 	_events.clear()
 	var e_esc = _spawn_static("mireling", 0.0, float(_sm.escape_z) - 0.01)
 	var node_esc = e_esc
-	for i in 5:
+	for i in 6:
 		_sm.tick(dt)
 	_check(_combat.enemies.find(node_esc) < 0 and (not is_instance_valid(node_esc) or node_esc.visible == false), "escaped_ordinary_enemy_removed_and_hidden", "")
 	_check(int(_combat.kills) == kills_before and int(_combat.score) == score_before, "escaped_enemy_no_kill_no_score")
@@ -1286,7 +1286,7 @@ func _test_boss_no_lock_reverse_expand_resume() -> void:
 	var e_zero = _spawn_static("mireling", 1.0, float(_sm.escape_z) - 0.05)
 	e_zero._spawn_t = e_zero._spawn_dur
 	e_zero.attack_timer = 99.0
-	for i in 6:
+	for i in 7:
 		e_zero._process(dt)
 	var crossed_by_walk: bool = float(e_zero.position.z) >= float(_sm.escape_z)
 	_sm._carry_enemies(0.0)

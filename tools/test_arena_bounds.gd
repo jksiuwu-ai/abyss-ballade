@@ -174,7 +174,7 @@ func _test_enemy_chase_and_bounds() -> void:
 	e._clamp_and_place(Vector2(0.0, -5.0))
 	_check(_near(float(e.position.z), -5.0), "enemy_not_snapped_by_player_top_position", "z=%.2f" % float(e.position.z))
 	e._process(0.5)
-	_check(float(e.position.z) < -5.2 and float(e.position.z) > -9.5, "enemy_chases_player_upward_across_old_zone", "z=%.2f" % float(e.position.z))
+	_check(float(e.position.z) < -5.1 and float(e.position.z) > -9.5, "enemy_chases_player_upward_across_old_zone", "z=%.2f" % float(e.position.z))
 	# Enemy further south than player also just chases north instead of teleporting.
 	e.position = Vector3(0.0, 0.0, 2.0)
 	e._clamp_and_place(Vector2(0.0, 2.0))
@@ -182,7 +182,7 @@ func _test_enemy_chase_and_bounds() -> void:
 	e.windup_left = 0.0
 	e.attack_timer = 0.0
 	e._process(0.5)
-	_check(float(e.position.z) < 1.8, "enemy_south_chases_north_toward_player", "z=%.2f" % float(e.position.z))
+	_check(float(e.position.z) < 1.9, "enemy_south_chases_north_toward_player", "z=%.2f" % float(e.position.z))
 	# Enemy arena bounds full lane
 	e._clamp_and_place(Vector2(0.0, -999.0))
 	_check(_near(float(e.position.z), float(Data.ENEMY_ZONE_MIN_Z)), "enemy_clamped_at_top_lane_edge", "z=%.2f" % float(e.position.z))

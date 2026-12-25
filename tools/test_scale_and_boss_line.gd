@@ -1,6 +1,6 @@
 extends SceneTree
 ## Gate test for:
-## - Enemy movement speed -20% (global ENEMY_SPEED_SCALE; definitions/projectiles/push unchanged)
+## - Enemy movement speed -50% (global ENEMY_SPEED_SCALE; includes final-boss push movement)
 ## - All 3D scene polygons +50% vs previous baseline (scroll arena and fixed arena ArrayMesh tris)
 ## - All procedural pixel-art textures +50% linear resolution (pixel count x2.25) + 3D render scale 1.5
 ## - Final-boss glowing pressure line removed (invisible marker only, zero render nodes)
@@ -81,7 +81,7 @@ func _count_tree(n: Node) -> Dictionary:
 
 
 func _test_speed() -> void:
-	_check(_near(float(EnemyScript.ENEMY_SPEED_SCALE), 0.80, 0.0001), "enemy_speed_scale_is_0_80", str(EnemyScript.ENEMY_SPEED_SCALE))
+	_check(_near(float(EnemyScript.ENEMY_SPEED_SCALE), 0.40, 0.0001), "enemy_speed_scale_is_0_40", str(EnemyScript.ENEMY_SPEED_SCALE))
 	var kinds := ["mireling", "skitter", "brute", "thorncast", "gloamjelly", "motejelly", "sporevent", "sporeling", "gravemaw", "bog_tyrant", "thorn_oracle"]
 	var all_ok := true
 	var detail := ""
@@ -93,20 +93,20 @@ func _test_speed() -> void:
 			opts["stage_boss"] = true
 		var e = _combat._spawn_enemy(kind, 0.0, -5.0, opts)
 		var d: EnemyDefinition = e.definition
-		var expect: float = float(d.speed) * 0.80
+		var expect: float = float(d.speed) * 0.40
 		if not _near(float(e.speed), expect, 0.002):
 			all_ok = false
 			detail += "%s %.3f!=%.3f; " % [kind, float(e.speed), expect]
 		_combat.enemies.erase(e)
 		e.queue_free()
-	_check(all_ok, "all_enemy_kinds_speed_is_80pct_of_definition", detail)
-	# Speed multipliers stack on top of the 0.80 global scale; raw definition data is untouched.
+	_check(all_ok, "all_enemy_kinds_speed_is_40pct_of_definition", detail)
+	# Speed multipliers stack on top of the 0.40 global scale; raw definition data is untouched.
 	var e2 = _combat._spawn_enemy("mireling", 0.0, -5.0, {"with_fx": false, "speed_mult": 1.5})
-	_check(_near(float(e2.speed), 1.12 * 1.5 * 0.80, 0.002), "speed_multiplier_stacks_after_global_scale", str(e2.speed))
+	_check(_near(float(e2.speed), 1.12 * 1.5 * 0.40, 0.002), "speed_multiplier_stacks_after_global_scale", str(e2.speed))
 	_check(_near(float(Data.enemy("mireling").speed), 1.12, 0.001), "raw_definition_speed_data_unchanged", str(Data.enemy("mireling").speed))
 	_combat.enemies.erase(e2)
 	e2.queue_free()
-	# Player / projectile / final-boss pressure-front speeds stay untouched.
+	# Player / projectile and raw boss tuning remain untouched; runtime boss movement is scaled.
 	_check(_near(float(_combat.player.max_hp), 100.0, 0.01) and _near(float(_combat.player.catch_radius), 1.32, 0.001), "player_gameplay_untouched")
 	_check(_near(float(Data.RUN_TUNING.get("boss_push_speed", 0.0)), 0.44, 0.001) and _near(float(Data.RUN_TUNING.get("boss_track_speed", 0.0)), 0.32, 0.001), "boss_pressure_front_speed_unchanged")
 	_check(_near(float(Data.ball("small").size), 0.33, 0.001) and _near(float(Data.BASE_BALL_SPEED), 11.2, 0.001), "projectile_definition_and_speed_unchanged")

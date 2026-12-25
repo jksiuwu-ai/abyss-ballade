@@ -177,7 +177,7 @@ func _sample_pool(seg_idx: int, attempts: int) -> Dictionary:
 			out.detail = "x outside lane: %.2f" % float(e.position.x)
 		var exp_hp: float = float(base.hp) * sdef.enemy_hp_multiplier
 		var exp_dmg: float = float(base.damage) * sdef.enemy_damage_multiplier
-		var exp_spd: float = float(base.speed) * sdef.enemy_speed_multiplier * 0.80  # global enemy speed scale -20%
+		var exp_spd: float = float(base.speed) * sdef.enemy_speed_multiplier * 0.40  # global enemy speed scale -50%
 		if bool(e.is_elite):
 			out.elites += 1
 			out.elite_affixes[str(e.elite_affix)] = true
@@ -499,8 +499,8 @@ func _test_final_boss_push_pressure_and_defeat() -> void:
 	_sd.update(_sd.definition.boss_warning_duration - 1.0 + 0.05)
 	var fb = _combat.boss_enemy
 	_check(_sd.state == "final_boss" and fb != null and str(fb.kind) == "gravemaw" and bool(fb.is_boss) and bool(fb.push_boss), "final_boss_spawns_with_push_mode")
-	_check(fb != null and _near(float(fb.max_hp), 408.0 * 2.4, 0.05) and _near(float(fb.damage), 20.0 * 1.5, 0.05) and _near(float(fb.speed), 0.68 * 1.16 * 0.80, 0.01) and _near(float(fb.radius), 1.18) and _near(float(fb.bar_height), 4.85) and _near(float(fb.definition.scale), 1.05), "final_boss_uses_segment3_multipliers_and_frozen_body")
-	_check(fb != null and _near(float(fb.push_speed), 0.44, 0.001) and _near(float(fb.push_limit_z), 3.4, 0.001) and _near(float(fb.position.z), _sd.definition.boss_spawn_z, 0.01), "boss_push_speed_and_limit_come_from_stage_definition")
+	_check(fb != null and _near(float(fb.max_hp), 408.0 * 2.4, 0.05) and _near(float(fb.damage), 20.0 * 1.5, 0.05) and _near(float(fb.speed), 0.68 * 1.16 * 0.40, 0.01) and _near(float(fb.radius), 1.18) and _near(float(fb.bar_height), 4.85) and _near(float(fb.definition.scale), 1.05), "final_boss_uses_segment3_multipliers_and_frozen_body")
+	_check(fb != null and _near(float(fb.push_speed), 0.22, 0.001) and _near(float(fb.push_track_speed), 0.16, 0.001) and _near(float(fb.push_limit_z), 3.4, 0.001) and _near(float(fb.position.z), _sd.definition.boss_spawn_z, 0.01), "boss_push_speed_and_limit_come_from_stage_definition")
 	_check(_named("on_final_boss_spawned").size() == 1 and _combat.boss_enemy == fb and _sd.boss_is_final and _sd.get_live_alive_cap() == 0, "final_boss_event_and_normal_spawn_cap_zero")
 	_check(str(_combat.hud._stage_status_label(_sd)) == "最終首領" and _combat._pressure_line.visible and not _sd.pressure_started, "hud_final_boss_and_pressure_line_visible")
 	# Boss pushes slowly toward the player; player's usable Z shrinks in sync.
@@ -511,7 +511,7 @@ func _test_final_boss_push_pressure_and_defeat() -> void:
 	var mid_checked: bool = false
 	var monotonic_ok: bool = true
 	var prev_min_z: float = base_min_z
-	while float(fb.position.z) < float(fb.push_limit_z) - 0.01 and guard < 300:
+	while float(fb.position.z) < float(fb.push_limit_z) - 0.01 and guard < 500:
 		guard += 1
 		fb._process_push_boss(0.2, fb._phase_def())
 		_sd.update(0.2)
@@ -523,7 +523,7 @@ func _test_final_boss_push_pressure_and_defeat() -> void:
 			mid_checked = true
 			_check(cur_min > base_min_z and _near(cur_min, clampf(float(fb.position.z) + float(_sd.definition.boss_pressure_clearance), base_min_z, float(Data.PLAYER_ZONE_MAX_Z) - 0.35), 0.001), "player_space_shrinks_with_boss_push", "boss_z=%.2f min_z=%.2f" % [fb.position.z, cur_min])
 			_check(_combat._pressure_line.visible and _near(float(_combat._pressure_line.position.z), cur_min, 0.01) and _combat._pressure_ratio > 0.1 and _combat._pressure_ratio < 0.95, "pressure_line_and_camera_feedback_track_boss_push", "ratio=%.2f line_z=%.2f" % [_combat._pressure_ratio, _combat._pressure_line.position.z])
-	_check(guard < 300 and float(fb.position.z) >= float(fb.push_limit_z) - 0.05 and mid_checked and monotonic_ok, "boss_pushes_to_lowest_limit_smoothly", "z=%.2f steps=%d" % [fb.position.z, guard])
+	_check(guard < 500 and float(fb.position.z) >= float(fb.push_limit_z) - 0.05 and mid_checked and monotonic_ok, "boss_pushes_to_lowest_limit_smoothly", "z=%.2f steps=%d" % [fb.position.z, guard])
 	_check(_events.filter(func(ev): return ev.id == "on_enemy_spawned" and bool(ev.payload.get("director_spawn", false))).is_empty(), "no_continuous_normal_spawns_during_final_boss")
 	_check(not _sd.pressure_started and _near(float(_combat.get_player_min_z()), 5.55, 0.02), "player_space_squeezed_before_pressure_damage", "min_z=%.2f" % _combat.get_player_min_z())
 	# Reaching lowest limit: grace warning, then pressure DoT begins.
