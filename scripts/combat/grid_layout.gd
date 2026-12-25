@@ -1,7 +1,7 @@
 extends RefCounted
 ## Phase F tile-grid math shared by spawning, formations, splits and tests.
 ## Tile size is fixed for the whole run (base lane 13.2u / 7 = 1.8857u); the usable
-## column count grows with the arena: Stage 1/2/3 -> 7 / 8 / 9 columns, centred.
+## column count grows with the arena: Stage 1/2/3 -> 7 / 9 / 11 columns (lane widens, tile fixed).
 
 const Data = preload("res://scripts/combat/combat_data.gd")
 const TILE := Data.TILE_WIDTH
@@ -45,9 +45,20 @@ static func footprint_size(kind: String) -> Vector2:
 	return Vector2(TILE, TILE)
 
 
-## Reserved grid cells (S reserves a full 1x1 cell even though its base is 0.58-0.65 tile).
+## Bounding-box cells of a kind (legacy rect reservations / placement math).
 static func reserved_cells(kind: String) -> Vector2i:
 	return footprint_tiles(kind)
+
+
+## Actual polyomino cells of a kind (row 0 = front). L shapes do not reserve their notch.
+static func shape_cells(kind: String) -> Array:
+	if Data.has_enemy(kind):
+		return Data.enemy(kind).footprint_cells.duplicate()
+	return [Vector2i(0, 0)]
+
+
+static func cell_count(kind: String) -> int:
+	return shape_cells(kind).size()
 
 
 static func row_to_dist(row: int) -> float:
@@ -62,17 +73,23 @@ static func fits(cols: int, col_start: int, width: int) -> bool:
 	return col_start >= 0 and width >= 1 and col_start + width <= cols
 
 
-## Try to reserve a rectangular block of cells. Returns false (and leaves the map untouched) on conflict.
-static func try_reserve(reserved: Dictionary, cols: int, col_start: int, row_start: int, fw: int, fh: int) -> bool:
-	if not fits(cols, col_start, fw) or row_start < 0:
+## Try to reserve cells at (col_start,row_start). With `cells` given, only the polyomino
+## shape cells are reserved (L notches stay free); otherwise the fw x fh rectangle is used.
+## Returns false (and leaves the map untouched) on conflict or out-of-bounds.
+static func try_reserve(reserved: Dictionary, cols: int, col_start: int, row_start: int, fw: int, fh: int, cells: Array = []) -> bool:
+	if row_start < 0 or not fits(cols, col_start, fw):
 		return false
-	for dc in fw:
-		for dr in fh:
-			if reserved.has(Vector2i(col_start + dc, row_start + dr)):
-				return false
-	for dc in fw:
-		for dr in fh:
-			reserved[Vector2i(col_start + dc, row_start + dr)] = true
+	var list: Array = cells
+	if list.is_empty():
+		list = []
+		for dc in fw:
+			for dr in fh:
+				list.append(Vector2i(dc, dr))
+	for c in list:
+		if reserved.has(Vector2i(col_start + c.x, row_start + c.y)):
+			return false
+	for c in list:
+		reserved[Vector2i(col_start + c.x, row_start + c.y)] = true
 	return true
 
 
@@ -124,7 +141,7 @@ static func expand_scroll_grid_group(group: Dictionary, lane_half: float, segmen
 				while col >= cols:
 					col -= cols
 					row += 1
-				if try_reserve(reserved, cols, col, row, fp.x, fp.y):
+				if try_reserve(reserved, cols, col, row, fp.x, fp.y, shape_cells(kind)):
 					out.append(_entry(kind, col, row, fp.x, pattern, lane_half))
 					placed += 1
 			if placed < 2:
@@ -143,7 +160,7 @@ static func expand_scroll_grid_group(group: Dictionary, lane_half: float, segmen
 					start2 = clampi(start2 + 1, 0, maxi(0, cols - take * fp.x))
 				for c in take:
 					var col2: int = start2 + c * fp.x
-					if try_reserve(reserved, cols, col2, row_i * 2, fp.x, fp.y):
+					if try_reserve(reserved, cols, col2, row_i * 2, fp.x, fp.y, shape_cells(kind)):
 						out.append(_entry(kind, col2, row_i * 2, fp.x, pattern, lane_half))
 				left -= take
 				row_i += 1
@@ -153,7 +170,7 @@ static func expand_scroll_grid_group(group: Dictionary, lane_half: float, segmen
 			var made: int = 0
 			var center: int = cols / 2
 			var c0: int = clampi(center - (fp.x / 2), 0, cols - fp.x)
-			if try_reserve(reserved, cols, c0, 0, fp.x, fp.y):
+			if try_reserve(reserved, cols, c0, 0, fp.x, fp.y, shape_cells(kind)):
 				out.append(_entry(kind, c0, 0, fp.x, pattern, lane_half))
 				made += 1
 			var pair_i: int = 1
@@ -167,7 +184,7 @@ static func expand_scroll_grid_group(group: Dictionary, lane_half: float, segmen
 					if fp.x == 1:
 						col3 = center + side * pair_i
 					col3 = clampi(col3, 0, cols - fp.x)
-					if try_reserve(reserved, cols, col3, row2, fp.x, fp.y):
+					if try_reserve(reserved, cols, col3, row2, fp.x, fp.y, shape_cells(kind)):
 						out.append(_entry(kind, col3, row2, fp.x, pattern, lane_half))
 						made += 1
 				pair_i += 1
@@ -179,7 +196,7 @@ static func expand_scroll_grid_group(group: Dictionary, lane_half: float, segmen
 			for i in count:
 				var row3: int = (i / 2) * 2
 				var col4: int = left_col if (i % 2) == 0 else right_col
-				if try_reserve(reserved, cols, col4, row3, fp.x, fp.y):
+				if try_reserve(reserved, cols, col4, row3, fp.x, fp.y, shape_cells(kind)):
 					out.append(_entry(kind, col4, row3, fp.x, pattern, lane_half))
 			if out.size() < 2:
 				out = _fallback_rows(kind, count, pattern, lane_half, reserved)
@@ -189,7 +206,7 @@ static func expand_scroll_grid_group(group: Dictionary, lane_half: float, segmen
 				big_kind = kind
 			var bfp: Vector2i = reserved_cells(big_kind)
 			var bcol: int = clampi(int(floor((float(cols) - float(bfp.x)) * 0.5)), 0, cols - bfp.x)
-			if try_reserve(reserved, cols, bcol, 0, bfp.x, bfp.y):
+			if try_reserve(reserved, cols, bcol, 0, bfp.x, bfp.y, shape_cells(big_kind)):
 				out.append(_entry(big_kind, bcol, 0, bfp.x, pattern, lane_half))
 			var escorts: int = maxi(0, count - 1)
 			var left_slots: Array = []
@@ -203,7 +220,7 @@ static func expand_scroll_grid_group(group: Dictionary, lane_half: float, segmen
 			for c in left_slots + right_slots:
 				if picked >= escorts:
 					break
-				if try_reserve(reserved, cols, int(c), 0, fp.x, fp.y):
+				if try_reserve(reserved, cols, int(c), 0, fp.x, fp.y, shape_cells(kind)):
 					out.append(_entry(kind, int(c), 0, fp.x, pattern, lane_half))
 					picked += 1
 			var extra_row: int = 2
@@ -211,7 +228,7 @@ static func expand_scroll_grid_group(group: Dictionary, lane_half: float, segmen
 				for c in range(cols - fp.x, -1, -1):
 					if picked >= escorts:
 						break
-					if try_reserve(reserved, cols, int(c), extra_row, fp.x, fp.y):
+					if try_reserve(reserved, cols, int(c), extra_row, fp.x, fp.y, shape_cells(kind)):
 						out.append(_entry(kind, int(c), extra_row, fp.x, pattern, lane_half))
 						picked += 1
 				extra_row += 2
@@ -225,7 +242,7 @@ static func expand_scroll_grid_group(group: Dictionary, lane_half: float, segmen
 			for c in order:
 				if placed2 >= foes:
 					break
-				if try_reserve(reserved, cols, int(c), 0, fp.x, fp.y):
+				if try_reserve(reserved, cols, int(c), 0, fp.x, fp.y, shape_cells(kind)):
 					out.append(_entry(kind, int(c), 0, fp.x, pattern, lane_half))
 					placed2 += 1
 			var row4: int = 2
@@ -233,7 +250,7 @@ static func expand_scroll_grid_group(group: Dictionary, lane_half: float, segmen
 				for c in order:
 					if placed2 >= foes:
 						break
-					if try_reserve(reserved, cols, int(c), row4, fp.x, fp.y):
+					if try_reserve(reserved, cols, int(c), row4, fp.x, fp.y, shape_cells(kind)):
 						out.append(_entry(kind, int(c), row4, fp.x, pattern, lane_half))
 						placed2 += 1
 				row4 += 2
@@ -263,7 +280,7 @@ static func _fallback_rows(kind: String, count: int, formation: String, lane_hal
 	while made < count and row < 24:
 		var col: int = 0
 		while col + fp.x <= cols and made < count:
-			if try_reserve(reserved, cols, col, row, fp.x, fp.y):
+			if try_reserve(reserved, cols, col, row, fp.x, fp.y, shape_cells(kind)):
 				out.append(_entry(kind, col, row, fp.x, formation, lane_half))
 				made += 1
 			col += fp.x

@@ -231,7 +231,7 @@ func _test_pools_stats_and_elites() -> void:
 	var thorn_def: EnemyDefinition = Data.enemy("thorncast")
 	_check(_near(float(mb1.radius), float(brute_def.radius)) and _near(float(mb1.height), float(brute_def.height)) and _near(float(mb1.scale), float(brute_def.scale)) and str(mb1.model_id) == "brute", "miniboss1_reuses_brute_model_with_frozen_body")
 	_check(_near(float(mb2.radius), float(thorn_def.radius)) and _near(float(mb2.height), float(thorn_def.height)) and _near(float(mb2.scale), float(thorn_def.scale)) and str(mb2.model_id) == "thorncast", "miniboss2_reuses_thorncast_model_with_frozen_body")
-	_check(str(mb1.display_name) != str(mb2.display_name) and _near(float(mb1.hp) * float(mb1.hp_multiplier), 680.0) and _near(float(mb2.hp) * float(mb2.hp_multiplier), 680.0) and (mb1.boss_phases[1].shot_pattern.pattern != mb2.boss_phases[1].shot_pattern.pattern), "two_minibosses_have_distinct_names_skills_and_class_hp")
+	_check(str(mb1.display_name) != str(mb2.display_name) and _near(float(mb1.hp) * float(mb1.hp_multiplier), 680.0) and _near(float(mb2.hp) * float(mb2.hp_multiplier), 816.0) and (mb1.boss_phases[1].shot_pattern.pattern != mb2.boss_phases[1].shot_pattern.pattern), "two_minibosses_have_distinct_names_skills_and_class_hp")
 
 
 # ===========================================================================
@@ -389,11 +389,11 @@ func _test_miniboss1_reactor_and_expansion() -> void:
 	var n_before_warning: int = _combat.enemies.size()
 	_sd.update(1.0)
 	_check(_combat.enemies.size() == n_before_warning and _sd.state == "boss_warning", "normal_spawn_paused_during_boss_warning", "before=%d after=%d" % [n_before_warning, _combat.enemies.size()])
-	_check(_sd.arena_multiplier > 1.0 and _sd.arena_multiplier < 1.2 and _sd.arena_half_width > 6.6 and _sd.arena_half_width < 7.92, "preboss_expansion_is_smooth_midway_at_1s", "mult=%.3f half=%.3f" % [_sd.arena_multiplier, _sd.arena_half_width])
+	_check(_sd.arena_multiplier > 1.0 and _sd.arena_multiplier < 1.285714 and _sd.arena_half_width > 6.6 and _sd.arena_half_width < 8.485714, "preboss_expansion_is_smooth_midway_at_1s", "mult=%.3f half=%.3f" % [_sd.arena_multiplier, _sd.arena_half_width])
 	_check(_near(float(_combat.arena.scale.x), _sd.arena_multiplier, 0.0005) and _near(float(_combat.lane_half_width), _sd.arena_half_width, 0.001) and _combat._cam_zoom_target > 1.01 and _combat._cam_zoom_target < 1.21, "arena_walls_player_range_camera_follow_live_preboss_width", "scale=%.3f half=%.3f zoomT=%.3f" % [_combat.arena.scale.x, _combat.lane_half_width, _combat._cam_zoom_target])
 	_check(_named("on_arena_expanded").is_empty(), "arena_not_expanded_before_two_seconds")
 	_sd.update(_sd.definition.boss_warning_duration - 1.0 + 0.05)
-	_check(_named("on_arena_expanded").size() == 1 and _near(_sd.arena_multiplier, 1.2, 0.001) and _near(_combat.lane_half_width, 7.92, 0.001) and _near(float(_combat.arena.scale.x), 1.2, 0.001) and _near(_combat._cam_zoom_target, 1.22, 0.001), "arena_reaches_1_2_before_miniboss_spawns", "half=%.3f zoomT=%.3f" % [_combat.lane_half_width, _combat._cam_zoom_target])
+	_check(_named("on_arena_expanded").size() == 1 and _near(_sd.arena_multiplier, 1.285714, 0.001) and _near(_combat.lane_half_width, 8.485714, 0.001) and _near(float(_combat.arena.scale.x), 1.285714, 0.001) and _near(_combat._cam_zoom_target, 1.22, 0.001), "arena_reaches_9_7_before_miniboss_spawns", "half=%.3f zoomT=%.3f" % [_combat.lane_half_width, _combat._cam_zoom_target])
 	var boss = _combat.boss_enemy
 	_check(_sd.state == "miniboss" and boss != null and str(boss.kind) == "bog_tyrant" and str(boss.display_name) == "BOG TYRANT" and bool(boss.is_boss), "miniboss1_spawns_at_segment1_end")
 	_check(boss != null and int(boss.boss_phase_count) == 2 and boss.definition.model_id == "brute" and _near(float(boss.radius), 0.90) and _near(float(boss.bar_height), 3.15) and _near(float(boss.max_hp), 680.0) and boss.footprint_tiles == Vector2i(3, 2) and boss.size_class == "MINIBOSS", "miniboss1_class_stats_phases_and_footprint")
@@ -417,8 +417,8 @@ func _test_miniboss1_reactor_and_expansion() -> void:
 	# Respire (2.2s): no extra widening, no normal spawns, player bounds use the widened arena.
 	_events.clear()
 	_sd.update(1.0)
-	_check(_sd.state == "expanding" and _near(_sd.arena_multiplier, 1.2, 0.001) and _near(_sd.arena_half_width, 7.92, 0.001), "respite_keeps_preboss_widened_arena", "mult=%.3f half=%.3f" % [_sd.arena_multiplier, _sd.arena_half_width])
-	_check(_near(float(_combat.arena.scale.x), 1.2, 0.0005) and _near(float(_combat.lane_half_width), 7.92, 0.001) and _near(_combat._cam_zoom_target, 1.22, 0.001), "arena_walls_player_range_camera_hold_widened_values", "scale=%.3f half=%.3f zoomT=%.3f" % [_combat.arena.scale.x, _combat.lane_half_width, _combat._cam_zoom_target])
+	_check(_sd.state == "expanding" and _near(_sd.arena_multiplier, 1.285714, 0.001) and _near(_sd.arena_half_width, 8.485714, 0.001), "respite_keeps_preboss_widened_arena", "mult=%.3f half=%.3f" % [_sd.arena_multiplier, _sd.arena_half_width])
+	_check(_near(float(_combat.arena.scale.x), 1.285714, 0.0005) and _near(float(_combat.lane_half_width), 8.485714, 0.001) and _near(_combat._cam_zoom_target, 1.22, 0.001), "arena_walls_player_range_camera_hold_widened_values", "scale=%.3f half=%.3f zoomT=%.3f" % [_combat.arena.scale.x, _combat.lane_half_width, _combat._cam_zoom_target])
 	_check(_named("on_enemy_spawned").is_empty(), "normal_spawning_suppressed_during_respite")
 	_check(_named("on_arena_expand_started").is_empty() and _named("on_arena_expanded").is_empty(), "respite_emits_no_extra_expansion_events")
 	# Player cannot leave the widened boundary; old enemies remain inside.
@@ -456,21 +456,21 @@ func _test_miniboss2_and_segment3() -> void:
 	_sd.spawn_fx_enabled = false
 	_sd.debug_force_segment(1, true)
 	_clear_enemies_quiet()
-	_check(_near(_combat.lane_half_width, 7.92, 0.001) and _near(float(_combat.arena.scale.x), 1.2, 0.001) and _near(float(_sd.definition.camera_zoom), 1.22), "segment2_starts_at_1_2_width_and_zoom_1_22")
+	_check(_near(_combat.lane_half_width, 8.485714, 0.001) and _near(float(_combat.arena.scale.x), 1.285714, 0.001) and _near(float(_sd.definition.camera_zoom), 1.22), "segment2_starts_at_9_7_width_and_zoom_1_22")
 	_events.clear()
 	_check(bool(_sd.debug_summon_boss()) and _sd.state == "miniboss", "segment2_boss_summon_enters_miniboss")
-	_check(_near(_sd.arena_multiplier, 1.4, 0.001) and _near(_combat.lane_half_width, 9.24, 0.001) and _near(float(_combat.arena.scale.x), 1.4, 0.001) and _near(float(_combat._cam_zoom_target), 1.30, 0.001), "second_preboss_widening_reaches_1_4_before_boss", "half=%.3f zoomT=%.3f" % [_combat.lane_half_width, _combat._cam_zoom_target])
+	_check(_near(_sd.arena_multiplier, 1.571429, 0.001) and _near(_combat.lane_half_width, 10.371429, 0.001) and _near(float(_combat.arena.scale.x), 1.571429, 0.001) and _near(float(_combat._cam_zoom_target), 1.30, 0.001), "second_preboss_widening_reaches_11_7_before_boss", "half=%.3f zoomT=%.3f" % [_combat.lane_half_width, _combat._cam_zoom_target])
 	var boss = _combat.boss_enemy
 	_check(boss != null and str(boss.kind) == "thorn_oracle" and str(boss.display_name) == "THORN ORACLE" and bool(boss.is_boss) and int(boss.boss_phase_count) == 2, "segment2_miniboss_is_thorn_oracle")
-	_check(boss != null and _near(float(boss.max_hp), 680.0) and _near(float(boss.radius), 0.64) and _near(float(boss.bar_height), 2.45) and _near(float(boss.definition.scale), 1.16) and boss.definition.model_id == "thorncast" and boss.footprint_tiles == Vector2i(4, 2) and boss.size_class == "MINIBOSS", "thorn_oracle_class_stats_and_footprint")
+	_check(boss != null and _near(float(boss.max_hp), 816.0) and _near(float(boss.radius), 0.64) and _near(float(boss.bar_height), 2.45) and _near(float(boss.definition.scale), 1.16) and boss.definition.model_id == "thorncast" and boss.footprint_tiles == Vector2i(4, 2) and boss.size_class == "MINIBOSS", "thorn_oracle_class_stats_and_footprint")
 	_check(boss != null and str(boss.definition.boss_phases[1].shot_pattern.pattern) == "ring" and int(boss.definition.boss_phases[1].shot_pattern.count) == 10 and str(boss.definition.boss_phases[1].enter_summon.kind) == "skitter", "thorn_oracle_custom_ring_and_summon_skills")
 	_check(boss != null and boss.bar_color != Color("#7dffb0") and boss.definition.boss_phases[0].shot_pattern.color != Data.miniboss_def("bog_tyrant").boss_phases[0].shot_pattern.color, "second_miniboss_has_distinct_colors")
-	_check(_named("on_arena_expand_started").size() == 1 and _near(float(_named("on_arena_expand_started")[0].payload.from_multiplier), 1.2, 0.001) and _near(float(_named("on_arena_expand_started")[0].payload.to_multiplier), 1.4, 0.001) and _named("on_arena_expanded").size() == 1, "second_expansion_events_fire_before_boss")
+	_check(_named("on_arena_expand_started").size() == 1 and _near(float(_named("on_arena_expand_started")[0].payload.from_multiplier), 1.285714, 0.001) and _near(float(_named("on_arena_expand_started")[0].payload.to_multiplier), 1.571429, 0.001) and _named("on_arena_expanded").size() == 1, "second_expansion_events_fire_before_boss")
 	_events.clear()
 	_lethal(boss)
 	_check(_sd.state == "expanding" and _sd.reactor_drop_pending and _combat._reactor_drop_node != null and _named("on_miniboss_defeated").size() == 1 and _named("on_boss_respite_started").size() == 1 and _named("on_arena_expand_started").is_empty(), "miniboss2_death_drops_reactor_and_starts_respite")
 	_sd.update(_sd.definition.respite_duration + 0.15)
-	_check(_sd.state == "segment" and _sd.segment_index == 2 and _near(_sd.arena_multiplier, 1.4, 0.001) and _near(_combat.lane_half_width, 9.24, 0.001) and _near(float(_combat.arena.scale.x), 1.4, 0.001) and _near(float(_combat._cam_zoom_target), 1.30, 0.001), "second_preboss_width_enters_segment3", "half=%.3f zoomT=%.3f" % [_combat.lane_half_width, _combat._cam_zoom_target])
+	_check(_sd.state == "segment" and _sd.segment_index == 2 and _near(_sd.arena_multiplier, 1.571429, 0.001) and _near(_combat.lane_half_width, 10.371429, 0.001) and _near(float(_combat.arena.scale.x), 1.571429, 0.001) and _near(float(_combat._cam_zoom_target), 1.30, 0.001), "second_preboss_width_enters_segment3", "half=%.3f zoomT=%.3f" % [_combat.lane_half_width, _combat._cam_zoom_target])
 	_check(paused and bool(_combat.fusion_manager.reactor_open) and _sd.reactor_collect_count == 1 and _named("on_reactor_collected").size() == 1 and _named("on_arena_expand_started").is_empty(), "miniboss2_reactor_guaranteed_again_and_events", "paused=%s reactor=%s collected=%d" % [str(paused), str(_combat.fusion_manager.reactor_open), _sd.reactor_collect_count])
 	_check(_named("on_arena_expanded").is_empty(), "miniboss2_respite_emits_no_expansion_event")
 	_combat.fusion_manager.close_reactor()
@@ -499,7 +499,7 @@ func _test_final_boss_push_pressure_and_defeat() -> void:
 	_sd.update(_sd.definition.boss_warning_duration - 1.0 + 0.05)
 	var fb = _combat.boss_enemy
 	_check(_sd.state == "final_boss" and fb != null and str(fb.kind) == "gravemaw" and bool(fb.is_boss) and bool(fb.push_boss), "final_boss_spawns_with_push_mode")
-	_check(fb != null and _near(float(fb.max_hp), 490.0 * 2.4, 0.05) and _near(float(fb.damage), 20.0 * 1.5, 0.05) and _near(float(fb.speed), 0.68 * 1.16 * 0.80, 0.01) and _near(float(fb.radius), 1.18) and _near(float(fb.bar_height), 4.85) and _near(float(fb.definition.scale), 1.05), "final_boss_uses_segment3_multipliers_and_frozen_body")
+	_check(fb != null and _near(float(fb.max_hp), 408.0 * 2.4, 0.05) and _near(float(fb.damage), 20.0 * 1.5, 0.05) and _near(float(fb.speed), 0.68 * 1.16 * 0.80, 0.01) and _near(float(fb.radius), 1.18) and _near(float(fb.bar_height), 4.85) and _near(float(fb.definition.scale), 1.05), "final_boss_uses_segment3_multipliers_and_frozen_body")
 	_check(fb != null and _near(float(fb.push_speed), 0.44, 0.001) and _near(float(fb.push_limit_z), 3.4, 0.001) and _near(float(fb.position.z), _sd.definition.boss_spawn_z, 0.01), "boss_push_speed_and_limit_come_from_stage_definition")
 	_check(_named("on_final_boss_spawned").size() == 1 and _combat.boss_enemy == fb and _sd.boss_is_final and _sd.get_live_alive_cap() == 0, "final_boss_event_and_normal_spawn_cap_zero")
 	_check(str(_combat.hud._stage_status_label(_sd)) == "最終首領" and _combat._pressure_line.visible and not _sd.pressure_started, "hud_final_boss_and_pressure_line_visible")
@@ -606,7 +606,7 @@ func _test_victory_and_restart_reset() -> void:
 	_check(_near(_sd.definition.enemy_hp_multiplier, 1.0) and _near(_sd.definition.enemy_speed_multiplier, 1.0) and _near(_sd.definition.elite_chance, 0.02) and _combat._reactor_drop_node == null, "restart_restores_segment1_enemy_strength_and_clears_drop")
 	# Also reset after having expanded (simulating restart mid/late run).
 	_sd.debug_force_segment(2, true)
-	_check(_near(_combat.lane_half_width, 9.24, 0.001) and _near(float(_combat.arena.scale.x), 1.4, 0.001), "debug_force_segment3_sets_width_for_restart_test")
+	_check(_near(_combat.lane_half_width, 10.371429, 0.001) and _near(float(_combat.arena.scale.x), 1.571429, 0.001), "debug_force_segment3_sets_width_for_restart_test")
 	_combat.start_run("wanderer")
 	_sd = _combat.stage_director
 	_check(_sd.state == "segment" and _sd.segment_index == 0 and _near(_combat.lane_half_width, 6.6, 0.001) and _near(float(_combat.arena.scale.x), 1.0, 0.001) and _near(_combat._cam_zoom_target, 1.0, 0.001), "restart_from_segment3_restores_width_and_zoom")

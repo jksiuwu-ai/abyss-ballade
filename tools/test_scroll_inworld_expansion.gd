@@ -114,31 +114,31 @@ func _run() -> void:
 	await process_frame
 	_check(_near(float(_arena._scroll_right_pivots[0].position.x), 0.66, 0.001) and _near(float(_arena._scroll_far_right_pivots[0].position.x), 0.363, 0.001) and cam.position.is_equal_approx(cam_pos0) and _near(float(_arena.scale.x), 1.0, 0.0001), "mid_expansion_slides_sides_smoothly_without_zoom")
 
-	# --- Stage 2 -> 3: lane 7.92 -> 9.24 (total delta 2.64)
-	_combat.apply_arena_framing(float(Data.BASE_LANE_HALF_WIDTH) * 1.4, 1.30, false)
+	# --- Stage 2 -> 3: lane 8.486 -> 10.371 (total delta 3.771)
+	_combat.apply_arena_framing(float(Data.BASE_LANE_HALF_WIDTH) * 1.571429, 1.30, false)
 	await process_frame
-	_check(_near(float(_combat.lane_half_width), 9.24, 0.001) and _near(float(_arena._scroll_right_pivots[0].position.x), 2.64, 0.001) and _near(float(_arena._scroll_far_right_pivots[0].position.x), 1.452, 0.001) and _near(float(_arena.scale.x), 1.0, 0.0001), "stage3_sides_slide_out_2_64_no_scale")
+	_check(_near(float(_combat.lane_half_width), 10.371429, 0.001) and _near(float(_arena._scroll_right_pivots[0].position.x), 3.771429, 0.001) and _near(float(_arena._scroll_far_right_pivots[0].position.x), 2.074286, 0.001) and _near(float(_arena.scale.x), 1.0, 0.0001), "stage3_sides_slide_out_3_77_no_scale")
 	_check(cam.position.is_equal_approx(cam_pos0) and cam.rotation.is_equal_approx(cam_rot0) and _near(cam.fov, fov0, 0.0001) and _near(float(_combat._cam_zoom_target), 1.0, 0.001), "stage3_camera_still_fixed")
-	_check(_near(_mesh_min_abs_x(batch0), 7.156 + 2.64, 0.04), "stage3_side_geometry_translated_by_2_64", "min_abs_x=%.3f" % _mesh_min_abs_x(batch0))
+	_check(_near(_mesh_min_abs_x(batch0), 7.156 + 3.771429, 0.04), "stage3_side_geometry_translated_by_3_77", "min_abs_x=%.3f" % _mesh_min_abs_x(batch0))
 	_player.position = Vector3(0.0, 0.0, 4.3)
 	Input.action_press("move_right")
 	_player.process_input(2.0, float(_combat.lane_half_width))
 	Input.action_release("move_right")
-	_check(_near(float(_player.position.x), 9.24 - 0.55, 0.02), "stage3_player_x_bound_uses_new_width", "x=%.3f" % float(_player.position.x))
+	_check(_near(float(_player.position.x), 10.371429 - 1.011429, 0.02), "stage3_player_x_bound_uses_new_width", "x=%.3f" % float(_player.position.x))
 	_check(_near(float(_combat.get_screen_top_ground_z()), top0, 0.002) and _near(float(_combat.get_player_min_z()), pmin0, 0.01), "stage3_vertical_gameplay_window_unchanged")
 
 	# --- Stage jump (F3/F5 checkpoint helper) snaps the director to stage 3 with sides out.
-	_check(_combat.stage_director.debug_force_segment(2, true) and _near(float(_combat.lane_half_width), 9.24, 0.001) and _near(float(_arena._scroll_right_pivots[0].position.x), 2.64, 0.001), "stage_jump_snaps_to_stage3_width")
+	_check(_combat.stage_director.debug_force_segment(2, true) and _near(float(_combat.lane_half_width), 10.371429, 0.001) and _near(float(_arena._scroll_right_pivots[0].position.x), 3.771429, 0.001), "stage_jump_snaps_to_stage3_width")
 	await process_frame
 	_check(cam.position.is_equal_approx(cam_pos0) and _near(cam.fov, fov0, 0.0001) and _near(float(_combat._cam_zoom_target), 1.0, 0.001), "stage_jump_keeps_fixed_scroll_camera")
 
 	# --- F7 A/B: fixed legacy restores x-scale + zoom; scroll returns to in-world expansion
 	_combat.set_layout_mode("fixed")
 	await process_frame
-	_check(_near(float(_arena.scale.x), 1.4, 0.01) and float(_combat._cam_zoom_target) > 1.2 and float(cam.position.y) > cam_pos0.y * 1.1, "f7_fixed_restores_legacy_scale_and_zoom", "scale=%.2f zoom_t=%.2f cam_y=%.2f" % [_arena.scale.x, _combat._cam_zoom_target, cam.position.y])
+	_check(_near(float(_arena.scale.x), 1.571429, 0.01) and float(_combat._cam_zoom_target) > 1.2 and float(cam.position.y) > cam_pos0.y * 1.1, "f7_fixed_restores_legacy_scale_and_zoom", "scale=%.2f zoom_t=%.2f cam_y=%.2f" % [_arena.scale.x, _combat._cam_zoom_target, cam.position.y])
 	_combat.set_layout_mode("scroll")
 	await process_frame
-	_check(_near(float(_arena.scale.x), 1.0, 0.0001) and _near(float(_combat._cam_zoom_target), 1.0, 0.001) and cam.position.is_equal_approx(cam_pos0) and _near(float(_arena._scroll_right_pivots[0].position.x), 2.64, 0.001), "f7_scroll_restores_fixed_camera_and_inworld_width")
+	_check(_near(float(_arena.scale.x), 1.0, 0.0001) and _near(float(_combat._cam_zoom_target), 1.0, 0.001) and cam.position.is_equal_approx(cam_pos0) and _near(float(_arena._scroll_right_pivots[0].position.x), 3.771429, 0.001), "f7_scroll_restores_fixed_camera_and_inworld_width")
 
 	# --- Reset to stage 1 collapses sides again, camera remains fixed
 	_combat.apply_arena_framing(float(Data.BASE_LANE_HALF_WIDTH), 1.0, true)

@@ -144,7 +144,7 @@ func _test_player_bounds_expanded() -> void:
 	_fresh()
 	_combat.stage_director.debug_force_segment(2, true)
 	var half: float = float(_combat.lane_half_width)
-	_check(_near(half, float(Data.BASE_LANE_HALF_WIDTH) * 1.4, 0.01) and _near(float(_combat.arena.scale.x), 1.4, 0.01), "expanded_arena_uses_segment3_width", "half=%.2f scale=%.3f" % [half, float(_combat.arena.scale.x)])
+	_check(_near(half, float(Data.BASE_LANE_HALF_WIDTH) * 1.571429, 0.01) and _near(float(_combat.arena.scale.x), 1.571429, 0.01), "expanded_arena_uses_segment3_width", "half=%.2f scale=%.3f" % [half, float(_combat.arena.scale.x)])
 	_player.position = Vector3(0.0, 0.0, 3.0)
 	_move_once("move_right", 6.0, half)
 	_check(_near(float(_player.position.x), half - float(Data.PLAYER_WALL_MARGIN)), "expanded_arena_player_x_bound_follows_lane", "half=%.2f x=%.2f" % [half, float(_player.position.x)])

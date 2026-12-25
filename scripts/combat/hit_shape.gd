@@ -250,7 +250,21 @@ static func _closest_point_on_segment(p: Vector2, a: Vector2, b: Vector2) -> Vec
 	return a + ab * t
 
 
-## Exact convex polygon vs circle contact in the polygon's local XZ space.
+## Even-odd ray-cast point-in-polygon test (works for convex and concave outlines).
+static func _point_in_polygon(p: Vector2, polygon: PackedVector2Array) -> bool:
+	var inside: bool = false
+	var n: int = polygon.size()
+	for i in n:
+		var a: Vector2 = polygon[i]
+		var b: Vector2 = polygon[(i + 1) % n]
+		if (a.y > p.y) != (b.y > p.y):
+			var x_at: float = a.x + (p.y - a.y) / (b.y - a.y) * (b.x - a.x)
+			if p.x < x_at:
+				inside = not inside
+	return inside
+
+
+## Exact polygon vs circle contact in the polygon's local XZ space (convex or concave).
 ## `center` is the circle center relative to the polygon origin.
 ## Returns {} when separated; otherwise:
 ##   { "normal": Vector2 (out of polygon toward circle),
@@ -264,30 +278,27 @@ static func circle_vs_polygon(center: Vector2, radius: float, polygon: PackedVec
 	var br: float = polygon_bounding_radius(polygon)
 	if center.distance_to(c) > br + radius + 0.001:
 		return {}
-	# Inside test: all signed edge distances are non-positive for a CCW polygon.
-	var inside: bool = true
-	var best_d: float = -INF
-	var best_edge: int = 0
-	for i in n:
-		var a: Vector2 = polygon[i]
-		var b: Vector2 = polygon[(i + 1) % n]
-		var out_n: Vector2 = edge_outward_normal(a, b)
-		var d: float = (center - a).dot(out_n)
-		if d > 0.0:
-			inside = false
-			break
-		if d > best_d:
-			best_d = d
-			best_edge = i
-	if inside:
-		var ea: Vector2 = polygon[best_edge]
-		var eb: Vector2 = polygon[(best_edge + 1) % n]
+	if _point_in_polygon(center, polygon):
+		# Inside (possibly concave): push out through the nearest boundary segment.
+		var in_dist2: float = INF
+		var in_point := Vector2.ZERO
+		var in_edge: int = 0
+		for i in n:
+			var a: Vector2 = polygon[i]
+			var b: Vector2 = polygon[(i + 1) % n]
+			var q: Vector2 = _closest_point_on_segment(center, a, b)
+			var d2: float = center.distance_squared_to(q)
+			if d2 < in_dist2:
+				in_dist2 = d2
+				in_point = q
+				in_edge = i
+		var ea: Vector2 = polygon[in_edge]
+		var eb: Vector2 = polygon[(in_edge + 1) % n]
 		var en: Vector2 = edge_outward_normal(ea, eb)
-		var contact: Vector2 = center - en * best_d
 		return {
 			"normal": en,
-			"penetration": maxf(0.0, radius - best_d),
-			"point": contact,
+			"penetration": radius + sqrt(in_dist2),
+			"point": in_point,
 		}
 	# Outside: find the nearest point on the polygon boundary.
 	var best_dist2: float = INF

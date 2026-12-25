@@ -903,7 +903,7 @@ func _test_debug_actions() -> void:
 	_check(sd.state == "expanding" and sd.reactor_drop_pending and _combat._reactor_drop_node != null, "F3_boss_defeat_drops_reactor_and_expands", sd.room_description())
 	await _tap_key(KEY_F3)
 	await _frames(2)
-	_check(sd.state == "segment" and sd.segment_index == 1 and _near(_combat.lane_half_width, base_half * 1.2, 0.01) and _near(_combat.arena.scale.x, 1.2, 0.01), "F3_respite_finishes_into_widened_segment2", "half=%.2f scale=%.3f" % [_combat.lane_half_width, _combat.arena.scale.x])
+	_check(sd.state == "segment" and sd.segment_index == 1 and _near(_combat.lane_half_width, base_half * 1.285714, 0.01) and _near(_combat.arena.scale.x, 1.285714, 0.01), "F3_respite_finishes_into_widened_segment2", "half=%.2f scale=%.3f" % [_combat.lane_half_width, _combat.arena.scale.x])
 	_check(bool(_fm.reactor_open) and paused and str(_combat.hud._stage_status_label(sd)) == "狩獵中", "F3_segment2_opens_reactor_and_hud_synced", "reactor=%s paused=%s label=%s" % [str(_fm.reactor_open), str(paused), str(_combat.hud._stage_status_label(sd))])
 	_fm.close_reactor()
 	await _frames(2)
@@ -945,7 +945,7 @@ func _test_debug_actions() -> void:
 	enemies_before = _combat.enemies.size()
 	await _tap_key(KEY_F5)
 	var final_b = _combat.boss_enemy
-	_check(final_b != null and str(final_b.kind) == "gravemaw" and sd.state == "final_boss" and bool(final_b.push_boss) and _near(float(final_b.max_hp), 490.0 * 2.4, 0.01) and _near(_combat.lane_half_width, base_half * 1.4, 0.01) and _combat.enemies.size() == enemies_before + 1, "F5_segment3_spawns_final_boss_in_wide_arena", "boss=%s state=%s hp=%.1f half=%.2f" % [str(final_b.kind) if final_b != null else "null", sd.state, float(final_b.max_hp) if final_b != null else 0.0, _combat.lane_half_width])
+	_check(final_b != null and str(final_b.kind) == "gravemaw" and sd.state == "final_boss" and bool(final_b.push_boss) and _near(float(final_b.max_hp), 408.0 * 2.4, 0.01) and _near(_combat.lane_half_width, base_half * 1.571429, 0.01) and _combat.enemies.size() == enemies_before + 1, "F5_segment3_spawns_final_boss_in_wide_arena", "boss=%s state=%s hp=%.1f half=%.2f" % [str(final_b.kind) if final_b != null else "null", sd.state, float(final_b.max_hp) if final_b != null else 0.0, _combat.lane_half_width])
 
 	# F1/F4 ignored while paused
 	_fresh("wanderer")

@@ -16,11 +16,13 @@ void fragment() {
 	vec4 base = COLOR;
 	float g = clamp((FRAGCOORD.y - light_top_y) / max(1.0, light_bottom_y - light_top_y), 0.0, 1.0);
 	vec3 c = base.rgb;
-	// soft top light
-	float tl = (1.0 - smoothstep(0.0, 0.72, g)) * top_strength;
+	// cel bands: hard two-step toon shading instead of a soft gradient
+	float top_band = 1.0 - smoothstep(0.34, 0.38, g);
+	float tl = top_band * top_strength;
 	c = mix(c, min(c + top_light_color.rgb * 0.55, vec3(1.0)), tl);
-	// bottom ambient shade
-	c *= mix(1.0, 1.0 - bottom_shade, smoothstep(0.28, 1.0, g));
+	// hard shadow band on the lower part
+	float shade_band = smoothstep(0.60, 0.64, g);
+	c *= mix(1.0, 1.0 - bottom_shade, shade_band);
 	// rim light near the outer edges of the silhouette (screen-space derivative accent)
 	if (rim_strength > 0.001) {
 		float edge = 1.0 - smoothstep(0.0, 0.35, g);

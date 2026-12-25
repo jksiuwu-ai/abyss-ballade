@@ -13,17 +13,17 @@ extends SceneTree
 const Data = preload("res://scripts/combat/combat_data.gd")
 
 const SPECIES := {
-	"mireling": {"species": "mireling", "variant": "", "kind": "mireling", "vp": 512, "base": 5, "parts": ["ShadowBase", "Body", "Head", "ArmL", "ArmR", "Club", "LegL", "LegR"], "min_polys": 60},
-	"skitter": {"species": "skitter", "variant": "", "kind": "skitter", "vp": 512, "base": 3, "parts": ["ShadowBase", "LegL0", "LegL1", "LegL2", "LegR0", "LegR1", "LegR2", "SpineRidge", "Carapace", "Head", "MandibleL", "MandibleR"], "min_polys": 60},
-	"brute": {"species": "brute", "variant": "", "kind": "brute", "vp": 512, "base": 8, "parts": ["ShadowBase", "Torso", "Head", "Crown", "ShoulderL", "ShoulderR", "ArmL", "ArmR", "LegL", "LegR", "BackSpires"], "min_polys": 60},
+	"mireling": {"species": "mireling", "variant": "", "kind": "mireling", "vp": 512, "base": 4, "parts": ["ShadowBase", "Body", "Head", "ArmL", "ArmR", "Club", "LegL", "LegR"], "min_polys": 60},
+	"skitter": {"species": "skitter", "variant": "", "kind": "skitter", "vp": 512, "base": 4, "parts": ["ShadowBase", "LegL0", "LegL1", "LegL2", "LegR0", "LegR1", "LegR2", "SpineRidge", "Carapace", "Head", "MandibleL", "MandibleR"], "min_polys": 60},
+	"brute": {"species": "brute", "variant": "", "kind": "brute", "vp": 512, "base": 4, "parts": ["ShadowBase", "Torso", "Head", "Crown", "ShoulderL", "ShoulderR", "ArmL", "ArmR", "LegL", "LegR", "BackSpires"], "min_polys": 60},
 	"thorncast": {"species": "thorncast", "variant": "", "kind": "thorncast", "vp": 512, "base": 4, "parts": ["ShadowBase", "Cloak", "Hood", "Staff", "SeedOrb", "ArmL", "ArmR"], "min_polys": 55},
-	"gloamjelly": {"species": "gloamjelly", "variant": "gloam", "kind": "jelly", "vp": 512, "base": 7, "parts": ["ShadowBase", "Tendril0", "Bell", "Skirt", "Crown"], "min_polys": 50},
+	"gloamjelly": {"species": "gloamjelly", "variant": "gloam", "kind": "jelly", "vp": 512, "base": 4, "parts": ["ShadowBase", "Tendril0", "Bell", "Skirt", "Crown"], "min_polys": 50},
 	"motejelly": {"species": "motejelly", "variant": "mote", "kind": "jelly", "vp": 512, "base": 4, "parts": ["ShadowBase", "Tendril0", "Bell", "Skirt", "Crown"], "min_polys": 36},
-	"sporevent": {"species": "sporevent", "variant": "", "kind": "sporevent", "vp": 768, "base": 9, "parts": ["ShadowBase", "Roots", "Stem", "Cap", "Vent", "PodL", "PodR", "SporePuff0"], "min_polys": 60},
-	"sporeling": {"species": "sporeling", "variant": "", "kind": "sporeling", "vp": 512, "base": 6, "parts": ["ShadowBase", "Body", "Cap", "Sprout", "SporePuff", "LegL", "LegR", "ArmL", "ArmR"], "min_polys": 36},
-	"gravemaw": {"species": "gravemaw", "variant": "", "kind": "gravemaw", "vp": 768, "base": 10, "parts": ["ShadowBase", "Skull", "Jaw", "MawCore", "CrystalCrown", "ClawL", "ClawR", "TendrilL0", "TendrilR0"], "min_polys": 100},
-	"bog_tyrant": {"species": "brute", "variant": "tyrant", "kind": "brute", "vp": 768, "base": 4, "parts": ["ShadowBase", "Torso", "Head", "Crown", "ShoulderL", "ShoulderR", "ArmL", "ArmR", "BackSpires"], "min_polys": 60},
-	"thorn_oracle": {"species": "thorncast", "variant": "oracle", "kind": "thorncast", "vp": 768, "base": 4, "parts": ["ShadowBase", "Cloak", "Hood", "Staff", "SeedOrb", "Halo", "OracleOrb0", "OracleOrb1", "OracleOrb2"], "min_polys": 70},
+	"sporevent": {"species": "sporevent", "variant": "", "kind": "sporevent", "vp": 512, "base": 3, "parts": ["ShadowBase", "Roots", "Stem", "Cap", "Vent", "PodL", "PodR", "SporePuff0"], "min_polys": 60},
+	"sporeling": {"species": "sporeling", "variant": "", "kind": "sporeling", "vp": 512, "base": 4, "parts": ["ShadowBase", "Body", "Cap", "Sprout", "SporePuff", "LegL", "LegR", "ArmL", "ArmR"], "min_polys": 36},
+	"gravemaw": {"species": "gravemaw", "variant": "", "kind": "gravemaw", "vp": 768, "base": 4, "parts": ["ShadowBase", "Skull", "Jaw", "MawCore", "CrystalCrown", "ClawL", "ClawR", "TendrilL0", "TendrilR0"], "min_polys": 100},
+	"bog_tyrant": {"species": "brute", "variant": "tyrant", "kind": "brute", "vp": 768, "base": 6, "parts": ["ShadowBase", "Torso", "Head", "Crown", "ShoulderL", "ShoulderR", "ArmL", "ArmR", "BackSpires"], "min_polys": 60},
+	"thorn_oracle": {"species": "thorncast", "variant": "oracle", "kind": "thorncast", "vp": 768, "base": 6, "parts": ["ShadowBase", "Cloak", "Hood", "Staff", "SeedOrb", "Halo", "OracleOrb0", "OracleOrb1", "OracleOrb2"], "min_polys": 70},
 }
 
 var _scene
@@ -141,17 +141,17 @@ func _run() -> void:
 		var def = e.definition
 		var fw: float = float(e.footprint_tiles.x) * float(e.visual_scale) * float(Data.TILE_WIDTH)
 		var fd: float = float(e.footprint_tiles.y) * float(e.visual_scale) * float(Data.TILE_WIDTH)
-		var bp: Dictionary = EnemyRig25D.compute_base_polygon(def.base_shape, def.base_size, fw, fd)
+		var bp_poly: PackedVector2Array = EnemyRig25D.compute_cell_polygon(def.footprint_cells, def.base_form, float(Data.TILE_WIDTH))
 		var base_node = e.get_node_or_null("BasePolygon")
 		var ok: bool = (
 			base_node != null and base_node == e._base_visual and base_node.get_parent() == e
 			and e._base_visual != null and e._base_visual.built and e._base_visual.get_parent() == e
-			and e._base_visual.count_base_meshes() == (1 if kind == "brute" else 6)
+			and e._base_visual.count_base_meshes() == (2 if str(kind) == "thorn_oracle" else 1)
 			and e.base_polygon_local == e._rig.base_polygon_local
-			and e.base_polygon_local == bp["polygon"]
+			and e.base_polygon_local == bp_poly
 			and e._base_visual.polygon == e.base_polygon_local
 			and e.base_polygon_local.size() == int(spec.base)
-			and e.base_shape_kind == str(bp["kind"])
+			and e.base_shape_kind == str(def.base_form)
 		)
 		if not ok:
 			base_ok = false

@@ -82,7 +82,7 @@ const SCROLL_SIDE_VARIANTS := 7
 const SCROLL_BASE_LANE_HALF := 6.6
 const SCROLL_FLOOR_WING_X0 := 6.8
 const SCROLL_FLOOR_WING_WIDTH := 2.95
-const SCROLL_MAX_WIDEN := 3.0
+const SCROLL_MAX_WIDEN := 4.0 ## >= Stage 3 widening delta (11 tiles: 6.6 * 4/7 = 3.771u)
 const SCROLL_FAR_SHIFT_FRACTION := 0.55
 ## Clear horizontal/vertical bands keep apron clutter, monuments and cliffs from overlapping.
 const SCROLL_APRON_X0 := 6.80

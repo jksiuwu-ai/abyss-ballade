@@ -52,6 +52,9 @@ var hit_flash_left: float = 0.0
 # Phase F tile footprint / sprite rig (collision = base slab footprint rectangle).
 var size_class: String = "M"
 var footprint_tiles: Vector2i = Vector2i(1, 1)
+var footprint_cells: Array = [Vector2i(0, 0)]
+var base_form: String = "plate"
+var base_tex: String = "rock_051"
 var visual_scale: float = 1.0
 var hit_half_extents: Vector2 = Vector2(0.94, 0.94)
 var visual_top_y: float = 2.0
@@ -136,6 +139,9 @@ func setup(type_key: String, combat_ref: Node, opts: Dictionary = {}) -> void:
 	radius = definition.radius
 	size_class = definition.size_class
 	footprint_tiles = definition.footprint_tiles
+	footprint_cells = definition.footprint_cells.duplicate()
+	base_form = definition.base_form
+	base_tex = definition.base_tex
 	visual_scale = definition.visual_scale
 	hit_half_extents = Vector2(footprint_tiles) * visual_scale * CombatData.TILE_WIDTH * 0.5
 	_setup_base_polygon()
@@ -163,10 +169,14 @@ func setup(type_key: String, combat_ref: Node, opts: Dictionary = {}) -> void:
 	_ring_radius = definition.ring_radius()
 
 
-## Build the convex ground-base polygon used by ball bounces and the BasePolygon visual.
-## The polygon mechanism lives in EnemyRig25D (rig owns the base); this mirrors the result
-## for the enemy's gameplay fields. Guaranteed to fit inside the footprint rectangle.
+## Build the ground-base polygon used by ball bounces and the BasePolygon visual from the
+## footprint cells (rig owns the polygon: see EnemyRig25D.compute_cell_polygon).
 func _setup_base_polygon() -> void:
+	if definition != null and not footprint_cells.is_empty():
+		base_polygon_local = EnemyRig25D.compute_cell_polygon(footprint_cells, base_form, CombatData.TILE_WIDTH)
+		base_shape_kind = base_form
+		base_size = Vector2(footprint_tiles) * CombatData.TILE_WIDTH
+		return
 	var fw_world: float = float(footprint_tiles.x) * visual_scale * CombatData.TILE_WIDTH
 	var fd_world: float = float(footprint_tiles.y) * visual_scale * CombatData.TILE_WIDTH
 	var bp: Dictionary = EnemyRig25D.compute_base_polygon(
@@ -201,6 +211,10 @@ func _build_sprite_rig() -> void:
 		"base_shape": definition.base_shape if definition != null else "rect",
 		"base_size": definition.base_size if definition != null else Vector2.ZERO,
 		"footprint_tiles": footprint_tiles,
+		"footprint_cells": footprint_cells,
+		"base_form": base_form,
+		"base_tex": base_tex,
+		"tile_width": CombatData.TILE_WIDTH,
 		"visual_scale": visual_scale,
 		"fw_world": fw,
 		"fd_world": fd,

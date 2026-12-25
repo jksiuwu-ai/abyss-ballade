@@ -72,6 +72,67 @@ static func compute_base_polygon(shape_kind: String, size_hint: Vector2, fw_worl
 	return {"kind": kind, "size": size, "polygon": poly}
 
 
+## Ground-base polygon from a polyomino footprint (cells are (col,row), row 0 = front).
+## `form == "triangle"` presents an L-tromino (2x2 minus one cell) as a right triangle
+## through the outer corners; other forms use the exact orthogonal cell outline (L shapes
+## stay concave). The result is slightly inset and wound CCW-positive in local XZ space.
+static func compute_cell_polygon(cells: Array, form: String, tile: float) -> PackedVector2Array:
+	if cells.is_empty():
+		return PackedVector2Array()
+	var mn := Vector2i(999, 999)
+	var mx := Vector2i(-999, -999)
+	var cell_set: Dictionary = {}
+	for c in cells:
+		var cc: Vector2i = c
+		cell_set[cc] = true
+		mn.x = mini(mn.x, cc.x); mn.y = mini(mn.y, cc.y)
+		mx.x = maxi(mx.x, cc.x); mx.y = maxi(mx.y, cc.y)
+	var bw: int = mx.x - mn.x + 1
+	var bh: int = mx.y - mn.y + 1
+	var grid_pts: Array = []
+	if form == "triangle" and bw == 2 and bh == 2:
+		grid_pts = [Vector2i(0, 0), Vector2i(2, 0), Vector2i(0, 2)]
+	else:
+		# Directed boundary edges, CCW in (col,row) space (interior on the left).
+		var edges: Dictionary = {}
+		for c3 in cells:
+			var cc2: Vector2i = c3
+			var rel := Vector2i(cc2.x - mn.x, cc2.y - mn.y)
+			if not cell_set.has(Vector2i(cc2.x, cc2.y - 1)):
+				edges[Vector2i(rel.x, rel.y)] = Vector2i(rel.x + 1, rel.y)
+			if not cell_set.has(Vector2i(cc2.x + 1, cc2.y)):
+				edges[Vector2i(rel.x + 1, rel.y)] = Vector2i(rel.x + 1, rel.y + 1)
+			if not cell_set.has(Vector2i(cc2.x, cc2.y + 1)):
+				edges[Vector2i(rel.x + 1, rel.y + 1)] = Vector2i(rel.x, rel.y + 1)
+			if not cell_set.has(Vector2i(cc2.x - 1, cc2.y)):
+				edges[Vector2i(rel.x, rel.y + 1)] = Vector2i(rel.x, rel.y)
+		if edges.is_empty():
+			return PackedVector2Array()
+		var start: Vector2i = edges.keys()[0]
+		var cur: Vector2i = start
+		var guard: int = 0
+		while guard <= edges.size():
+			grid_pts.append(cur)
+			if not edges.has(cur):
+				break
+			cur = edges[cur]
+			guard += 1
+			if cur == start:
+				break
+	var poly := PackedVector2Array()
+	for gp in grid_pts:
+		var g: Vector2i = gp
+		poly.append(Vector2((float(g.x) - float(bw) * 0.5) * tile, (float(bh) * 0.5 - float(g.y)) * tile))
+	if poly.size() < 3:
+		return PackedVector2Array()
+	var inset: Array = Geometry2D.offset_polygon(poly, -0.035, Geometry2D.JOIN_MITER)
+	if not inset.is_empty() and PackedVector2Array(inset[0]).size() >= 3:
+		poly = PackedVector2Array(inset[0])
+	if HitShape.signed_area(poly) < 0.0:
+		poly.reverse()
+	return poly
+
+
 ## Resolve [script, species_key, variant] for an enemy identity.
 static func resolve_species(kind: String, model_id: String) -> Array:
 	var key: String = model_id if model_id != "" else kind
@@ -104,13 +165,22 @@ func build(host: Node3D, cfg: Dictionary) -> void:
 	var fp: Vector2i = cfg.get("footprint_tiles", Vector2i.ONE)
 	var accent: Color = cfg.get("accent_color", Color("#ffe35a"))
 	var base_col: Color = cfg.get("base_color", Color("#9B6CFF"))
-	var use_stone_plate: bool = cfg.get("kind", "") == "brute"
+	var use_stone_plate: bool = true # every identity now stands on a CC0-textured base plate
+	var base_form: String = str(cfg.get("base_form", "plate"))
+	var base_tex: String = str(cfg.get("base_tex", "rock_051"))
 
-	# 1) Polygon base mechanism lives in the rig.
-	var bp: Dictionary = compute_base_polygon(str(cfg.get("base_shape", "rect")), cfg.get("base_size", Vector2.ZERO), fw, fd)
-	base_shape_kind = str(bp["kind"])
-	base_size = bp["size"]
-	base_polygon_local = bp["polygon"]
+	# 1) Polygon base mechanism lives in the rig: outline of the footprint cells
+	#    (triangle presentation for the 3-cell L form), same polygon for collision + base mesh.
+	var cells_cfg: Array = cfg.get("footprint_cells", [])
+	if cells_cfg.is_empty():
+		var bp: Dictionary = compute_base_polygon(str(cfg.get("base_shape", "rect")), cfg.get("base_size", Vector2.ZERO), fw, fd)
+		base_shape_kind = str(bp["kind"])
+		base_size = bp["size"]
+		base_polygon_local = bp["polygon"]
+	else:
+		base_polygon_local = compute_cell_polygon(cells_cfg, base_form, float(cfg.get("tile_width", 1.885714)))
+		base_shape_kind = base_form
+		base_size = Vector2(fp) * float(cfg.get("tile_width", 1.885714))
 
 	# 2) 2D rig inside a transparent SubViewport -> billboard Sprite3D.
 	poly_px = 768 if maxi(fp.x, fp.y) >= 3 else 512
@@ -175,7 +245,7 @@ func build(host: Node3D, cfg: Dictionary) -> void:
 	if use_stone_plate:
 		# Billboard around the feet: tilting the camera no longer swings the feet out
 		# in front of the plate. The visual offset lives on the sprite, not ModelPivot.
-		sprite.position.y = EnemyBaseVisual.STONE_TOP_Y
+		sprite.position.y = EnemyBaseVisual.top_y_for(base_form)
 		sprite.offset.y = float(poly_px) * 0.46
 		visual_top_y += tex_world_h * 0.12 # Keep the crown and windup indicator above the horns.
 
@@ -189,7 +259,7 @@ func build(host: Node3D, cfg: Dictionary) -> void:
 	base_visual = EnemyBaseVisual.new()
 	base_visual.name = "BasePolygon"
 	host.add_child(base_visual)
-	base_visual.build(base_polygon_local, accent, base_col, use_stone_plate)
+	base_visual.build(base_polygon_local, accent, base_col, use_stone_plate, base_form, base_tex)
 
 	# 5) Attack windup telegraph ring.
 	telegraph_mat = PixelArt.glow_material("ring", Color(1.0, 0.28, 0.2, 0.0), {"vertex_color": false, "priority": 2})

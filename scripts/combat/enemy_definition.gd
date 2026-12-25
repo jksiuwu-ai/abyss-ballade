@@ -25,7 +25,10 @@ var scale: float = 1.0
 
 # Phase F: tile size system / footprint / sprite
 var size_class: String = "M"                 # S / M / L / XL / XXL / MINIBOSS / BOSS
-var footprint_tiles: Vector2i = Vector2i(1, 1)
+var footprint_tiles: Vector2i = Vector2i(1, 1)   # bounding box of footprint_cells
+var footprint_cells: Array = [Vector2i(0, 0)]    # polyomino cells (col,row); row 0 = front (player side)
+var base_form: String = "plate"                # plate / triangle / shield / wall / energy / altar
+var base_tex: String = "rock_051"              # CC0 texture set id for the ground base
 var visual_scale: float = 1.0
 var hp_multiplier: float = 1.0
 var base_color: Color = Color("#9B6CFF")     # base slab rim glow colour
@@ -91,6 +94,33 @@ static func from_dict(data: Dictionary) -> EnemyDefinition:
 	elif fp is Array and fp.size() >= 2:
 		d.footprint_tiles = Vector2i(maxi(1, int(fp[0])), maxi(1, int(fp[1])))
 	d.visual_scale = maxf(0.05, float(data.get("visual_scale", 1.0)))
+	# Polyomino footprint cells (authoritative shape; footprint_tiles is its bounding box).
+	d.footprint_cells = []
+	var raw_cells = data.get("footprint_cells", null)
+	if raw_cells is Array:
+		for c in raw_cells:
+			if c is Vector2i:
+				d.footprint_cells.append(c)
+			elif c is Vector2:
+				d.footprint_cells.append(Vector2i(int(c.x), int(c.y)))
+			elif c is Array and c.size() >= 2:
+				d.footprint_cells.append(Vector2i(int(c[0]), int(c[1])))
+	if d.footprint_cells.is_empty():
+		for cy in d.footprint_tiles.y:
+			for cx in d.footprint_tiles.x:
+				d.footprint_cells.append(Vector2i(cx, cy))
+	else:
+		var mn := Vector2i(999, 999)
+		var mx := Vector2i(-999, -999)
+		for c2 in d.footprint_cells:
+			mn.x = mini(mn.x, c2.x); mn.y = mini(mn.y, c2.y)
+			mx.x = maxi(mx.x, c2.x); mx.y = maxi(mx.y, c2.y)
+		if mn != Vector2i.ZERO:
+			for i in d.footprint_cells.size():
+				d.footprint_cells[i] = d.footprint_cells[i] - mn
+		d.footprint_tiles = Vector2i(mx.x - mn.x + 1, mx.y - mn.y + 1)
+	d.base_form = str(data.get("base_form", "plate"))
+	d.base_tex = str(data.get("base_tex", "rock_051"))
 	var raw_bc = data.get("base_color", Color("#9B6CFF"))
 	d.base_color = raw_bc if raw_bc is Color else Color(str(raw_bc))
 	d.spawn_weight = maxf(0.0, float(data.get("spawn_weight", 0.0)))
@@ -148,6 +178,10 @@ static func from_dict(data: Dictionary) -> EnemyDefinition:
 
 func footprint_world() -> Vector2:
 	return Vector2(footprint_tiles) * visual_scale * CombatData.TILE_WIDTH
+
+
+func cell_count() -> int:
+	return footprint_cells.size()
 
 
 func ring_radius() -> float:

@@ -215,7 +215,14 @@ func _test_shape_geometry() -> void:
 
 
 func _test_data() -> void:
-	var shapes := {}
+	var expect_cells: Dictionary = {
+		"mireling": [1, "plate", "rock_058"], "skitter": [1, "plate", "rock_030"],
+		"brute": [2, "plate", "rock_051"], "thorncast": [1, "wall", "bricks_108a"],
+		"gloamjelly": [2, "plate", "rock_051"], "motejelly": [1, "plate", "ice_003"],
+		"sporevent": [3, "triangle", "paving_138"], "sporeling": [1, "plate", "paving_153"],
+		"gravemaw": [12, "altar", "rock_060"], "bog_tyrant": [5, "shield", "metal_055a"],
+		"thorn_oracle": [6, "energy", "rock_058"],
+	}
 	var shape_ok: bool = true
 	var fit_ok: bool = true
 	var detail: String = ""
@@ -223,28 +230,29 @@ func _test_data() -> void:
 	for k in KINDS:
 		var kind: String = str(k)
 		var d: EnemyDefinition = _def(kind)
-		if d.base_shape != str(EXPECT_SHAPE[kind]) or d.base_shape == "circle" or not HitShape.SUPPORTED_KINDS.has(d.base_shape) or d.base_size.x <= 0.1 or d.base_size.y <= 0.1:
+		var row: Array = expect_cells.get(kind, [])
+		if row.is_empty() or d.cell_count() != int(row[0]) or d.base_form != str(row[1]) or d.base_tex != str(row[2]):
 			shape_ok = false
-			detail += "%s=%s/%s; " % [kind, d.base_shape, str(d.base_size)]
-		shapes[d.base_shape] = true
+			detail += "%s cells=%d form=%s tex=%s; " % [kind, d.cell_count(), d.base_form, d.base_tex]
 		var fp: Vector2 = d.footprint_world()
-		if d.base_size.x > fp.x - 0.04 or d.base_size.y > fp.y - 0.04 or d.base_size.x < fp.x * 0.44 or d.base_size.y < fp.y * 0.44:
+		var poly: PackedVector2Array = EnemyRig25D.compute_cell_polygon(d.footprint_cells, d.base_form, float(Data.TILE_WIDTH))
+		var ext: Vector2 = HitShape.polygon_extents(poly)
+		if poly.size() < 3 or ext.x > fp.x + 0.001 or ext.y > fp.y + 0.001 or ext.x < fp.x * 0.44 or ext.y < fp.y * 0.44:
 			fit_ok = false
-			fit_detail += "%s base=%s fp=%s; " % [kind, str(d.base_size), str(fp)]
-	_check(shape_ok, "every_kind_has_expected_polygon_base_shape", detail)
-	_check(shapes.size() == KINDS.size(), "all_eleven_kinds_use_distinct_base_shapes", str(shapes.size()))
-	_check(fit_ok, "base_sizes_fit_inside_footprint_and_remain_substantial", fit_detail)
+			fit_detail += "%s ext=%s fp=%s; " % [kind, str(ext), str(fp)]
+	_check(shape_ok, "every_kind_has_expected_cell_footprint_form_and_tex", detail)
+	_check(fit_ok, "cell_polygons_fit_inside_footprint_and_remain_substantial", fit_detail)
 
 
-func _stone_base_matches_polygon(base_node: Node3D, poly: PackedVector2Array) -> bool:
+func _stone_base_matches_polygon(base_node: Node3D, poly: PackedVector2Array, tex_id: String, expect_children: int = 1) -> bool:
 	var plate: MeshInstance3D = base_node.get_node_or_null("StonePlate")
-	if base_node.get_child_count() != 1 or plate == null or not plate.mesh is ArrayMesh:
+	if base_node.get_child_count() != expect_children or plate == null or not plate.mesh is ArrayMesh:
 		return false
 	if plate.mesh.get_surface_count() != 2:
 		return false
 	for i in plate.mesh.get_surface_count():
 		var mat := plate.get_active_material(i) as StandardMaterial3D
-		if mat == null or mat.albedo_texture != CC0Materials.tex("rock_051", "albedo"):
+		if mat == null or mat.albedo_texture != CC0Materials.tex(tex_id, "albedo"):
 			return false
 		if mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or mat.emission_enabled:
 			return false
@@ -277,92 +285,46 @@ func _test_enemy_visuals() -> void:
 			detail += "%s no_spawn; " % kind
 			continue
 		var poly: PackedVector2Array = e.base_polygon_local
-		var expect_v: int = int(POLY_SHAPES[d.base_shape])
+		var expect_poly: PackedVector2Array = EnemyRig25D.compute_cell_polygon(d.footprint_cells, d.base_form, float(Data.TILE_WIDTH))
 		var ext: Vector2 = HitShape.polygon_extents(poly)
-		var ok: bool = poly.size() == expect_v and _is_convex_ccw(poly) and e.base_shape_kind == d.base_shape
-		ok = ok and _near(ext.x, d.base_size.x * 0.5, 0.003) and _near(ext.y, d.base_size.y * 0.5, 0.003)
+		var ok: bool = poly == expect_poly and HitShape.signed_area(poly) > 0.0 and e.base_shape_kind == d.base_form
 		ok = ok and ext.x <= float(e.hit_half_extents.x) - 0.019 and ext.y <= float(e.hit_half_extents.y) - 0.019
 		ok = ok and _near(float(e.hit_half_extents.x), float(d.footprint_tiles.x) * d.visual_scale * Data.TILE_WIDTH * 0.5, 0.002)
 		var base_node = e.get_node_or_null("BasePolygon")
 		ok = ok and base_node != null and base_node.get_parent() == e
 		ok = ok and e._base_visual != null and bool(e._base_visual.built)
 		ok = ok and e._base_visual.polygon == poly
-		if base_node != null and kind == "brute":
-			ok = ok and _stone_base_matches_polygon(base_node, poly)
+		if base_node != null:
+			var d_ok: EnemyDefinition = _def(kind)
+			ok = ok and _stone_base_matches_polygon(base_node, poly, d_ok.base_tex, 2 if kind == "thorn_oracle" else 1)
 			base_node.update_visual(0.3, 1.0, 1.0, 0.4)
 			ok = ok and base_node.scale == Vector3.ONE
 			base_node.reset_state()
-		elif base_node != null:
-			var needed: Array = ["BaseFill", "BaseInset", "BaseInsetRing", "BaseOutline", "BaseRim", "BasePips"]
-			for nm in needed:
-				var nd: MeshInstance3D = base_node.get_node_or_null(nm)
-				ok = ok and nd != null and nd.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			ok = ok and base_node.get_child_count() == 6
-			ok = ok and e._base_visual.count_base_meshes() == 6
-			var pips_mi: MeshInstance3D = base_node.get_node_or_null("BasePips")
-			if pips_mi != null and pips_mi.mesh is ArrayMesh:
-				ok = ok and pips_mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size() == expect_v * 6
-			# BaseFill mesh vertices must be polygon vertices on the base Y plane.
-			var fill_mi: MeshInstance3D = base_node.get_node_or_null("BaseFill")
-			if fill_mi != null and fill_mi.mesh is ArrayMesh:
-				var arr: Array = fill_mi.mesh.surface_get_arrays(0)
-				var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-				ok = ok and verts.size() == (expect_v - 2) * 3
-				var vset := {}
-				for p in poly:
-					vset[Vector2(snappedf(p.x, 0.001), snappedf(p.y, 0.001))] = true
-				for v in verts:
-					if not vset.has(Vector2(snappedf(v.x, 0.001), snappedf(v.z, 0.001))) or not _near(v.y, 0.041, 0.0005):
-						ok = false
-			var outline_mi: MeshInstance3D = base_node.get_node_or_null("BaseOutline")
-			if outline_mi != null and outline_mi.mesh is ArrayMesh:
-				ok = ok and outline_mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size() == expect_v * 6
 		if not ok:
 			all_ok = false
 			detail += "%s poly_v=%d ext=%s base=%s; " % [kind, poly.size(), str(ext), str(e._base_visual.polygon.size()) if e._base_visual != null else "null"]
 	_check(all_ok, "runtime_base_polygon_meshes_match_collision_polygon_vertices", detail)
 
-	# Base state animation: windup/flash/accent/flash clear.
+	# Stone-plate base state: no rim mats, visual state calls keep scale at ONE.
 	_clear_field()
 	var m = _spawn_static("mireling", 0.0, -5.0)
 	var bv = m._base_visual
-	var rim: StandardMaterial3D = bv._rim_mat
-	var fill: StandardMaterial3D = bv._fill_mat
+	_check(bv._rim_mat == null and bv._fill_mat == null, "stone_plate_base_has_no_marker_mats")
 	bv.reset_state()
-	var rim0: Color = rim.albedo_color
-	var fill_a0: float = fill.albedo_color.a
-	bv.update_visual(0.3, 0.0, 0.0, 1.0)
-	var rim_idle: Color = rim.albedo_color
-	bv.update_visual(0.3, 1.0, 0.0, 1.0)
-	var rim_wind: Color = rim.albedo_color
-	_check(rim_wind.a > rim_idle.a + 0.05 and rim_wind.r >= rim_idle.r, "base_rim_brightens_during_windup", "idle=%s wind=%s" % [str(rim_idle), str(rim_wind)])
-	bv.set_flash(1.0)
-	var rim_flash: Color = rim.albedo_color
-	var fill_a_flash: float = fill.albedo_color.a
-	var flash_ok: bool = rim_flash.g >= rim_wind.g - 0.001 and rim_flash.b > rim_wind.b + 0.05 and rim_flash.r >= 0.99 and fill_a_flash > fill_a0 + 0.10
-	_check(flash_ok, "base_flash_whitens_rim_and_fill", "rim=%s fillA=%.2f->%.2f" % [str(rim_flash), fill_a0, fill_a_flash])
-	bv.set_flash(0.0)
-	bv.update_visual(0.3, 0.0, 0.0, 1.0)
-	_check(not rim.albedo_color.is_equal_approx(rim_flash) and fill.albedo_color.a < fill_a_flash, "base_flash_clears")
+	bv.update_visual(0.3, 1.0, 1.0, 0.0)
+	_check(_near(m._base_visual.scale.x, 1.0, 0.001) and _near(m._base_visual.scale.y, 1.0, 0.001), "stone_plate_ignores_spawn_pop_scaling")
 	bv.set_accent(Color("#ff22aa"))
-	_check(bv.accent_color.is_equal_approx(Color("#ff22aa")) and rim.albedo_color.b > rim.albedo_color.g, "base_accent_updates_rim_color", str(rim.albedo_color))
+	_check(bv.accent_color.is_equal_approx(Color("#ff22aa")), "stone_plate_accent_field_updates")
 
-	# Enemy-level flash hooks update the base too.
+	# Enemy-level flash hooks still reach the base state.
 	m._apply_boss_phase_visual({"core_color": Color("#22ffaa")})
 	_check(bv.accent_color.is_equal_approx(Color("#22ffaa")), "boss_phase_accent_propagates_to_base")
 	m._apply_boss_phase_visual({"core_color": Color("#ff22aa")})
 	m._clear_flash()
-	m.hit_flash_left = 0.06
-	m._update_visual(0.0, 0.0, 1.0, false)
-	_check(fill.albedo_color.a > fill_a0 + 0.10, "enemy_update_visual_drives_base_flash_from_hit_timer")
+	m._trigger_flash()
+	_check(float(m._base_visual._flash) > 0.5, "enemy_trigger_flash_drives_base_flash")
 	m._clear_flash()
 	_check(m._base_visual._flash <= 0.001, "enemy_clear_flash_resets_base_flash")
-
-	# Spawn pop scales base horizontally, reset restores.
-	bv.update_visual(0.0, 0.0, 0.0, 0.0)
-	var pop_small: float = m._base_visual.scale.x
-	bv.update_visual(0.0, 0.0, 0.0, 1.0)
-	_check(pop_small < 0.90 and _near(m._base_visual.scale.x, 1.0, 0.001) and _near(m._base_visual.scale.y, 1.0, 0.001), "base_spawn_pop_scales_horizontally_only", "small=%.2f full=%.2f" % [pop_small, m._base_visual.scale.x])
 
 	# Pool lifecycle.
 	m.prepare_for_pool()
@@ -428,7 +390,7 @@ func _test_runtime_bounces() -> void:
 			_bm._free_runtime_node(rt)
 			_bm.clear_active()
 	_check(all_ok, "ball_bounces_off_every_polygon_base_edge_of_all_kinds_single_hit_no_stick", detail)
-	_check(total_edges == 64, "runtime_edge_bounce_count_covers_all_64_edges", str(total_edges))
+	_check(total_edges == 47, "runtime_edge_bounce_count_covers_all_47_edges", str(total_edges))
 
 	# Fast ball (36 u/s) at triangle apex must not tunnel through the base.
 	_clear_field()
@@ -451,13 +413,13 @@ func _test_runtime_bounces() -> void:
 	_bm._free_runtime_node(rt_fast)
 	_bm.clear_active()
 
-	# Old footprint corner no longer collides with the pentagon base.
+	# Sporevent presents its 3-cell L footprint as a triangle: the missing L cell is free.
 	_clear_field()
-	var m = _spawn_static("mireling", 0.0, -5.0, {"hp": 100000.0})
-	var corner_rel := Vector2(0.90, 0.90)
-	var rect_hit: Dictionary = HitShape.circle_vs_rect(corner_rel, 0.342, m.hit_half_extents)
-	var poly_hit: Dictionary = HitShape.circle_vs_polygon(corner_rel, 0.342, m.base_polygon_local)
-	_check(not rect_hit.is_empty() and poly_hit.is_empty(), "pentagon_base_frees_footprint_corner_for_passes", "rect=%s poly=%s" % [str(rect_hit), str(poly_hit)])
+	var m = _spawn_static("sporevent", 0.0, -5.0, {"hp": 100000.0})
+	var miss_rel := Vector2(0.94, -0.94)
+	var rect_hit: Dictionary = HitShape.circle_vs_rect(miss_rel, 0.342, m.hit_half_extents)
+	var poly_hit: Dictionary = HitShape.circle_vs_polygon(miss_rel, 0.342, m.base_polygon_local)
+	_check(not rect_hit.is_empty() and poly_hit.is_empty() and m.base_polygon_local.size() == 3, "triangle_base_frees_missing_L_cell_corner", "rect=%s poly=%s" % [str(rect_hit), str(poly_hit)])
 
 
 func _test_aim_preview() -> void:

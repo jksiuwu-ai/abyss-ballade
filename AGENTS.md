@@ -19,8 +19,14 @@ Windowed QA: `& $godot --path . --resolution 1280x720 --script res://tools/qa_*.
 - Every enemy identity (11: mireling, skitter, brute, thorncast, gloamjelly, motejelly, sporevent, sporeling, gravemaw, bog_tyrant, thorn_oracle) has its own 2D-layered Polygon2D rig (SubViewport 512 / boss 768 → billboard Sprite3D) with its own skeleton.
 - The convex polygon base (collision + bounce + aim preview) is owned by the enemy rig (`EnemyRig25D`): the rig computes `base_polygon_local` and draws the 3D `BasePolygon` layers; `enemy.gd` reads the polygon from the rig. Never duplicate polygon definitions outside the rig.
 
+## Token / screenshot efficiency (standing rule)
+- **Screenshots are the exception, not the default.** Verify with headless gates, numeric assertions (positions/nodes/sizes) and filtered logs first. Only take a render when a visual check is genuinely needed, at the lowest useful resolution (e.g. 640x360), cropped to the area of interest, and batch multiple views into **one** contact sheet instead of many separate images. Re-screenshot a changed scene at most once per milestone, not per iteration.
+- Read files in slices (`grep` / `Select-Object -Skip/-First` / offset reads), never whole large files or raw binaries. Filter command output (`FAIL`, `_RESULT`, `ERROR`, `--stat`) instead of dumping full logs/diffs.
+- Test in stages: run only the affected gates while iterating; run the full `tools/test_*.gd` suite once at the end (see Invariants).
+- Keep progress messages and final reports short: hash, pass counts, file paths only — no pasted logs.
+
 ## Invariants / gates
 - Gameplay logic, collision, footprints, lane width, pivots, tile pool, camera framing and UI layout must not change unless explicitly requested.
 - Polygon budgets: fixed arena ≥ 6,504 × 1.5 tris; scroll visible ≥ 87,142 × 1.5 tris; gate ≥ 1,540 × 1.5 tris (`tools/test_scale_and_boss_line.gd`).
-- Run the full `tools/test_*.gd` suite after changes; keep QA renders under `docs/renders/` and update reports under `docs/reference/`.
+- Run the affected gates while iterating, then the full `tools/test_*.gd` suite once before finishing; keep QA renders under `docs/renders/` and update reports under `docs/reference/`.
 - Do not commit unless the user asks.

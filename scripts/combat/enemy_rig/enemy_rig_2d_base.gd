@@ -103,8 +103,8 @@ func _make_materials() -> void:
 	_mat_fill.shader = FILL_SHADER
 	_mat_fill.set_shader_parameter("light_top_y", 22.0 * _render_scale)
 	_mat_fill.set_shader_parameter("light_bottom_y", 502.0 * _render_scale)
-	_mat_fill.set_shader_parameter("top_strength", 0.22)
-	_mat_fill.set_shader_parameter("bottom_shade", 0.24)
+	_mat_fill.set_shader_parameter("top_strength", 0.30)
+	_mat_fill.set_shader_parameter("bottom_shade", 0.32)
 	_mat_fill.set_shader_parameter("rim_strength", 0.10)
 	_mat_fill.set_shader_parameter("rim_color", palette["trim"])
 	_mat_fill.set_shader_parameter("flash", 0.0)

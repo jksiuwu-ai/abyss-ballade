@@ -31,6 +31,8 @@ var _outline_mat: StandardMaterial3D
 var _rim_mat: StandardMaterial3D
 var _pip_mat: StandardMaterial3D
 var _stone_plate: bool = false
+var _base_form: String = "plate"
+var _base_tex: String = "rock_051"
 var _fill_base: Color = Color("#2b2147", 0.68)
 var _t: float = 0.0
 var _windup: float = 0.0
@@ -38,13 +40,30 @@ var _flash: float = 0.0
 var _spawn_w: float = 1.0
 
 
-func build(poly: PackedVector2Array, accent: Color, base_col: Color, use_stone_plate: bool = false) -> void:
+## Plate top height per base form (rigs stand the sprite feet on this plane).
+static func top_y_for(form: String) -> float:
+	match form:
+		"altar":
+			return 0.26
+		"wall":
+			return 0.21
+		"shield":
+			return 0.17
+		"energy":
+			return 0.15
+		_:
+			return STONE_TOP_Y
+
+
+func build(poly: PackedVector2Array, accent: Color, base_col: Color, use_stone_plate: bool = false, form: String = "plate", tex: String = "rock_051") -> void:
 	if built or poly.size() < 3:
 		return
 	polygon = poly.duplicate()
 	accent_color = accent
 	base_color = base_col
 	_stone_plate = use_stone_plate
+	_base_form = form
+	_base_tex = tex
 	if _stone_plate:
 		_build_stone_plate()
 		built = true
@@ -83,7 +102,27 @@ func build(poly: PackedVector2Array, accent: Color, base_col: Color, use_stone_p
 func _build_stone_plate() -> void:
 	const FLOOR_Y := 0.012
 	const CONTACT_Y := 0.065
-	const TOP_SCALE := 0.78
+	var top_y: float = top_y_for(_base_form)
+	var top_scale: float = 0.78
+	match _base_form:
+		"triangle":
+			top_scale = 0.82
+		"shield", "altar":
+			top_scale = 0.84
+		"wall":
+			top_scale = 0.86
+	var tint := Color.WHITE
+	match _base_form:
+		"shield":
+			tint = Color(1.0, 0.92, 0.82)
+		"wall":
+			tint = Color(0.9, 0.95, 0.85)
+		"altar":
+			tint = Color(0.88, 0.78, 0.82)
+		"triangle":
+			tint = Color(0.95, 1.0, 0.9)
+		"energy":
+			tint = Color(0.82, 0.97, 1.0)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(-1)
@@ -93,7 +132,7 @@ func _build_stone_plate() -> void:
 	# Bevel inwards: the upper edge of each side wall is still the real bounce edge.
 	var top := PackedVector3Array()
 	for p in polygon:
-		top.append(Vector3(p.x * TOP_SCALE, STONE_TOP_Y, p.y * TOP_SCALE))
+		top.append(Vector3(p.x * top_scale, top_y, p.y * top_scale))
 	for i in polygon.size():
 		var j := (i + 1) % polygon.size()
 		var a := Vector3(polygon[i].x, CONTACT_Y, polygon[i].y)
@@ -110,20 +149,79 @@ func _build_stone_plate() -> void:
 		for v in [a, b, top[j], a, top[j], top[i]]:
 			bevel.add_vertex(v)
 	st.set_color(Color("#868ba8"))
-	for i in range(1, top.size() - 1):
-		st.add_vertex(top[0])
-		st.add_vertex(top[i])
-		st.add_vertex(top[i + 1])
+	var top2d := PackedVector2Array()
+	for tp in top:
+		top2d.append(Vector2(tp.x, tp.z))
+	for tri in _triangulate_simple(top2d):
+		for vi in tri:
+			st.add_vertex(top[int(vi)])
 	st.generate_normals()
-	st.set_material(CC0Materials.pbr("rock_051", Color.WHITE, {
+	st.set_material(CC0Materials.pbr(_base_tex, tint, {
 		"vertex_color": true, "triplanar": true, "uv_scale": 1.1,
 		"normal_scale": 0.18, "specular": 0.16,
 	}))
 	bevel.generate_normals()
-	bevel.set_material(CC0Materials.pbr("rock_051", Color.WHITE, {
+	bevel.set_material(CC0Materials.pbr(_base_tex, tint, {
 		"vertex_color": true, "triplanar": true, "uv_scale": 1.1, "unshaded": true,
 	}))
 	_mk_mesh("StonePlate", bevel.commit(st.commit()), null)
+	if _base_form == "energy":
+		var shield_mat := PixelArt.material(Color(0.35, 0.9, 1.0, 0.5), {"unshaded": true, "alpha": true, "priority": 3})
+		_mk_mesh("EnergyShield", PixelArt.polygon_plate(HitShape.scaled_polygon(polygon, 0.66), top_y + 0.025), shield_mat)
+
+
+## Ear-clipping triangulation for simple (possibly concave) polygons, CCW-positive input.
+## Returns triangles as Arrays of vertex indices.
+static func _triangulate_simple(poly: PackedVector2Array) -> Array:
+	var idx: Array = []
+	for i in poly.size():
+		idx.append(i)
+	var tris: Array = []
+	var guard: int = 0
+	while idx.size() > 3 and guard < 4096:
+		guard += 1
+		var clipped: bool = false
+		for ii in idx.size():
+			var n: int = idx.size()
+			var i0: int = int(idx[posmod(ii - 1, n)])
+			var i1: int = int(idx[ii])
+			var i2: int = int(idx[posmod(ii + 1, n)])
+			var a: Vector2 = poly[i0]
+			var b: Vector2 = poly[i1]
+			var c: Vector2 = poly[i2]
+			if (b - a).cross(c - b) <= 0.0:
+				continue
+			var has_point: bool = false
+			for jj in idx.size():
+				var v: int = int(idx[jj])
+				if v == i0 or v == i1 or v == i2:
+					continue
+				if _point_in_triangle(poly[v], a, b, c):
+					has_point = true
+					break
+			if has_point:
+				continue
+			tris.append([i0, i1, i2])
+			idx.remove_at(ii)
+			clipped = true
+			break
+		if not clipped:
+			break
+	if idx.size() == 3:
+		tris.append([int(idx[0]), int(idx[1]), int(idx[2])])
+	elif idx.size() > 3:
+		for ii in range(1, idx.size() - 1):
+			tris.append([int(idx[0]), int(idx[ii]), int(idx[ii + 1])])
+	return tris
+
+
+static func _point_in_triangle(p: Vector2, a: Vector2, b: Vector2, c: Vector2) -> bool:
+	var d1: float = (p - a).cross(b - a)
+	var d2: float = (p - b).cross(c - b)
+	var d3: float = (p - c).cross(a - c)
+	var has_neg: bool = (d1 < -0.000001) or (d2 < -0.000001) or (d3 < -0.000001)
+	var has_pos: bool = (d1 > 0.000001) or (d2 > 0.000001) or (d3 > 0.000001)
+	return not (has_neg and has_pos)
 
 
 ## One combined mesh for every vertex diamond (keeps each base at 6 MeshInstance3D total).

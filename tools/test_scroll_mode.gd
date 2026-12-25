@@ -362,11 +362,11 @@ func _test_dynamic_top_boundary_zoom_and_pressure() -> void:
 	var pmax0: float = float(_combat.get_player_max_z())
 	_check(_near(base_boundary, base_ground + inset, 0.001), "base_boundary_equals_screen_top_plus_inset", "ground=%.3f boundary=%.3f" % [base_ground, base_boundary])
 	# Stage 2 scroll expansion: sides slide out, camera/ground window stays fixed.
-	_combat.apply_arena_framing(float(Data.BASE_LANE_HALF_WIDTH) * 1.2, 1.22, true)
+	_combat.apply_arena_framing(float(Data.BASE_LANE_HALF_WIDTH) * 1.285714, 1.22, true)
 	var ground_122: float = float(_combat.get_screen_top_ground_z())
 	var bottom_122: float = float(_combat.get_screen_bottom_ground_z())
 	_check(_combat.camera.position.is_equal_approx(cam0) and _combat.camera.rotation.is_equal_approx(rot0) and _near(float(_combat.camera.fov), fov0, 0.0001) and _near(float(_combat._cam_zoom_target), 1.0, 0.001), "stage2_scroll_expansion_keeps_fixed_telephoto_camera", "pos=%s fov=%.2f zoomT=%.2f" % [str(_combat.camera.position), float(_combat.camera.fov), float(_combat._cam_zoom_target)])
-	_check(_near(float(_arena.scale.x), 1.0, 0.0001) and _near(float(_arena._scroll_left_pivots[0].position.x), -1.32, 0.001) and _near(float(_arena._scroll_right_pivots[0].position.x), 1.32, 0.001), "stage2_scroll_expansion_slides_sides_out_1_32_no_scale")
+	_check(_near(float(_arena.scale.x), 1.0, 0.0001) and _near(float(_arena._scroll_left_pivots[0].position.x), -1.885714, 0.001) and _near(float(_arena._scroll_right_pivots[0].position.x), 1.885714, 0.001), "stage2_scroll_expansion_slides_sides_out_1_886_no_scale")
 	_check(_near(ground_122, base_ground, 0.001) and _near(bottom_122, base_bottom, 0.001), "visible_ground_window_unchanged_at_stage2_expansion", "base=(%.3f,%.3f) stage2=(%.3f,%.3f)" % [base_ground, base_bottom, ground_122, bottom_122])
 	_check(_near(float(_sm.top_boundary_z), base_boundary, 0.001) and wall_root != null and _near(float(wall_root.position.z), float(_sm.top_boundary_z), 0.001), "top_boundary_and_wall_unchanged_at_stage2_expansion", "boundary=%.4f wall=%.4f" % [float(_sm.top_boundary_z), float(wall_root.position.z) if wall_root != null else 0.0])
 	_check(_near(float(_combat.get_ball_top_z()), float(_sm.top_boundary_z), 0.001) and _near(float(_combat.ball_pool.get_top_limit(0.0)), float(_sm.top_boundary_z), 0.001), "ball_bounce_boundary_unchanged_at_stage2_expansion")
@@ -375,11 +375,11 @@ func _test_dynamic_top_boundary_zoom_and_pressure() -> void:
 	_check(_near(float(_sm.escape_z), base_escape, 0.001), "escape_line_tracks_fixed_screen_bottom_at_stage2_expansion", "escape=%.4f base=%.4f" % [float(_sm.escape_z), base_escape])
 	_check(_near(float(_combat.get_player_min_z()), pmin0, 0.01) and _near(float(_combat.get_player_max_z()), pmax0, 0.01), "player_z_bounds_unchanged_at_stage2_expansion", "min=%.3f max=%.3f" % [float(_combat.get_player_min_z()), float(_combat.get_player_max_z())])
 	# Stage 3 scroll expansion: still fixed camera, sides out 2.64 total.
-	_combat.apply_arena_framing(float(Data.BASE_LANE_HALF_WIDTH) * 1.4, 1.30, true)
+	_combat.apply_arena_framing(float(Data.BASE_LANE_HALF_WIDTH) * 1.571429, 1.30, true)
 	var ground_130: float = float(_combat.get_screen_top_ground_z())
 	var bottom_130: float = float(_combat.get_screen_bottom_ground_z())
 	_check(_combat.camera.position.is_equal_approx(cam0) and _combat.camera.rotation.is_equal_approx(rot0) and _near(float(_combat.camera.fov), fov0, 0.0001) and _near(float(_combat._cam_zoom_target), 1.0, 0.001), "stage3_scroll_expansion_keeps_fixed_telephoto_camera")
-	_check(_near(float(_arena.scale.x), 1.0, 0.0001) and _near(float(_arena._scroll_left_pivots[0].position.x), -2.64, 0.001) and _near(float(_arena._scroll_right_pivots[0].position.x), 2.64, 0.001), "stage3_scroll_expansion_slides_sides_out_2_64_no_scale")
+	_check(_near(float(_arena.scale.x), 1.0, 0.0001) and _near(float(_arena._scroll_left_pivots[0].position.x), -3.771429, 0.001) and _near(float(_arena._scroll_right_pivots[0].position.x), 3.771429, 0.001), "stage3_scroll_expansion_slides_sides_out_3_771_no_scale")
 	_check(_near(ground_130, base_ground, 0.001) and _near(bottom_130, base_bottom, 0.001), "visible_ground_window_unchanged_at_stage3_expansion", "top=%.3f bottom=%.3f" % [ground_130, bottom_130])
 	_check(_near(float(_sm.top_boundary_z), base_boundary, 0.001) and wall_root != null and _near(float(wall_root.position.z), float(_sm.top_boundary_z), 0.001), "top_boundary_and_wall_unchanged_at_stage3_expansion", "boundary=%.4f" % float(_sm.top_boundary_z))
 	_check(float(_sm.get_spawn_z()) < ground_130, "spawn_line_stays_offscreen_at_stage3_expansion", "spawn=%.4f screen_top=%.4f" % [float(_sm.get_spawn_z()), ground_130])
@@ -452,9 +452,9 @@ func _test_player_zone_and_scroll_independence() -> void:
 	_player._process(0.016)
 	_check(float(_player.auto_run_ratio) > 0.8, "auto_run_ratio_active_while_scrolling", "ratio=%.2f" % _player.auto_run_ratio)
 	# Expanded lane: X follows lane width; Z bounds stay locked to the fixed camera window.
-	_combat.apply_arena_framing(6.6 * 1.2, 1.22, true)
+	_combat.apply_arena_framing(6.6 * 1.285714, 1.22, true)
 	_sm.tick(dt)
-	_check(_near(float(_sm.lane_width), 6.6 * 1.2 * 2.0, 0.001), "scroll_manager_lane_width_observable_follows_stage_width", "w=%.2f" % _sm.lane_width)
+	_check(_near(float(_sm.lane_width), 6.6 * 1.285714 * 2.0, 0.001), "scroll_manager_lane_width_observable_follows_stage_width", "w=%.2f" % _sm.lane_width)
 	var z122_min: float = float(_combat.get_player_min_z())
 	var z122_max: float = float(_combat.get_player_max_z())
 	_check(_near(z122_min, base_min, 0.01) and _near(z122_max, base_max, 0.01), "player_z_bounds_stay_fixed_with_fixed_scroll_camera", "min=%.2f max=%.2f" % [z122_min, z122_max])
@@ -462,7 +462,7 @@ func _test_player_zone_and_scroll_independence() -> void:
 	Input.action_press("move_right")
 	_player.process_input(2.0, float(_combat.get_lane_half_width()))
 	Input.action_release("move_right")
-	_check(_near(float(_player.position.x), 6.6 * 1.2 - 0.55, 0.001), "player_x_bound_follows_expanded_lane", "x=%.3f" % float(_player.position.x))
+	_check(_near(float(_player.position.x), 6.6 * 1.285714 - 0.55, 0.001), "player_x_bound_follows_expanded_lane", "x=%.3f" % float(_player.position.x))
 	Input.action_press("move_up")
 	_player.process_input(2.0, float(_combat.get_lane_half_width()))
 	Input.action_release("move_up")
@@ -743,7 +743,7 @@ func _test_scroll_formations() -> void:
 	var wall_ok: bool = true
 	var detail: String = ""
 	for pattern in patterns:
-		for half in [6.6, 6.6 * 1.2, 6.6 * 1.4]:
+		for half in [6.6, 6.6 * 1.285714, 6.6 * 1.571429]:
 			for seg in [0, 1, 2]:
 				var entries: Array = Formation.expand_scroll_group({"formation": pattern, "kind": "mireling", "count": 5, "center_x": 0.0}, float(half), 0, seg)
 				if entries.size() != 5:
@@ -1196,7 +1196,7 @@ func _test_boss_no_lock_reverse_expand_resume() -> void:
 	_check(float(_sm.current_speed) > 1.05 and bool(_sm.is_scrolling) and float(_sm.distance_travelled) > dist_warn0 + 0.75, "boss_warning_keeps_scrolling_forward", "spd=%.3f adv=%.3f" % [float(_sm.current_speed), float(_sm.distance_travelled) - dist_warn0])
 	var warning_mid_mult: float = float(_sd.arena_multiplier)
 	var warn_delta: float = 6.6 * (warning_mid_mult - 1.0)
-	_check(warning_mid_mult > 1.0 and warning_mid_mult < 1.2 and _near(float(_combat.lane_half_width), 6.6 * warning_mid_mult, 0.002) and _near(float(_combat._cam_zoom_target), 1.0, 0.001) and _near(float(_arena.scale.x), 1.0, 0.0001) and _near(float(_arena._scroll_right_pivots[0].position.x), warn_delta, 0.01) and _combat.camera.position.is_equal_approx(cam_base) and _combat.camera.rotation.is_equal_approx(rot_base) and _near(float(_combat.get_screen_top_ground_z()), ground_base, 0.001), "preboss_inworld_widening_runs_during_warning_with_fixed_camera", "mult=%.3f half=%.3f pivot=%.3f zoomT=%.3f" % [warning_mid_mult, _combat.lane_half_width, float(_arena._scroll_right_pivots[0].position.x), _combat._cam_zoom_target])
+	_check(warning_mid_mult > 1.0 and warning_mid_mult < 1.285714 and _near(float(_combat.lane_half_width), 6.6 * warning_mid_mult, 0.002) and _near(float(_combat._cam_zoom_target), 1.0, 0.001) and _near(float(_arena.scale.x), 1.0, 0.0001) and _near(float(_arena._scroll_right_pivots[0].position.x), warn_delta, 0.01) and _combat.camera.position.is_equal_approx(cam_base) and _combat.camera.rotation.is_equal_approx(rot_base) and _near(float(_combat.get_screen_top_ground_z()), ground_base, 0.001), "preboss_inworld_widening_runs_during_warning_with_fixed_camera", "mult=%.3f half=%.3f pivot=%.3f zoomT=%.3f" % [warning_mid_mult, _combat.lane_half_width, float(_arena._scroll_right_pivots[0].position.x), _combat._cam_zoom_target])
 	_check(_sm.obstacle_count() == 1, "obstacles_not_purged_during_boss_warning", "n=%d" % _sm.obstacle_count())
 	_check(not bool(_arena._scroll_gate_root.visible) and float(_arena._scroll_gate_target) < 0.01, "boss_gate_seal_stays_hidden_during_warning", "target=%.2f alpha=%.2f" % [float(_arena._scroll_gate_target), float(_arena._scroll_gate_alpha)])
 	var spawned_boss: bool = false
@@ -1209,7 +1209,7 @@ func _test_boss_no_lock_reverse_expand_resume() -> void:
 			spawned_boss = true
 			break
 	_check(spawned_boss and str(_sd.state) == "miniboss" and _combat.boss_enemy != null and bool(_combat.boss_enemy.is_boss), "first_miniboss_spawns_after_warning", "boss=%s" % (str(_combat.boss_enemy.kind) if _combat.boss_enemy != null else "none"))
-	_check(_near(float(_sd.arena_multiplier), 1.2, 0.001) and _near(float(_combat.lane_half_width), 7.92, 0.001) and _near(float(_combat.arena.scale.x), 1.0, 0.0001) and _near(float(_arena._scroll_right_pivots[0].position.x), 1.32, 0.001) and _near(float(_combat._cam_zoom_target), 1.0, 0.001) and _combat.camera.position.is_equal_approx(cam_base) and _combat.camera.rotation.is_equal_approx(rot_base) and _near(float(_combat.get_screen_top_ground_z()), ground_base, 0.001), "preboss_widening_to_1_2_completes_inworld_before_miniboss_spawns", "mult=%.3f half=%.3f pivot=%.3f zoomT=%.3f" % [_sd.arena_multiplier, _combat.lane_half_width, float(_arena._scroll_right_pivots[0].position.x), _combat._cam_zoom_target])
+	_check(_near(float(_sd.arena_multiplier), 1.285714, 0.001) and _near(float(_combat.lane_half_width), 8.485714, 0.001) and _near(float(_combat.arena.scale.x), 1.0, 0.0001) and _near(float(_arena._scroll_right_pivots[0].position.x), 1.885714, 0.001) and _near(float(_combat._cam_zoom_target), 1.0, 0.001) and _combat.camera.position.is_equal_approx(cam_base) and _combat.camera.rotation.is_equal_approx(rot_base) and _near(float(_combat.get_screen_top_ground_z()), ground_base, 0.001), "preboss_widening_to_9_7_completes_inworld_before_miniboss_spawns", "mult=%.3f half=%.3f pivot=%.3f zoomT=%.3f" % [_sd.arena_multiplier, _combat.lane_half_width, float(_arena._scroll_right_pivots[0].position.x), _combat._cam_zoom_target])
 	_check(_named("on_arena_expand_started").size() == 1 and _named("on_arena_expanded").size() == 1, "preboss_expand_events_fired_before_miniboss", "started=%d expanded=%d" % [_named("on_arena_expand_started").size(), _named("on_arena_expanded").size()])
 	var boss = _combat.boss_enemy
 	var boss_z0: float = float(boss.position.z)
@@ -1299,7 +1299,7 @@ func _test_boss_no_lock_reverse_expand_resume() -> void:
 	var lethal: Dictionary = _combat.events.make_damage({"source": "test", "base_damage": 1000000.0, "multiplier": 1.0, "is_critical": false, "tags": ["test"], "status_effects": [], "aoe_radius": 0.0, "knockback": Vector2.ZERO, "origin": Vector2.ZERO})
 	boss.take_damage_info(lethal)
 	_check(str(_sd.state) == "expanding" and bool(_sd.reactor_drop_pending) and _named("on_miniboss_defeated").size() == 1 and _named("on_boss_respite_started").size() == 1 and _named("on_arena_expand_started").is_empty(), "miniboss_death_starts_respite_and_reactor_drop", "state=%s" % str(_sd.state))
-	_check(_near(float(_sd.arena_multiplier), 1.2, 0.001) and _near(float(_combat.lane_half_width), 7.92, 0.001) and _named("on_arena_expanded").is_empty(), "respite_does_not_reexpand_preboss_widened_arena")
+	_check(_near(float(_sd.arena_multiplier), 1.285714, 0.001) and _near(float(_combat.lane_half_width), 8.485714, 0.001) and _named("on_arena_expanded").is_empty(), "respite_does_not_reexpand_preboss_widened_arena")
 	var dist_after_death: float = float(_sm.distance_travelled)
 	for i in 30:
 		_sm.tick(dt)
@@ -1329,7 +1329,7 @@ func _test_boss_no_lock_reverse_expand_resume() -> void:
 			break
 	_check(str(_sd.state) == "segment" and int(_sd.segment_index) == 1, "respite_reaches_segment_2", "state=%s seg=%d elapsed=%.2f" % [str(_sd.state), int(_sd.segment_index), elapsed_exp])
 	_check(reactor_opened and int(_sd.reactor_collect_count) == 1 and _named("on_reactor_collected").size() == 1, "guaranteed_reactor_modal_opened_and_collected", "opened=%s count=%d" % [str(reactor_opened), int(_sd.reactor_collect_count)])
-	_check(warning_mid_mult > 1.0 and warning_mid_mult < 1.2 and _near(float(_combat.lane_half_width), 6.6 * 1.2, 0.02) and _near(float(_arena.scale.x), 1.0, 0.0001) and _near(float(_arena._scroll_right_pivots[0].position.x), 1.32, 0.001) and _near(float(_combat._cam_zoom_target), 1.0, 0.001), "arena_widened_during_warning_stays_1_2_inworld_in_segment_2", "half=%.3f scale=%.3f pivot=%.3f" % [float(_combat.lane_half_width), float(_arena.scale.x), float(_arena._scroll_right_pivots[0].position.x)])
+	_check(warning_mid_mult > 1.0 and warning_mid_mult < 1.285714 and _near(float(_combat.lane_half_width), 6.6 * 1.285714, 0.02) and _near(float(_arena.scale.x), 1.0, 0.0001) and _near(float(_arena._scroll_right_pivots[0].position.x), 1.885714, 0.001) and _near(float(_combat._cam_zoom_target), 1.0, 0.001), "arena_widened_during_warning_stays_9_7_inworld_in_segment_2", "half=%.3f scale=%.3f pivot=%.3f" % [float(_combat.lane_half_width), float(_arena.scale.x), float(_arena._scroll_right_pivots[0].position.x)])
 	_check(_near(float(_sm.segment_distance), 0.0, 0.05), "next_segment_resets_segment_distance", "seg_d=%.3f" % _sm.segment_distance)
 	_check(_named("on_boss_respite_started").size() == 1 and _named("on_segment_started").size() == 1 and int(_named("on_segment_started")[0].payload.get("index", -1)) == 1 and _named("on_arena_expanded").is_empty(), "respite_resume_events_emitted", "seg_started=%d respire=%d" % [_named("on_segment_started").size(), _named("on_boss_respite_started").size()])
 	_check(not paused and not bool(_combat.fusion_manager.reactor_open) and float(_sm.current_speed) <= 0.2, "scroll_held_at_zero_until_new_segment_resumes", "spd=%.3f" % float(_sm.current_speed))
@@ -1363,12 +1363,12 @@ func _test_final_boss_debug_and_f3() -> void:
 	var ok_f3b: bool = bool(_combat.handle_debug_action("debug_checkpoint"))
 	_check(ok_f3b and str(_sd.state) == "miniboss" and _combat.boss_enemy != null, "f3_again_spawns_miniboss_in_scroll_mode", "state=%s" % str(_sd.state))
 	_combat._update_camera(4.0)
-	_check(_near(float(_sd.arena_multiplier), 1.2, 0.001) and _near(float(_combat.lane_half_width), 7.92, 0.001) and _near(float(_arena.scale.x), 1.0, 0.0001) and _near(float(_arena._scroll_right_pivots[0].position.x), 1.32, 0.001) and _near(float(_combat._cam_zoom_target), 1.0, 0.001) and _combat.camera.position.is_equal_approx(_combat._base_cam_pos) and _combat.camera.rotation.is_equal_approx(_combat._base_cam_rot), "f3_before_boss_snaps_preboss_widening_inworld_fixed_camera", "half=%.3f pivot=%.3f zoomT=%.3f" % [_combat.lane_half_width, float(_arena._scroll_right_pivots[0].position.x), _combat._cam_zoom_target])
+	_check(_near(float(_sd.arena_multiplier), 1.285714, 0.001) and _near(float(_combat.lane_half_width), 8.485714, 0.001) and _near(float(_arena.scale.x), 1.0, 0.0001) and _near(float(_arena._scroll_right_pivots[0].position.x), 1.885714, 0.001) and _near(float(_combat._cam_zoom_target), 1.0, 0.001) and _combat.camera.position.is_equal_approx(_combat._base_cam_pos) and _combat.camera.rotation.is_equal_approx(_combat._base_cam_rot), "f3_before_boss_snaps_preboss_widening_inworld_fixed_camera", "half=%.3f pivot=%.3f zoomT=%.3f" % [_combat.lane_half_width, float(_arena._scroll_right_pivots[0].position.x), _combat._cam_zoom_target])
 	if _combat.boss_enemy != null:
 		_combat.boss_enemy.set_process(false)
 	# F3 in miniboss: defeats boss -> respire (no new expansion).
 	var ok_f3c: bool = bool(_combat.handle_debug_action("debug_checkpoint"))
-	_check(ok_f3c and str(_sd.state) == "expanding" and _near(float(_combat.lane_half_width), 7.92, 0.001), "f3_in_miniboss_defeats_to_respite_without_reexpanding", "state=%s" % str(_sd.state))
+	_check(ok_f3c and str(_sd.state) == "expanding" and _near(float(_combat.lane_half_width), 8.485714, 0.001), "f3_in_miniboss_defeats_to_respite_without_reexpanding", "state=%s" % str(_sd.state))
 	# F3 in expanding: finishes expansion -> segment 2. (reactor modal opens if collected; close if paused by it)
 	var ok_f3d: bool = bool(_combat.handle_debug_action("debug_checkpoint"))
 	if paused:
@@ -1380,9 +1380,9 @@ func _test_final_boss_debug_and_f3() -> void:
 	_clear_field()
 	_sd.set_director_paused(true)
 	_sd.debug_force_segment(2, true)
-	_check(int(_sd.segment_index) == 2 and _near(float(_combat.lane_half_width), 6.6 * 1.4, 0.01), "force_segment_3_sets_width_in_scroll_mode")
+	_check(int(_sd.segment_index) == 2 and _near(float(_combat.lane_half_width), 6.6 * 1.571429, 0.01), "force_segment_3_sets_width_in_scroll_mode")
 	_sm.tick(0.2)
-	_check(_near(float(_sm.lane_width), 6.6 * 1.4 * 2.0, 0.01), "scroll_lane_width_tracks_stage3_expansion")
+	_check(_near(float(_sm.lane_width), 6.6 * 1.571429 * 2.0, 0.01), "scroll_lane_width_tracks_stage3_expansion")
 	var ok_f5: bool = bool(_combat.handle_debug_action("debug_boss"))
 	_check(ok_f5 and str(_sd.state) == "final_boss" and _combat.boss_enemy != null and _combat.boss_enemy.kind == "gravemaw", "f5_summons_final_boss_in_scroll_mode", "state=%s" % str(_sd.state))
 	if _combat.boss_enemy != null:
@@ -1973,38 +1973,38 @@ func _test_polygon_shapes_and_cursor() -> void:
 	_check(not inside_hit.is_empty() and _near(float(inside_hit.penetration), 0.34 + 0.7, 0.002), "rect_inside_circle_pushes_out_nearest_face", str(inside_hit))
 
 	# ---- Phase F grid calibration: fixed tile 1.8857u, columns 7 / 8 / 9, centred grid.
-	var grid_ok: bool = _near(float(Data.TILE_WIDTH), 13.2 / 7.0, 0.0001) and GridLayout.cols_for_lane(6.6) == 7 and GridLayout.cols_for_lane(7.92) == 8 and GridLayout.cols_for_lane(9.24) == 9
-	_check(grid_ok, "grid_tile_fixed_and_columns_7_8_9_with_lane_growth", "tile=%.4f cols=%d/%d/%d" % [float(Data.TILE_WIDTH), GridLayout.cols_for_lane(6.6), GridLayout.cols_for_lane(7.92), GridLayout.cols_for_lane(9.24)])
-	_check(_near(GridLayout.col_center(6.6, 0), -3.0 * Data.TILE_WIDTH, 0.001) and _near(GridLayout.col_center(6.6, 3), 0.0, 0.001) and _near(GridLayout.col_center(6.6, 6), 3.0 * Data.TILE_WIDTH, 0.001) and _near(GridLayout.col_center(9.24, 8) - GridLayout.col_center(9.24, 0), 8.0 * Data.TILE_WIDTH, 0.001), "grid_columns_are_centred_with_expected_tile_spacing")
-	var total_used_2: float = 8.0 * Data.TILE_WIDTH
-	var total_used_3: float = 9.0 * Data.TILE_WIDTH
-	_check(total_used_2 < 15.84 and total_used_3 < 18.48 and _near(15.84 - total_used_2, 0.754285, 0.001) and _near(18.48 - total_used_3, 1.508571, 0.001), "grid_stage2_stage3_leave_even_side_margins")
+	var grid_ok: bool = _near(float(Data.TILE_WIDTH), 13.2 / 7.0, 0.0001) and GridLayout.cols_for_lane(6.6) == 7 and GridLayout.cols_for_lane(8.485714) == 9 and GridLayout.cols_for_lane(10.371429) == 11
+	_check(grid_ok, "grid_tile_fixed_and_columns_7_9_11_with_lane_growth", "tile=%.4f cols=%d/%d/%d" % [float(Data.TILE_WIDTH), GridLayout.cols_for_lane(6.6), GridLayout.cols_for_lane(8.485714), GridLayout.cols_for_lane(10.371429)])
+	_check(_near(GridLayout.col_center(6.6, 0), -3.0 * Data.TILE_WIDTH, 0.001) and _near(GridLayout.col_center(6.6, 3), 0.0, 0.001) and _near(GridLayout.col_center(6.6, 6), 3.0 * Data.TILE_WIDTH, 0.001) and _near(GridLayout.col_center(10.371429, 10) - GridLayout.col_center(10.371429, 0), 10.0 * Data.TILE_WIDTH, 0.001), "grid_columns_are_centred_with_expected_tile_spacing")
+	var total_used_2: float = 9.0 * Data.TILE_WIDTH
+	var total_used_3: float = 11.0 * Data.TILE_WIDTH
+	_check(_near(total_used_2, 16.971429, 0.001) and _near(total_used_3, 20.742857, 0.001), "grid_stage2_stage3_exactly_fill_lane_no_side_margins")
 
 	# ---- Data mapping: size_class / footprint_tiles / visual_scale / HP class / base colours / spawn weights.
 	var expect_rows: Dictionary = {
 		"mireling": ["M", Vector2i(1, 1), 1.0, 1.0, 34.0, 62.0],
-		"skitter": ["S", Vector2i(1, 1), 0.62, 0.5, 17.0, 20.0],
-		"brute": ["L", Vector2i(2, 1), 1.0, 3.0, 102.0, 7.0],
+		"skitter": ["S", Vector2i(1, 1), 1.0, 1.0, 34.0, 20.0],
+		"brute": ["L", Vector2i(2, 1), 1.0, 2.0, 68.0, 7.0],
 		"thorncast": ["M", Vector2i(1, 1), 1.0, 1.0, 34.0, 16.0],
-		"gloamjelly": ["L", Vector2i(2, 1), 1.0, 3.0, 102.0, 14.0],
-		"motejelly": ["S", Vector2i(1, 1), 0.58, 0.5, 17.0, 0.0],
-		"sporevent": ["XL", Vector2i(3, 1), 1.0, 4.0, 136.0, 5.0],
-		"sporeling": ["S", Vector2i(1, 1), 0.65, 0.5, 17.0, 22.0],
-		"gravemaw": ["BOSS", Vector2i(6, 3), 1.0, 1.0, 490.0, 0.0],
+		"gloamjelly": ["L", Vector2i(2, 1), 1.0, 2.0, 68.0, 14.0],
+		"motejelly": ["S", Vector2i(1, 1), 1.0, 1.0, 34.0, 0.0],
+		"sporevent": ["XL", Vector2i(2, 2), 1.0, 3.0, 102.0, 5.0],
+		"sporeling": ["S", Vector2i(1, 1), 1.0, 1.0, 34.0, 22.0],
+		"gravemaw": ["BOSS", Vector2i(4, 3), 1.0, 12.0, 408.0, 0.0],
 	}
 	var map_ok: bool = true
 	var map_detail: String = ""
 	for k in expect_rows.keys():
 		var d: EnemyDefinition = Data.enemy(str(k))
 		var row: Array = expect_rows[k]
-		var ok_one: bool = d.size_class == str(row[0]) and d.footprint_tiles == row[1] and _near(d.visual_scale, float(row[2]), 0.001) and _near(d.hp_multiplier, float(row[3]), 0.001) and _near(d.hp, float(row[4]), 0.01) and _near(d.base_hp, 34.0 if str(k) != "gravemaw" else 490.0, 0.01) and _near(d.spawn_weight, float(row[5]), 0.001)
+		var ok_one: bool = d.size_class == str(row[0]) and d.footprint_tiles == row[1] and _near(d.visual_scale, float(row[2]), 0.001) and _near(d.hp_multiplier, float(row[3]), 0.001) and _near(d.hp, float(row[4]), 0.01) and _near(d.base_hp, 34.0, 0.01) and _near(d.spawn_weight, float(row[5]), 0.001)
 		if not ok_one:
 			map_ok = false
 			map_detail += "%s(%s,%s,%.2f,%.2f,%.1f,w%.0f) " % [str(k), d.size_class, str(d.footprint_tiles), d.visual_scale, d.hp_multiplier, d.hp, d.spawn_weight]
 	_check(map_ok, "enemy_defs_assign_size_class_footprint_hp_and_weights", map_detail)
 	var w1: EnemyDefinition = EnemyDefinition.from_dict(Data.miniboss_def("bog_tyrant"))
 	var w2: EnemyDefinition = EnemyDefinition.from_dict(Data.miniboss_def("thorn_oracle"))
-	_check(w1.size_class == "MINIBOSS" and w1.footprint_tiles == Vector2i(3, 2) and _near(w1.hp, 680.0, 0.01) and _near(w1.hp_multiplier, 20.0, 0.001) and w2.size_class == "MINIBOSS" and w2.footprint_tiles == Vector2i(4, 2) and _near(w2.hp, 680.0, 0.01), "miniboss_defs_use_miniboss_class_footprint_and_hp", "%s/%s" % [str(w1.footprint_tiles), str(w2.footprint_tiles)])
+	_check(w1.size_class == "MINIBOSS" and w1.footprint_tiles == Vector2i(3, 2) and _near(w1.hp, 680.0, 0.01) and _near(w1.hp_multiplier, 20.0, 0.001) and w2.size_class == "MINIBOSS" and w2.footprint_tiles == Vector2i(4, 2) and _near(w2.hp, 816.0, 0.01) and w1.cell_count() == 5 and w2.cell_count() == 6, "miniboss_defs_use_miniboss_class_footprint_and_hp", "%s/%s" % [str(w1.footprint_tiles), str(w2.footprint_tiles)])
 	_check(str(Data.enemy("mireling").base_color).to_lower().begins_with("#9b6cff") or Data.enemy("mireling").base_color == Data.CLASS_BASE_COLORS["normal"], "base_color_regular_uses_violet_rim")
 	_check(Data.enemy("thorncast").base_color == Data.CLASS_BASE_COLORS["ranged"] and Data.enemy("brute").base_color == Data.CLASS_BASE_COLORS["heavy"] and Data.enemy("gravemaw").base_color == Data.CLASS_BASE_COLORS["boss"], "base_colors_match_ranged_heavy_boss_roles")
 
@@ -2161,7 +2161,7 @@ func _test_polygon_shapes_and_cursor() -> void:
 # ===========================================================================
 func _test_phasef_grid_spawning() -> void:
 	var patterns: Array = ["row", "block", "wedge", "side_columns", "big_escort", "obstacle_mix"]
-	var lane_halfs: Array = [6.6, 7.92, 9.24]
+	var lane_halfs: Array = [6.6, 8.485714, 10.371429]
 	var grid_form_ok: bool = true
 	var grid_detail: String = ""
 	for half in lane_halfs:
@@ -2361,10 +2361,17 @@ func _test_phasef_sprite_animation_and_death_fx() -> void:
 		var spr: Sprite3D = e.get_node_or_null("ModelPivot/MonsterSprite")
 		var base_aligned := false
 		if spr != null:
-			if k == "brute":
-				base_aligned = _near(spr.position.y, 0.135, 0.002) and _near(spr.offset.y / spr.texture.get_height(), 0.46, 0.002)
-			else:
-				base_aligned = _near(spr.position.y, e._tex_world_h * 0.47, 0.002) and _near(float(e.visual_top_y), e._tex_world_h * 0.97, 0.002)
+			var top_exp: float = 0.135
+			match e.base_form:
+				"altar":
+					top_exp = 0.26
+				"wall":
+					top_exp = 0.21
+				"shield":
+					top_exp = 0.17
+				"energy":
+					top_exp = 0.15
+			base_aligned = _near(spr.position.y, top_exp, 0.002) and _near(spr.offset.y / spr.texture.get_height(), 0.46, 0.002)
 		if not base_aligned:
 			anim_ok = false
 			anim_detail += "%s base-align; " % str(k)

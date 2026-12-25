@@ -163,8 +163,8 @@ func _test_enemy_definitions() -> void:
 	var sk: EnemyDefinition = Data.enemy("skitter")
 	var br: EnemyDefinition = Data.enemy("brute")
 	_check(_near(mir.hp, 34.0) and _near(mir.damage, 6.0) and _near(mir.speed, 1.12) and mir.score == 10 and mir.xp == 4 and mir.ai == "melee", "mireling_definition_legacy_values")
-	_check(_near(sk.hp, 17.0) and _near(sk.base_hp, 34.0) and _near(sk.hp_multiplier, 0.5) and _near(sk.damage, 5.0) and sk.xp == 5 and sk.ai == "melee", "skitter_definition_class_hp_values")
-	_check(_near(br.hp, 102.0) and _near(br.base_hp, 34.0) and _near(br.hp_multiplier, 3.0) and _near(br.damage, 13.0) and br.xp == 12 and _near(br.kb_resist, 0.5), "brute_definition_class_hp_values")
+	_check(_near(sk.hp, 34.0) and _near(sk.base_hp, 34.0) and _near(sk.hp_multiplier, 1.0) and _near(sk.damage, 5.0) and sk.xp == 5 and sk.ai == "melee", "skitter_definition_class_hp_values")
+	_check(_near(br.hp, 68.0) and _near(br.base_hp, 34.0) and _near(br.hp_multiplier, 2.0) and _near(br.damage, 13.0) and br.xp == 12 and _near(br.kb_resist, 0.5), "brute_definition_class_hp_values")
 	# New archetypes
 	var th: EnemyDefinition = Data.enemy("thorncast")
 	_check(th.ai == "ranged" and th.attack_range > 5.0 and th.ranged.has("pattern") and int(th.ranged.pattern.count) == 1, "thorncast_ranged_definition", "range=%.1f" % th.attack_range)
@@ -174,7 +174,7 @@ func _test_enemy_definitions() -> void:
 	var sp: EnemyDefinition = Data.enemy("sporevent")
 	_check(sp.ai == "spawner" and sp.spawner.get("kind", "") == "sporeling" and int(sp.spawner.get("cap", 0)) == 4 and int(sp.spawner.get("max_total", 0)) == 10, "sporevent_spawner_definition", str(sp.spawner))
 	var sl: EnemyDefinition = Data.enemy("sporeling")
-	_check(sl.ai == "melee" and sl.hp < 25.0 and sl.xp == 3, "sporeling_melee_minion_definition")
+	_check(sl.ai == "melee" and _near(sl.hp, 34.0, 0.01) and sl.xp == 3, "sporeling_melee_minion_definition")
 	var gr: EnemyDefinition = Data.enemy("gravemaw")
 	_check(gr.boss and gr.ai == "boss" and gr.boss_phases.size() == 3 and gr.boss_title == "巨門之眼", "gravemaw_boss_definition_3_phases")
 	_check(_near(float(gr.boss_phases[0].threshold), 1.0) and _near(float(gr.boss_phases[1].threshold), 0.66) and _near(float(gr.boss_phases[2].threshold), 0.33), "boss_phase_thresholds")
@@ -264,7 +264,7 @@ func _test_formations() -> void:
 	var durations: Array = tuning.get("segment_durations", [])
 	_check(durations.size() == 3 and _near(float(durations[0]), 180.0) and _near(float(durations[1]), 180.0) and _near(float(durations[2]), 180.0), "segment_durations_180x3", str(durations))
 	var arena_mults: Array = tuning.get("arena_width_multipliers", [])
-	_check(arena_mults.size() == 3 and _near(float(arena_mults[0]), 1.0) and _near(float(arena_mults[1]), 1.2) and _near(float(arena_mults[2]), 1.4), "arena_width_multipliers_1_12_14", str(arena_mults))
+	_check(arena_mults.size() == 3 and _near(float(arena_mults[0]), 1.0) and _near(float(arena_mults[1]), 1.285714) and _near(float(arena_mults[2]), 1.571429), "arena_width_multipliers_7_9_11", str(arena_mults))
 	var caps: Array = tuning.get("max_alive_enemies", [])
 	_check(caps == [24, 36, 48], "max_alive_enemies_24_36_48", str(caps))
 	var hps: Array = tuning.get("enemy_hp_multipliers", [])
@@ -276,7 +276,7 @@ func _test_formations() -> void:
 	var elites: Array = tuning.get("elite_chances", [])
 	_check(elites.size() == 3 and _near(float(elites[0]), 0.02) and _near(float(elites[1]), 0.05) and _near(float(elites[2]), 0.08), "elite_chances_002_005_008", str(elites))
 	var base_half: float = float(Data.BASE_LANE_HALF_WIDTH)
-	var exp_mults: Array = [1.0, 1.2, 1.4]
+	var exp_mults: Array = [1.0, 1.285714, 1.571429]
 	var exp_zooms: Array = [1.0, 1.22, 1.30]
 	var pools_ok: bool = true
 	var all_pools_union_ok: bool = true
@@ -338,14 +338,14 @@ func _test_stage_framing() -> void:
 	sd.debug_force_segment(1, true)
 	var seg2: StageDefinition = Data.run_segment(1)
 	_check(sd.segment_index == 1 and sd.state == "segment" and str(seg2.title) == "裂生之花", "segment2_profile_active", str(seg2.title))
-	_check(_near(_combat.lane_half_width, base_half * 1.2, 0.001) and _near(_combat.arena.scale.x, 1.2, 0.001) and _near(_combat._cam_zoom_target, float(seg2.camera_zoom)), "segment2_arena_widens_to_1_2_and_zoom_1_22", "half=%.2f zoom=%.2f" % [_combat.lane_half_width, _combat._cam_zoom_target])
+	_check(_near(_combat.lane_half_width, base_half * 1.285714, 0.001) and _near(_combat.arena.scale.x, 1.285714, 0.001) and _near(_combat._cam_zoom_target, float(seg2.camera_zoom)), "segment2_arena_widens_to_9_7_and_zoom_1_22", "half=%.2f zoom=%.2f" % [_combat.lane_half_width, _combat._cam_zoom_target])
 	var ss: Array = _named("on_segment_started")
-	_check(ss.size() == 1 and int(ss[0].payload.index) == 1 and int(ss[0].payload.segment) == 2 and int(ss[0].payload.count) == 3 and _near(float(ss[0].payload.lane_half_width), base_half * 1.2) and _near(float(ss[0].payload.arena_width_multiplier), 1.2) and ss[0].payload.enemy_pool.size() >= 6, "on_segment_started_event_payload", str(ss[0].payload.keys()) if ss.size() > 0 else "none")
+	_check(ss.size() == 1 and int(ss[0].payload.index) == 1 and int(ss[0].payload.segment) == 2 and int(ss[0].payload.count) == 3 and _near(float(ss[0].payload.lane_half_width), base_half * 1.285714) and _near(float(ss[0].payload.arena_width_multiplier), 1.285714) and ss[0].payload.enemy_pool.size() >= 6, "on_segment_started_event_payload", str(ss[0].payload.keys()) if ss.size() > 0 else "none")
 
 	# Segment 3 framing: 1.4x arena + camera zoom 1.30 (keeps the floor edge on-screen under pressure push).
 	_events.clear()
 	sd.debug_force_segment(2, true)
-	_check(sd.segment_index == 2 and _near(_combat.lane_half_width, base_half * 1.4, 0.001) and _near(_combat.arena.scale.x, 1.4, 0.001), "segment3_arena_widens_to_1_4", "half=%.2f scale=%.3f" % [_combat.lane_half_width, _combat.arena.scale.x])
+	_check(sd.segment_index == 2 and _near(_combat.lane_half_width, base_half * 1.571429, 0.001) and _near(_combat.arena.scale.x, 1.571429, 0.001), "segment3_arena_widens_to_11_7", "half=%.2f scale=%.3f" % [_combat.lane_half_width, _combat.arena.scale.x])
 	var exp3: Dictionary = _combat._solve_telephoto_pose(1.30, 1.0, 0.0)
 	var exp3_pos: Vector3 = exp3["pos"]
 	_check(_near(_combat._cam_zoom_target, 1.30, 0.001) and _near(float(_combat.camera.position.y), exp3_pos.y, 0.05) and _near(float(_combat.camera.position.z), exp3_pos.z, 0.05) and float(_combat.camera.position.y) > 30.0, "segment3_camera_pulls_back_with_zoom_1_30", "cam=(%.2f,%.2f)" % [_combat.camera.position.y, _combat.camera.position.z])
@@ -452,7 +452,7 @@ func _test_splitter() -> void:
 	_check(motes.size() == 2, "gloamjelly_splits_into_two_motejellies", "count=%d" % motes.size())
 	var child_ok: bool = motes.size() == 2
 	for m in motes:
-		if not _near(float(m.max_hp), 17.0 * 0.70, 0.01) or not _near(float(m.damage), 6.0 * 0.65, 0.01):
+		if not _near(float(m.max_hp), 34.0 * 0.70, 0.01) or not _near(float(m.damage), 6.0 * 0.65, 0.01):
 			child_ok = false
 	_check(child_ok, "split_children_use_hp_and_damage_multipliers", "hp=%.2f dmg=%.2f" % [float(motes[0].max_hp) if motes.size() > 0 else 0.0, float(motes[0].damage) if motes.size() > 0 else 0.0])
 	_check(motes.size() == 2 and absf(float(motes[0].position.x) - float(motes[1].position.x)) > 0.3, "split_children_spread_apart")
@@ -728,10 +728,10 @@ func _test_segment_flow_and_victory() -> void:
 	_check(sd.state == "boss_warning" and _near(sd.progress, 1.0) and _combat.enemies.size() >= alive_before, "segment_end_triggers_boss_without_clearing_field", "state=%s progress=%.2f enemies=%d" % [sd.state, sd.progress, _combat.enemies.size()])
 	_check(_named("on_arena_expand_started").size() == 1 and _combat.lane_half_width >= 6.6, "preboss_expansion_starts_with_boss_warning", "half=%.2f" % _combat.lane_half_width)
 	sd.update(1.0)
-	_check(sd.state == "boss_warning" and sd.arena_multiplier > 1.0 and sd.arena_multiplier < 1.2 and _combat.lane_half_width > 6.6 and _combat.lane_half_width < 7.92, "arena_expands_midway_through_boss_warning", "mult=%.3f half=%.3f" % [sd.arena_multiplier, _combat.lane_half_width])
+	_check(sd.state == "boss_warning" and sd.arena_multiplier > 1.0 and sd.arena_multiplier < 1.285714 and _combat.lane_half_width > 6.6 and _combat.lane_half_width < 8.485714, "arena_expands_midway_through_boss_warning", "mult=%.3f half=%.3f" % [sd.arena_multiplier, _combat.lane_half_width])
 	sd.update(sd.definition.boss_warning_duration - 1.0 + 0.01)
 	_check(sd.state == "miniboss" and _combat.boss_enemy != null and str(_combat.boss_enemy.kind) == "bog_tyrant" and bool(_combat.boss_enemy.is_boss), "segment1_end_spawns_miniboss1")
-	_check(_near(sd.arena_multiplier, 1.2, 0.001) and _near(_combat.lane_half_width, 6.6 * 1.2, 0.001) and _near(float(_combat.arena.scale.x), 1.2, 0.001) and _named("on_arena_expanded").size() == 1, "arena_reaches_1_2_before_miniboss_spawns", "mult=%.3f scale=%.3f" % [sd.arena_multiplier, _combat.arena.scale.x])
+	_check(_near(sd.arena_multiplier, 1.285714, 0.001) and _near(_combat.lane_half_width, 6.6 * 1.285714, 0.001) and _near(float(_combat.arena.scale.x), 1.285714, 0.001) and _named("on_arena_expanded").size() == 1, "arena_reaches_9_7_before_miniboss_spawns", "mult=%.3f scale=%.3f" % [sd.arena_multiplier, _combat.arena.scale.x])
 	_check(_named("on_boss_warning").size() == 1 and _named("on_miniboss_spawned").size() == 1 and int(_named("on_miniboss_spawned")[0].payload.enemy.boss_phase_count) >= 2, "boss_warning_and_miniboss_events_with_health_bar_phase_data")
 	_check(str(_combat.hud._stage_status_label(sd)) == "小首領" and _combat.hud._stage_status_label(sd) != "狩獵中", "hud_reports_miniboss_state")
 	# 3) Mini-boss defeat -> guaranteed reactor drop + short respire (arena already widened pre-boss) -> segment 2.
@@ -739,18 +739,18 @@ func _test_segment_flow_and_victory() -> void:
 	_check(bool(sd.debug_jump_to_checkpoint()) and sd.state == "expanding" and sd.reactor_drop_pending and _combat._reactor_drop_node != null, "miniboss_death_drops_reactor_and_starts_respite")
 	_check(_named("on_miniboss_defeated").size() == 1 and bool(_named("on_miniboss_defeated")[0].payload.reactor_dropped) and _named("on_arena_expand_started").is_empty(), "miniboss_defeated_event_marks_reactor_drop_without_new_expansion")
 	sd.update(1.0)
-	_check(sd.state == "expanding" and _near(sd.arena_multiplier, 1.2, 0.001) and _near(_combat.lane_half_width, 6.6 * 1.2, 0.001), "respite_keeps_preboss_widened_arena", "mult=%.3f half=%.3f" % [sd.arena_multiplier, _combat.lane_half_width])
+	_check(sd.state == "expanding" and _near(sd.arena_multiplier, 1.285714, 0.001) and _near(_combat.lane_half_width, 6.6 * 1.285714, 0.001), "respite_keeps_preboss_widened_arena", "mult=%.3f half=%.3f" % [sd.arena_multiplier, _combat.lane_half_width])
 	sd.update(sd.definition.respite_duration - 1.0 + 0.06)
-	_check(sd.state == "segment" and sd.segment_index == 1 and _near(_combat.lane_half_width, 6.6 * 1.2, 0.001), "respite_ends_into_segment2", sd.room_description())
+	_check(sd.state == "segment" and sd.segment_index == 1 and _near(_combat.lane_half_width, 6.6 * 1.285714, 0.001), "respite_ends_into_segment2", sd.room_description())
 	_check(bool(_combat.fusion_manager.reactor_open) and paused and not sd.reactor_drop_ready_to_collect and _named("on_reactor_collected").size() == 1, "reactor_drop_opens_existing_fusion_modal", "open=%s paused=%s" % [str(_combat.fusion_manager.reactor_open), str(paused)])
 	_combat.fusion_manager.close_reactor()
 	paused = false
 	_combat.fusion_manager.reactor_open = false
 	# 4) Final segment -> final boss -> victory settlement only on final boss death.
 	sd.debug_force_segment(2, true)
-	_check(_near(_combat.lane_half_width, 6.6 * 1.4, 0.001) and _near(_combat.arena.scale.x, 1.4, 0.001), "debug_force_segment3_sets_1_4_width")
+	_check(_near(_combat.lane_half_width, 6.6 * 1.571429, 0.001) and _near(_combat.arena.scale.x, 1.571429, 0.001), "debug_force_segment3_sets_11_7_width")
 	_check(bool(sd.debug_summon_boss()) and sd.state == "final_boss" and _combat.boss_enemy != null and str(_combat.boss_enemy.kind) == "gravemaw" and bool(_combat.boss_enemy.push_boss), "segment3_boss_is_pushing_final_boss")
-	_check(_near(float(_combat.boss_enemy.max_hp), 490.0 * 2.4, 0.01), "final_boss_uses_segment3_hp_multiplier")
+	_check(_near(float(_combat.boss_enemy.max_hp), 408.0 * 2.4, 0.01), "final_boss_uses_segment3_hp_multiplier")
 	_check(bool(sd.debug_jump_to_checkpoint()) and str(_combat.state) == "victory" and sd.state == "victory", "final_boss_death_triggers_victory")
 	var stl: Dictionary = _combat.last_settlement
 	_check(str(stl.get("result", "")) == "victory" and int(stl.get("segment_reached", -1)) == 3 and int(stl.get("segment_count", -1)) == 3 and int(_combat.best_stage) == 3, "victory_uses_existing_settlement_with_three_segments", str(stl.get("segment_reached", -1)))
