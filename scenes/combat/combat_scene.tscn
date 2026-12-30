@@ -1,38 +1,30 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://7j5qf7gfijcb"]
 
-[ext_resource type="Script" path="res://scripts/combat/combat_scene.gd" id="1_combat"]
-[ext_resource type="Script" path="res://scripts/combat/arena_builder.gd" id="2_arena"]
+[ext_resource type="Script" uid="uid://t65pfxingnwa" path="res://scripts/combat/combat_scene.gd" id="1_combat"]
+[ext_resource type="Script" uid="uid://bway7n4v4ud2" path="res://scripts/combat/arena_builder.gd" id="2_arena"]
 [ext_resource type="PackedScene" path="res://scenes/combat/player.tscn" id="3_player"]
-[ext_resource type="Script" path="res://scripts/combat/hud.gd" id="4_hud"]
-[ext_resource type="Shader" path="res://shaders/vignette.gdshader" id="5_vignette"]
-[ext_resource type="Script" path="res://scripts/combat/scroll_manager.gd" id="6_scroll"]
+[ext_resource type="Script" uid="uid://b5h1fqnyvgcpy" path="res://scripts/combat/hud.gd" id="4_hud"]
+[ext_resource type="Shader" uid="uid://bffpspv3jx3lw" path="res://shaders/vignette.gdshader" id="5_vignette"]
+[ext_resource type="Script" uid="uid://b2o1ojrsq0y26" path="res://scripts/combat/scroll_manager.gd" id="6_scroll"]
 
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 1
 background_color = Color(0.018, 0.015, 0.048, 1)
-background_energy_multiplier = 1.0
 ambient_light_source = 2
-ambient_light_color = Color(0.26, 0.30, 0.55, 1)
+ambient_light_color = Color(0.26, 0.3, 0.55, 1)
 ambient_light_energy = 0.4
 reflected_light_source = 1
 tonemap_mode = 2
-tonemap_exposure = 1.0
-tonemap_white = 1.0
 glow_enabled = true
-glow_normalized = false
 glow_intensity = 0.46
 glow_strength = 0.95
 glow_bloom = 0.04
-glow_blend_mode = 1
 glow_hdr_threshold = 1.05
-glow_hdr_scale = 2.0
 fog_enabled = true
 fog_light_color = Color(0.045, 0.037, 0.115, 1)
-fog_light_energy = 1.0
 fog_density = 0.0065
 fog_sky_affect = 0.0
 adjustment_enabled = true
-adjustment_brightness = 1.0
 adjustment_contrast = 1.08
 adjustment_saturation = 1.03
 
@@ -41,52 +33,52 @@ shader = ExtResource("5_vignette")
 shader_parameter/hit_flash = 0.0
 shader_parameter/low_hp = 0.0
 shader_parameter/pulse = 0.0
+shader_parameter/depth = 0.0
 
-[node name="CombatScene" type="Node3D"]
+[node name="CombatScene" type="Node3D" unique_id=1199850160]
 script = ExtResource("1_combat")
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=634778839]
 environment = SubResource("Environment_main")
 
-[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
-rotation_degrees = Vector3(-53, -32, 0)
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1129128307]
+transform = Transform3D(0.8480481, 0.42321235, -0.3189134, 0, 0.60181504, 0.79863554, 0.52991927, -0.6772813, 0.5103681, 0, 0, 0)
 light_color = Color(0.58, 0.66, 1, 1)
 light_energy = 0.74
 shadow_enabled = true
 shadow_bias = 0.06
 shadow_normal_bias = 1.4
 directional_shadow_mode = 0
-directional_shadow_max_distance = 50.0
 directional_shadow_fade_start = 0.85
+directional_shadow_max_distance = 50.0
 
-[node name="Camera3D" type="Camera3D" parent="."]
-position = Vector3(0, 17, 11)
-rotation_degrees = Vector3(-52.3, 0, 0)
+[node name="Camera3D" type="Camera3D" parent="." unique_id=1214859237]
+transform = Transform3D(1, 0, 0, 0, 0.6115271, 0.7912235, 0, -0.7912235, 0.6115271, 0, 17, 11)
 current = true
 fov = 52.0
 near = 0.1
 far = 80.0
 
-[node name="Arena" type="Node3D" parent="."]
+[node name="Arena" type="Node3D" parent="." unique_id=803216306]
 script = ExtResource("2_arena")
 
-[node name="Player" parent="." instance=ExtResource("3_player")]
-position = Vector3(0, 0, 4.5)
+[node name="Player" parent="." unique_id=1707407846 instance=ExtResource("3_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 4.5)
 
-[node name="Enemies" type="Node3D" parent="."]
+[node name="Enemies" type="Node3D" parent="." unique_id=1576300027]
 
-[node name="Balls" type="Node3D" parent="."]
+[node name="Balls" type="Node3D" parent="." unique_id=1406543604]
 
-[node name="Effects" type="Node3D" parent="."]
+[node name="Effects" type="Node3D" parent="." unique_id=50692819]
 
-[node name="ScrollManager" type="Node" parent="."]
+[node name="ScrollManager" type="Node" parent="." unique_id=225171340]
 script = ExtResource("6_scroll")
 
-[node name="HUD" type="CanvasLayer" parent="."]
+[node name="HUD" type="CanvasLayer" parent="." unique_id=1585167741]
 process_mode = 3
 layer = 10
 
-[node name="Vignette" type="ColorRect" parent="HUD"]
+[node name="Vignette" type="ColorRect" parent="HUD" unique_id=1740663127]
 material = SubResource("ShaderMaterial_vignette")
 anchors_preset = 15
 anchor_right = 1.0
@@ -94,9 +86,9 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(1, 1, 1, 1)
 
-[node name="HudView" type="Control" parent="HUD"]
+[node name="HudView" type="Control" parent="HUD" unique_id=58360649]
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
