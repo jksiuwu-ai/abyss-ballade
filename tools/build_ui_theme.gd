@@ -6,7 +6,7 @@ extends SceneTree
 const Tokens = preload("res://scripts/ui/ui_tokens.gd")
 const OUT_PATH := "res://assets/ui/theme/dark_gold_theme.tres"
 const SANS := "res://assets/ui/fonts/NotoSansTC-VF.ttf"
-const SERIF := "res://assets/ui/fonts/NotoSerifTC-VF.ttf"
+const SERIF := "res://assets/ui/fonts/NotoSansTC-VF.ttf"
 
 
 func _initialize() -> void:

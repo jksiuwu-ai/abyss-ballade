@@ -5,7 +5,6 @@ extends RefCounted
 ## No bitmap glyph table remains here.
 
 const SANS_PATH := "res://assets/ui/fonts/NotoSansTC-VF.ttf"
-const SERIF_PATH := "res://assets/ui/fonts/NotoSerifTC-VF.ttf"
 
 # Legacy scale -> real font size. The CJK path already used these presentation sizes before.
 const SIZES := {1: 12, 2: 14, 3: 21, 4: 28, 5: 35}
@@ -47,8 +46,8 @@ static func _ensure_fonts() -> void:
 	_fonts["body_mid"] = _make_variation(SANS_PATH, 560.0, 0.08)
 	_fonts["body_bold"] = _make_variation(SANS_PATH, 720.0, 0.22, true)
 	_fonts["number"] = _make_variation(SANS_PATH, 760.0, 0.28, true)
-	_fonts["title"] = _make_variation(SERIF_PATH, 620.0, 0.10)
-	_fonts["title_bold"] = _make_variation(SERIF_PATH, 760.0, 0.22)
+	_fonts["title"] = _make_variation(SANS_PATH, 620.0, 0.10)
+	_fonts["title_bold"] = _make_variation(SANS_PATH, 760.0, 0.22)
 
 
 static func _is_numeric_only(text: String) -> bool:

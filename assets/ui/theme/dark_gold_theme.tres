@@ -1,7 +1,7 @@
 [gd_resource type="Theme" format=3]
 
 [ext_resource type="FontFile" path="res://assets/ui/fonts/NotoSansTC-VF.ttf" id="1_fpr20"]
-[ext_resource type="FontFile" path="res://assets/ui/fonts/NotoSerifTC-VF.ttf" id="2_a0u5l"]
+[ext_resource type="FontFile" path="res://assets/ui/fonts/NotoSansTC-VF.ttf" id="2_a0u5l"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fvcvu"]
 bg_color = Color(0, 0, 0, 0)

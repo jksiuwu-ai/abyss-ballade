@@ -53,8 +53,8 @@ func _run() -> void:
 	_check(types_ok, "theme_declares_all_component_types")
 
 	# --- Fonts ---
-	_check(FileAccess.file_exists("res://assets/ui/fonts/NotoSansTC-VF.ttf") and FileAccess.file_exists("res://assets/ui/fonts/NotoSerifTC-VF.ttf"), "noto_tc_fonts_bundled")
-	_check(FileAccess.file_exists("res://assets/ui/fonts/OFL-NotoSansTC.txt") and FileAccess.file_exists("res://assets/ui/fonts/OFL-NotoSerifTC.txt"), "ofl_licenses_bundled")
+	_check(FileAccess.file_exists("res://assets/ui/fonts/NotoSansTC-VF.ttf") and not FileAccess.file_exists("res://assets/ui/fonts/NotoSerifTC-VF.ttf"), "noto_sans_only_bundled")
+	_check(FileAccess.file_exists("res://assets/ui/fonts/OFL-NotoSansTC.txt"), "ofl_license_bundled")
 	var pf_src: String = _read("res://scripts/combat/pixel_font.gd")
 	_check(not pf_src.contains("GLYPHS") and not pf_src.contains("_paint_ascii") and not pf_src.contains("draw_rect("), "pixel_font_glyph_table_removed")
 	var sizes_ok: bool = PF.line_height(1) > 0 and PF.text_width("測試 Abyss 123", 2) > 60 and PF.text_width("12345", 2) > 0
