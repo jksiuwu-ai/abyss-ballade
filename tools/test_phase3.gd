@@ -266,7 +266,7 @@ func _test_formations() -> void:
 	var arena_mults: Array = tuning.get("arena_width_multipliers", [])
 	_check(arena_mults.size() == 3 and _near(float(arena_mults[0]), 1.0) and _near(float(arena_mults[1]), 1.285714) and _near(float(arena_mults[2]), 1.571429), "arena_width_multipliers_7_9_11", str(arena_mults))
 	var caps: Array = tuning.get("max_alive_enemies", [])
-	_check(caps == [24, 36, 48], "max_alive_enemies_24_36_48", str(caps))
+	_check(caps == [41, 61, 82], "max_alive_enemies_41_61_82", str(caps))
 	var hps: Array = tuning.get("enemy_hp_multipliers", [])
 	_check(hps.size() == 3 and _near(float(hps[0]), 1.0) and _near(float(hps[1]), 1.6) and _near(float(hps[2]), 2.4), "enemy_hp_multipliers_1_16_24", str(hps))
 	var dmgs: Array = tuning.get("enemy_damage_multipliers", [])

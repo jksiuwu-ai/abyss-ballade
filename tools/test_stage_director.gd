@@ -267,8 +267,8 @@ func _test_spawn_ramp_cap_and_formations() -> void:
 			e.queue_free()
 		_combat.enemies.clear()
 	_check(early > 0 and late > early + 3, "spawn_intensity_ramps_up_within_segment", "early8s=%d late8s=%d" % [early, late])
-	_check(_sd.definition.spawn_interval_end < _sd.definition.spawn_interval_start and _sd.definition.spawn_group_max == 4 and _near(_sd.definition.spawn_budget_per_sec, 2.6), "segment3_spawn_tuning_uses_interval_budget_and_group")
-	# max_alive cap at maximum density: no more than 48 normal enemies alive.
+	_check(_sd.definition.spawn_interval_end < _sd.definition.spawn_interval_start and _sd.definition.spawn_group_max == 7 and _near(_sd.definition.spawn_budget_per_sec, 4.42), "segment3_spawn_tuning_uses_interval_budget_and_group")
+	# max_alive cap at maximum density: no more than 82 normal enemies alive.
 	_fresh_manual("wanderer")
 	_sd.spawn_fx_enabled = false
 	_sd.debug_force_segment(2, true)
@@ -284,7 +284,7 @@ func _test_spawn_ramp_cap_and_formations() -> void:
 		guard += 1
 		_sd.update(0.1)
 		peak = maxi(peak, _combat.get_living_enemy_count())
-	_check(peak == 48 and _combat.get_living_enemy_count() <= 48, "segment3_max_alive_cap_is_48", "peak=%d alive=%d steps=%d" % [peak, _combat.get_living_enemy_count(), guard])
+	_check(peak == 82 and _combat.get_living_enemy_count() <= 82, "segment3_max_alive_cap_is_82", "peak=%d alive=%d steps=%d" % [peak, _combat.get_living_enemy_count(), guard])
 	_check(_sd.state == "boss_warning", "segment3_progress_full_enters_final_warning_after_cap_test", _sd.room_description())
 	# Occasional line / V / pincer formations.
 	_fresh_manual("wanderer")
@@ -296,7 +296,7 @@ func _test_spawn_ramp_cap_and_formations() -> void:
 	_sd.formation_timer = 0.0
 	_events.clear()
 	_sd.update(0.05)
-	_check(_sd._formation_queue.size() == 5 and _sd.definition.special_formation_interval > 0.0, "segment3_triggers_occasional_special_formation", "queued=%d" % _sd._formation_queue.size())
+	_check(_sd._formation_queue.size() == 9 and _sd.definition.special_formation_interval > 0.0, "segment3_triggers_occasional_special_formation", "queued=%d" % _sd._formation_queue.size())
 	_sd.update(1.0)
 	var spawned: Array = _named("on_enemy_spawned")
 	var forms: Dictionary = {}
@@ -308,7 +308,7 @@ func _test_spawn_ramp_cap_and_formations() -> void:
 		var p: Vector2 = ev.payload.get("position", Vector2.ZERO)
 		if absf(p.x) > float(_combat.lane_half_width) - 0.25:
 			form_x_ok = false
-	_check(spawned.size() == 5 and forms.size() == 1 and (forms.has("line") or forms.has("v") or forms.has("pincer")), "formation_spawns_5_in_line_v_or_pincer", "spawned=%d forms=%s" % [spawned.size(), str(forms.keys())])
+	_check(spawned.size() == 9 and forms.size() == 1 and (forms.has("line") or forms.has("v") or forms.has("pincer")), "formation_spawns_9_in_line_v_or_pincer", "spawned=%d forms=%s" % [spawned.size(), str(forms.keys())])
 	_check(form_x_ok and _sd._formation_queue.is_empty(), "formation_positions_follow_wide_lane_bounds")
 	# Segment 1/2 do not schedule special formations.
 	_check(_near(Data.run_segment(0).special_formation_interval, 0.0) and _near(Data.run_segment(1).special_formation_interval, 0.0) and _near(Data.run_segment(2).special_formation_interval, 8.5), "special_formations_are_segment3_only")
@@ -403,7 +403,7 @@ func _test_miniboss1_reactor_and_expansion() -> void:
 	# During mini-boss: lower alive cap and roughly half normal spawn rate.
 	var normal_interval: float = _sd._spawn_interval(1.0, false)
 	var boss_interval: float = _sd._spawn_interval(1.0, true)
-	_check(_near(boss_interval, normal_interval * 2.0, 0.001) and _sd.get_live_alive_cap() == 10 and _sd.definition.miniboss_max_alive == 10 and int(_sd.get_live_alive_cap()) < _sd.definition.max_alive_enemies, "miniboss_lowers_spawn_rate_to_half_and_caps_alive_at_10", "normal_int=%.3f boss_int=%.3f cap=%d" % [normal_interval, boss_interval, _sd.get_live_alive_cap()])
+	_check(_near(boss_interval, normal_interval * 2.0, 0.001) and _sd.get_live_alive_cap() == 17 and _sd.definition.miniboss_max_alive == 17 and int(_sd.get_live_alive_cap()) < _sd.definition.max_alive_enemies, "miniboss_lowers_spawn_rate_to_half_and_caps_alive_at_17", "normal_int=%.3f boss_int=%.3f cap=%d" % [normal_interval, boss_interval, _sd.get_live_alive_cap()])
 	_sd.update(25.0)
 	_check(_combat.get_living_enemy_count() <= 10 and _combat.enemies.size() <= 10 and _combat.get_living_enemy_count() >= 6, "miniboss_normal_spawns_respect_reduced_cap", "alive=%d" % _combat.get_living_enemy_count())
 	# Mini-boss defeat: reactor drop + respire; the arena already widened before the boss.
@@ -625,7 +625,7 @@ func _test_max_density_performance_smoke() -> void:
 	_sd.debug_force_segment(2, true)
 	_sd.set_director_paused(false)
 	_clear_enemies_quiet()
-	for i in 47:
+	for i in 80:
 		var x: float = -10.2 + fmod(float(i) * 1.73, 20.4)
 		var z: float = -6.0 + fmod(float(i) * 2.37, 11.5)
 		_combat._spawn_enemy("mireling", x, z, {"with_fx": false, "hp": 600.0, "damage_mult": 0.0})
@@ -651,7 +651,7 @@ func _test_max_density_performance_smoke() -> void:
 		if e != null and is_instance_valid(e) and bool(e.get_meta("director_spawn", false)):
 			director_spawned += 1
 	print("PERF_SMOKE frames=%d avg_cpu_frame_ms=%.2f max_frame_ms=%.2f alive=%d director_spawned=%d progress=%.3f->%.3f state=%s" % [times.size(), avg_ms, max_ms, alive_now, director_spawned, prog_before, _sd.progress, _sd.state])
-	_check(alive_now >= 40 and alive_now <= 56 and director_spawned <= 48, "segment3_max_density_holds_near_48_cap", "alive=%d director=%d" % [alive_now, director_spawned])
+	_check(alive_now >= 68 and alive_now <= 96 and director_spawned <= 82, "segment3_max_density_holds_near_82_cap", "alive=%d director=%d" % [alive_now, director_spawned])
 	_check(float(_sd.progress) > prog_before + 0.005 and _sd.state == "segment", "segment3_progress_advances_under_load", "progress=%.4f" % _sd.progress)
 	_check(avg_ms < 40.0 and max_ms < 400.0, "segment3_max_density_frame_time_playable", "avg=%.2fms max=%.2fms" % [avg_ms, max_ms])
 	_combat.set_process(false)
