@@ -11,6 +11,21 @@ const SIZES := {1: 12, 2: 14, 3: 21, 4: 28, 5: 35}
 
 static var _fonts: Dictionary = {}
 static var _missing_reported: Dictionary = {}
+static var _width_cache: Dictionary = {}
+
+
+static func _string_width(font: Font, size: int, text: String) -> float:
+	if text.is_empty():
+		return 0.0
+	var key: String = str(font.get_instance_id()) + "|" + str(size) + "|" + text
+	var hit = _width_cache.get(key)
+	if hit != null:
+		return float(hit)
+	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	if _width_cache.size() > 512:
+		_width_cache.clear()
+	_width_cache[key] = w
+	return w
 
 
 static func _tag(name: String) -> int:
@@ -99,7 +114,7 @@ static func text_width(text: String, scale: int, _spacing: int = 1) -> int:
 	var st: Dictionary = _style_for(text, scale)
 	var font: Font = st.font
 	var size: int = int(st.size)
-	return int(ceil(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x))
+	return int(ceil(_string_width(font, size, text)))
 
 
 static func draw_text(
@@ -119,7 +134,7 @@ static func draw_text(
 	var st: Dictionary = _style_for(text, scale, role)
 	var font: Font = st.font
 	var size: int = int(st.size)
-	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var w: float = _string_width(font, size, text)
 	var ox: float = pos.x
 	if align == 1:
 		ox -= w * 0.5
@@ -149,7 +164,7 @@ static func text_box_size(text: String, scale: int, role: String = "") -> Vector
 	var st: Dictionary = _style_for(text, scale, role)
 	var font: Font = st.font
 	var size: int = int(st.size)
-	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var w: float = _string_width(font, size, text)
 	var h: float = font.get_ascent(size) + font.get_descent(size)
 	return Vector2(w, h)
 
@@ -173,7 +188,7 @@ static func draw_text_in_box(
 	var st: Dictionary = _style_for(text, scale, role)
 	var font: Font = st.font
 	var size: int = int(st.size)
-	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var w: float = _string_width(font, size, text)
 	var asc: float = font.get_ascent(size)
 	var desc: float = font.get_descent(size)
 	var h: float = asc + desc

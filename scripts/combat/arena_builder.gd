@@ -314,7 +314,7 @@ func _build_cliffs() -> void:
 			continue
 		var near_gate: bool = top.pos.z < -10.5
 		var mat: StandardMaterial3D = _crystal_violet_mat if near_gate else _crystal_teal_mat
-		var with_light: bool = placed_lights < 3 and (i % 3 == 0 or near_gate)
+		var with_light: bool = placed_lights < 3 and not OS.has_feature("web") and (i % 3 == 0 or near_gate)
 		_add_crystal_cluster(top.pos + Vector3(0, 0.02, 0), mat, _rng.randf_range(0.55, 0.82), with_light, near_gate, 0.8)
 		if with_light:
 			placed_lights += 1
@@ -497,15 +497,16 @@ func _build_gate() -> void:
 		q.position = Vector3(px, 2.3, z_gate + 0.2)
 		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(q)
-		var pl := OmniLight3D.new()
-		pl.light_color = Color("#9a4fe8")
-		pl.light_energy = 1.7
-		pl.omni_range = 5.2
-		pl.omni_attenuation = 1.6
-		pl.shadow_enabled = false
-		pl.position = Vector3(px * 0.84, 2.1, z_gate + 0.85)
-		add_child(pl)
-		_flicker_lights.append({"light": pl, "base": 1.7, "amp": 0.24, "speed": 2.4, "phase": 0.5 + side})
+		if not OS.has_feature("web"):
+			var pl := OmniLight3D.new()
+			pl.light_color = Color("#9a4fe8")
+			pl.light_energy = 1.7
+			pl.omni_range = 5.2
+			pl.omni_attenuation = 1.6
+			pl.shadow_enabled = false
+			pl.position = Vector3(px * 0.84, 2.1, z_gate + 0.85)
+			add_child(pl)
+			_flicker_lights.append({"light": pl, "base": 1.7, "amp": 0.24, "speed": 2.4, "phase": 0.5 + side})
 
 	# floating Rift Eye between the pylons, just in front of the gate mouth
 	_portal_eye = Node3D.new()
@@ -707,7 +708,7 @@ func _build_atmosphere() -> void:
 	# slow blue dust motes over the whole diorama
 	var dust := CPUParticles3D.new()
 	dust.name = "DustMotes"
-	dust.amount = 52
+	dust.amount = 21 if OS.has_feature("web") else 52
 	dust.lifetime = 10.0
 	dust.preprocess = 10.0
 	dust.randomness = 0.8
@@ -730,7 +731,7 @@ func _build_atmosphere() -> void:
 	# warm embers drifting up from the lane edge braziers
 	var embers := CPUParticles3D.new()
 	embers.name = "Embers"
-	embers.amount = 24
+	embers.amount = 10 if OS.has_feature("web") else 24
 	embers.lifetime = 3.4
 	embers.preprocess = 3.4
 	embers.randomness = 0.9
@@ -1654,16 +1655,17 @@ func _add_scroll_lantern(tile: Node3D, top_pos: Vector3, chain_len: float, rng: 
 	qm.size = Vector2(1.25, 1.25)
 	qm.material = _scroll_glow_warm_mat
 	_tile_mi(pivot, qm, _scroll_glow_warm_mat, Vector3(0, cy, 0), Vector3.ZERO, Vector3.ONE, "LanternGlow")
-	var light := OmniLight3D.new()
-	light.name = "LanternLight"
-	light.light_color = Color("#ff9b4a")
-	light.light_energy = 1.15
-	light.omni_range = 4.6
-	light.omni_attenuation = 1.8
-	light.shadow_enabled = false
-	light.position = Vector3(0, cy, 0.25)
-	pivot.add_child(light)
-	_register_dynamic_light(light, 1.15, 0.32)
+	if not OS.has_feature("web"):
+		var light := OmniLight3D.new()
+		light.name = "LanternLight"
+		light.light_color = Color("#ff9b4a")
+		light.light_energy = 1.15
+		light.omni_range = 4.6
+		light.omni_attenuation = 1.8
+		light.shadow_enabled = false
+		light.position = Vector3(0, cy, 0.25)
+		pivot.add_child(light)
+		_register_dynamic_light(light, 1.15, 0.32)
 	_spin_nodes.append({"node": pivot, "base": Vector3.ZERO, "type": "lantern", "phase": rng.randf() * TAU})
 
 
@@ -1721,16 +1723,17 @@ func _add_scroll_side_extras(tile: Node3D, side: float, variant: int, hero_type:
 			_add_scroll_banner(tile, Vector3(side * 8.42, b + 3.02, hz + 0.42), side, rng)
 			_add_scroll_banner(tile, Vector3(side * 11.68, b + 2.94, hz + 0.42), side, rng)
 			_add_scroll_crystal_cluster(tile, Vector3(side * 8.48, b + 0.10, hz - 0.95), 0.68, 2, rng)
-			var light := OmniLight3D.new()
-			light.name = "BellGlowLight"
-			light.light_color = Color("#ffb45c")
-			light.light_energy = 1.1
-			light.omni_range = 4.8
-			light.omni_attenuation = 1.8
-			light.shadow_enabled = false
-			light.position = Vector3(side * 10.0, b + 2.95, hz + 0.5)
-			tile.add_child(light)
-			_register_dynamic_light(light, 1.1)
+			if not OS.has_feature("web"):
+				var light := OmniLight3D.new()
+				light.name = "BellGlowLight"
+				light.light_color = Color("#ffb45c")
+				light.light_energy = 1.1
+				light.omni_range = 4.8
+				light.omni_attenuation = 1.8
+				light.shadow_enabled = false
+				light.position = Vector3(side * 10.0, b + 2.95, hz + 0.5)
+				tile.add_child(light)
+				_register_dynamic_light(light, 1.1)
 		_:
 			# New landmark families (7..11): themed aura glow, crystal beds, banner and soft lantern light.
 			var extra_theme: Dictionary = ArenaKit.theme_for(variant)
@@ -1740,16 +1743,17 @@ func _add_scroll_side_extras(tile: Node3D, side: float, variant: int, hero_type:
 			_add_scroll_crystal_cluster(tile, Vector3(side * 8.48, b + 0.08, hz + 1.0), 0.74, (variant + 3) % 7, rng)
 			_add_scroll_banner(tile, Vector3(side * 8.42, b + 3.05, hz - 0.78), side, rng, variant)
 			_add_scroll_lantern(tile, Vector3(side * 9.3, b + 3.9, hz + 0.95), 1.25, rng, variant)
-			var l2 := OmniLight3D.new()
-			l2.name = "HeroGlowLight"
-			l2.light_color = (extra_theme.crystal_hi as Color).lerp(Color("#ffbe6a"), 0.35)
-			l2.light_energy = 1.0
-			l2.omni_range = 5.0
-			l2.omni_attenuation = 1.8
-			l2.shadow_enabled = false
-			l2.position = Vector3(side * 10.0, b + 2.7, hz + 0.55)
-			tile.add_child(l2)
-			_register_dynamic_light(l2, 1.0)
+			if not OS.has_feature("web"):
+				var l2 := OmniLight3D.new()
+				l2.name = "HeroGlowLight"
+				l2.light_color = (extra_theme.crystal_hi as Color).lerp(Color("#ffbe6a"), 0.35)
+				l2.light_energy = 1.0
+				l2.omni_range = 5.0
+				l2.omni_attenuation = 1.8
+				l2.shadow_enabled = false
+				l2.position = Vector3(side * 10.0, b + 2.7, hz + 0.55)
+				tile.add_child(l2)
+				_register_dynamic_light(l2, 1.0)
 
 
 func _build_scroll_far_layer() -> void:
@@ -1799,7 +1803,7 @@ func _build_scroll_atmosphere() -> void:
 		var side: float = float(sp[0])
 		var motes := CPUParticles3D.new()
 		motes.name = ("ScrollSideMotes_L" if side < 0.0 else "ScrollSideMotes_R") + "%d" % (sp_i % 2)
-		motes.amount = int(sp[3])
+		motes.amount = int(sp[3]) * 2 / 5 if OS.has_feature("web") else int(sp[3])
 		motes.lifetime = 7.2 + float(sp_i % 2) * 0.8
 		motes.preprocess = 7.5
 		motes.randomness = 0.92
@@ -2068,7 +2072,7 @@ func _apply_time_of_day() -> void:
 func _make_particle_layer(parent: Node, nm: String, kind: String, amount: int, lifetime: float, box_ext: Vector3, pos: Vector3, dir: Vector3, vel_min: float, vel_max: float, grav: Vector3, s_scale: Vector2, base_col: Color, mesh_tex: String, mesh_size: float, speed_scale: float = 1.0, spread: float = 35.0) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.name = nm
-	p.amount = amount
+	p.amount = int(amount * 0.4) if OS.has_feature("web") else amount
 	p.lifetime = lifetime
 	p.preprocess = lifetime
 	p.randomness = 0.92

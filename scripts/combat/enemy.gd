@@ -58,6 +58,7 @@ var base_form: String = "plate"
 var base_tex: String = "rock_051"
 var visual_scale: float = 1.0
 var hit_half_extents: Vector2 = Vector2(0.94, 0.94)
+var bound_radius: float = 1.33
 var visual_top_y: float = 2.0
 # Ground base polygon: balls bounce off this convex shape (visual base rim matches it).
 var base_shape_kind: String = "rect"
@@ -145,6 +146,7 @@ func setup(type_key: String, combat_ref: Node, opts: Dictionary = {}) -> void:
 	base_tex = definition.base_tex
 	visual_scale = definition.visual_scale
 	hit_half_extents = Vector2(footprint_tiles) * visual_scale * CombatData.TILE_WIDTH * 0.5
+	bound_radius = hit_half_extents.length()
 	_setup_base_polygon()
 	bar_height = definition.height
 	bar_color = opts.get("bar_color", definition.bar_color)

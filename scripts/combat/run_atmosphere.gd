@@ -112,7 +112,7 @@ func setup(combat_ref, arena_ref, camera_ref = null, hud_ref = null) -> void:
 		_env.sky = sky
 		_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-		_env.fog_enabled = true
+		_env.fog_enabled = not OS.has_feature("web")
 		_env.glow_enabled = not OS.has_feature("web")
 	if hud_ref != null:
 		var vig = hud_ref.get_node_or_null("Vignette")

@@ -123,6 +123,9 @@ var atmosphere = null
 var _reactor_drop_node: Node3D = null
 var _reactor_drop_t: float = 0.0
 var _reactor_drop_ring: MeshInstance3D = null
+var _web_perf_acc: float = 0.0
+var _web_frame_ema: float = 0.016
+var _web_scale: float = 1.0
 
 
 func _ready() -> void:
@@ -481,7 +484,37 @@ func _sfx(event_name: String, pitch: float = 1.0) -> void:
 # ---------------------------------------------------------------------------
 # Main loop
 # ---------------------------------------------------------------------------
+func _web_perf_tick(delta: float) -> void:
+	if not OS.has_feature("web"):
+		return
+	_web_frame_ema = lerpf(_web_frame_ema, minf(delta, 0.05), 0.04)
+	_web_perf_acc += delta
+	if _web_perf_acc < 0.25:
+		return
+	_web_perf_acc = 0.0
+	var vp: Viewport = get_viewport()
+	if _web_frame_ema > 0.019 and _web_scale > 0.6:
+		_web_scale = maxf(0.6, _web_scale - 0.1)
+		vp.scaling_3d_scale = _web_scale
+	elif _web_frame_ema < 0.013 and _web_scale < 1.0:
+		_web_scale = minf(1.0, _web_scale + 0.05)
+		vp.scaling_3d_scale = _web_scale
+	# Ball lights: only the two nearest balls keep their OmniLight on web.
+	if player != null and balls_root != null:
+		var pp: Vector3 = player.position
+		var ranked: Array = []
+		for b in balls_root.get_children():
+			var lgt = b.get("_light")
+			if lgt == null:
+				continue
+			ranked.append([pp.distance_squared_to(b.position), lgt])
+		ranked.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+		for i in ranked.size():
+			(ranked[i][1] as OmniLight3D).visible = i < 2
+
+
 func _process(delta: float) -> void:
+	_web_perf_tick(delta)
 	_update_camera(delta)
 	if atmosphere != null:
 		atmosphere.update_atmosphere(delta)
@@ -1346,58 +1379,82 @@ func _separate_enemies() -> void:
 func _separate_enemies_scroll(list: Array) -> void:
 	var gap: float = 0.14
 	list.sort_custom(func(a, b): return float(a.position.z) > float(b.position.z))
+	var n: int = list.size()
+	var xs := PackedFloat32Array()
+	var zs := PackedFloat32Array()
+	var hxs := PackedFloat32Array()
+	var hys := PackedFloat32Array()
+	xs.resize(n)
+	zs.resize(n)
+	hxs.resize(n)
+	hys.resize(n)
+	for i in n:
+		var e = list[i]
+		xs[i] = float(e.position.x)
+		zs[i] = float(e.position.z)
+		var he: Vector2 = e.hit_half_extents
+		hxs[i] = he.x
+		hys[i] = he.y
 	for _pass_i in 2:
-		for i in list.size():
-			var front = list[i]
-			if front == null or not is_instance_valid(front) or bool(front.is_dead):
-				continue
-			var fh: Vector2 = front.hit_half_extents
-			for j in range(i + 1, list.size()):
-				var rear = list[j]
-				if rear == null or not is_instance_valid(rear) or bool(rear.is_dead):
+		for i in n:
+			for j in range(i + 1, n):
+				if absf(xs[j] - xs[i]) >= (hxs[i] + hxs[j] - 0.02):
 					continue
-				var rh: Vector2 = rear.hit_half_extents
-				if absf(float(rear.position.x) - float(front.position.x)) >= (fh.x + rh.x - 0.02):
-					continue
-				var min_dz: float = fh.y + rh.y + gap
-				var dz: float = float(front.position.z) - float(rear.position.z)
+				var min_dz: float = hys[i] + hys[j] + gap
+				var dz: float = zs[i] - zs[j]
 				if dz < min_dz:
-					rear.position.z = float(front.position.z) - min_dz
+					zs[j] = zs[i] - min_dz
+					list[j].position.z = zs[j]
 
 
 ## Fixed legacy mode: footprint AABB separation on the axis of least penetration.
 func _separate_enemies_fixed(list: Array) -> void:
 	var half_x: float = maxf(0.2, lane_half_width - 0.12)
 	var zb: Vector2 = get_enemy_zone_bounds()
+	var n: int = list.size()
+	var xs := PackedFloat32Array()
+	var zs := PackedFloat32Array()
+	var hxs := PackedFloat32Array()
+	var hys := PackedFloat32Array()
+	var boss_flags := PackedByteArray()
+	xs.resize(n)
+	zs.resize(n)
+	hxs.resize(n)
+	hys.resize(n)
+	boss_flags.resize(n)
+	for i in n:
+		var e = list[i]
+		xs[i] = float(e.position.x)
+		zs[i] = float(e.position.z)
+		var he: Vector2 = e.hit_half_extents
+		hxs[i] = he.x
+		hys[i] = he.y
+		boss_flags[i] = 1 if bool(e.is_boss) else 0
 	for _pass_i in 3:
 		var moved: bool = false
-		for i in list.size():
-			var a = list[i]
-			if a == null or not is_instance_valid(a) or bool(a.is_dead):
-				continue
-			for j in range(i + 1, list.size()):
-				var b = list[j]
-				if b == null or not is_instance_valid(b) or bool(b.is_dead):
-					continue
-				var dx: float = float(b.position.x) - float(a.position.x)
-				var dz: float = float(b.position.z) - float(a.position.z)
-				var ah: Vector2 = a.hit_half_extents
-				var bh: Vector2 = b.hit_half_extents
-				var ox: float = ah.x + bh.x + 0.02 - absf(dx)
-				var oz: float = ah.y + bh.y + 0.02 - absf(dz)
+		for i in n:
+			for j in range(i + 1, n):
+				var dx: float = xs[j] - xs[i]
+				var dz: float = zs[j] - zs[i]
+				var ox: float = hxs[i] + hxs[j] + 0.02 - absf(dx)
+				var oz: float = hys[i] + hys[j] + 0.02 - absf(dz)
 				if ox <= 0.0 or oz <= 0.0:
 					continue
 				moved = true
-				var a_share: float = 0.15 if a.is_boss else (0.85 if b.is_boss else 0.5)
+				var a_share: float = 0.15 if boss_flags[i] else (0.85 if boss_flags[j] else 0.5)
 				var b_share: float = 1.0 - a_share
 				if ox < oz:
 					var dirx: float = signf(dx) if absf(dx) > 0.0001 else (-1.0 if (i + j) % 2 == 0 else 1.0)
-					a.position.x = clampf(float(a.position.x) - dirx * ox * a_share, -half_x, half_x)
-					b.position.x = clampf(float(b.position.x) + dirx * ox * b_share, -half_x, half_x)
+					xs[i] = clampf(xs[i] - dirx * ox * a_share, -half_x, half_x)
+					xs[j] = clampf(xs[j] + dirx * ox * b_share, -half_x, half_x)
+					list[i].position.x = xs[i]
+					list[j].position.x = xs[j]
 				else:
 					var dirz: float = signf(dz) if absf(dz) > 0.0001 else 1.0
-					a.position.z = clampf(float(a.position.z) - dirz * oz * a_share, zb.x, zb.y)
-					b.position.z = clampf(float(b.position.z) + dirz * oz * b_share, zb.x, zb.y)
+					zs[i] = clampf(zs[i] - dirz * oz * a_share, zb.x, zb.y)
+					zs[j] = clampf(zs[j] + dirz * oz * b_share, zb.x, zb.y)
+					list[i].position.z = zs[i]
+					list[j].position.z = zs[j]
 		if not moved:
 			break
 

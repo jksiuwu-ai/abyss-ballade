@@ -164,8 +164,11 @@ func _build_stone_plate() -> void:
 	bevel.set_material(CC0Materials.pbr(_base_tex, tint, {
 		"vertex_color": true, "triplanar": true, "uv_scale": 1.1, "unshaded": true,
 	}))
-	_mk_mesh("StonePlate", bevel.commit(st.commit()), null)
-	if _base_form == "energy":
+	if OS.has_feature("web"):
+		_mk_mesh("StonePlate", st.commit(), null)
+	else:
+		_mk_mesh("StonePlate", bevel.commit(st.commit()), null)
+	if _base_form == "energy" and not OS.has_feature("web"):
 		var shield_mat := PixelArt.material(Color(0.35, 0.9, 1.0, 0.5), {"unshaded": true, "alpha": true, "priority": 3})
 		_mk_mesh("EnergyShield", PixelArt.polygon_plate(HitShape.scaled_polygon(polygon, 0.66), top_y + 0.025), shield_mat)
 

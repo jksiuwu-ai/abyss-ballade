@@ -81,6 +81,7 @@ var _wrap_cache: Dictionary = {}
 var _banner: Dictionary = {}
 var _hit_flash: float = 0.0
 var _t: float = 0.0
+var _redraw_acc: float = 0.0
 var _overlay_t: float = 0.0
 var _last_state: String = "playing"
 var _low_hp_smooth: float = 0.0
@@ -1341,7 +1342,13 @@ func _process(delta: float) -> void:
 		_vignette_mat.set_shader_parameter("hit_flash", _hit_flash)
 		_vignette_mat.set_shader_parameter("low_hp", _low_hp_smooth)
 		_vignette_mat.set_shader_parameter("pulse", 0.5 + 0.5 * sin(_t * 5.5))
-	queue_redraw()
+	if OS.has_feature("web"):
+		_redraw_acc += delta
+		if _redraw_acc >= 0.05:
+			_redraw_acc = 0.0
+			queue_redraw()
+	else:
+		queue_redraw()
 
 
 # ---------------------------------------------------------------------------
@@ -2059,7 +2066,7 @@ func _draw_scroll_debug_overlay() -> void:
 	var x: float = r.position.x + 10.0
 	var line_w: float = r.size.x - 20.0
 	_text_box(Rect2(x, r.position.y + 4.0, line_w, 16.0), "除錯 模式:%s  捲速×%d" % [mode_txt, mult_n if scroll_mode else 1], 1, C_TEAL.lightened(0.25), 0, "label", Color(0.02, 0.02, 0.06, 0.8))
-	_text_box(Rect2(x, r.position.y + 21.0, line_w, 16.0), "速度 %.2f/%.2f u/s  FPS %d" % [cur_spd, base_spd * float(mult_n if scroll_mode else 1), Engine.get_frames_per_second()], 1, C_TEXT, 0, "number", Color(0.02, 0.02, 0.06, 0.8))
+	_text_box(Rect2(x, r.position.y + 21.0, line_w, 16.0), "速度 %.2f/%.2f u/s  FPS %d  DRAWS %d" % [cur_spd, base_spd * float(mult_n if scroll_mode else 1), Engine.get_frames_per_second(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)], 1, C_TEXT, 0, "number", Color(0.02, 0.02, 0.06, 0.8))
 	_text_box(Rect2(x, r.position.y + 38.0, line_w, 16.0), "總距離 %.1fm  區段 %.1f/%.0fm" % [total_d, seg_d, seg_len], 1, C_GOLD_HI, 0, "label", Color(0.02, 0.02, 0.06, 0.8))
 	var drops: int = int(combat.drop_manager.pickup_count()) + int(combat.drop_manager.gem_count()) if combat.drop_manager != null else 0
 	var obs_n: int = int(sm.obstacle_count()) if sm != null else 0

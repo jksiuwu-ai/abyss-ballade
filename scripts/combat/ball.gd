@@ -134,6 +134,8 @@ func _build_visuals() -> void:
 			})
 			_evolve_ring = PixelArt.add_mesh(_pivot, PixelArt.torus(r * 1.34, r * 1.46, 12, 4), ev_mat, Vector3.ZERO, Vector3(64, 20, 0), Vector3.ONE, "FusionRing")
 			_evolve_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if OS.has_feature("web"):
+				_evolve_ring.visible = false
 
 	# four crystal studs (N/S/E/W)
 	if bool(definition.visual_studs):
@@ -191,7 +193,7 @@ func _build_visuals() -> void:
 	# pixel spark trail
 	_trail = CPUParticles3D.new()
 	_trail.name = "Trail"
-	_trail.amount = 20
+	_trail.amount = 6 if OS.has_feature("web") else 20
 	_trail.lifetime = 0.3
 	_trail.preprocess = 0.15
 	_trail.randomness = 0.4
@@ -304,6 +306,10 @@ func _step_motion(dt: float) -> bool:
 		if e == null or not is_instance_valid(e) or e.is_dead:
 			continue
 		var ep := Vector2(float(e.position.x), float(e.position.z))
+		var bdiff: Vector2 = pos2 - ep
+		var brr: float = float(e.bound_radius) + collision_radius
+		if bdiff.length_squared() > brr * brr:
+			continue
 		var e_poly: PackedVector2Array = e.base_polygon_local
 		var contact: Dictionary
 		if e_poly.size() >= 3:
