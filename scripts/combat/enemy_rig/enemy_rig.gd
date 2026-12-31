@@ -22,11 +22,12 @@ const RIG_JELLY := preload("res://scripts/combat/enemy_rig/rig_jelly.gd")
 const RIG_SPOREVENT := preload("res://scripts/combat/enemy_rig/rig_sporevent.gd")
 const RIG_SPORELING := preload("res://scripts/combat/enemy_rig/rig_sporeling.gd")
 const RIG_GRAVEMAW := preload("res://scripts/combat/enemy_rig/rig_gravemaw.gd")
+const EnemyFlipbook = preload("res://scripts/combat/enemy_rig/enemy_flipbook.gd")
 
 var host_ref: Node3D = null
 var model_pivot: Node3D = null
 var viewport: SubViewport = null
-var visual: EnemyRig2DBase = null
+var visual = null
 var sprite: Sprite3D = null
 var sprite_tex: Texture2D = null
 var base_visual: EnemyBaseVisual = null
@@ -182,8 +183,15 @@ func build(host: Node3D, cfg: Dictionary) -> void:
 		base_shape_kind = base_form
 		base_size = Vector2(fp) * float(cfg.get("tile_width", 1.885714))
 
-	# 2) 2D rig inside a transparent SubViewport -> billboard Sprite3D.
-	if OS.has_feature("web"):
+	# 2) 2D rig -> billboard Sprite3D. Desktop: live Polygon2D rig inside a transparent
+	#    SubViewport. Web (or --flipbook QA): baked flipbook atlas player with the same
+	#    update_anim/set_flash/set_accent/reset_state API — no per-enemy render targets.
+	var fb_kind: String = str(cfg.get("kind", ""))
+	var fb_path: String = EnemyFlipbook.atlas_path_for(fb_kind)
+	var use_flipbook: bool = (OS.has_feature("web") or OS.get_cmdline_user_args().has("--flipbook")) and ResourceLoader.exists(fb_path)
+	if use_flipbook:
+		poly_px = 256
+	elif OS.has_feature("web"):
 		poly_px = 384 if maxi(fp.x, fp.y) >= 3 else 256
 	else:
 		poly_px = 768 if maxi(fp.x, fp.y) >= 3 else 512
@@ -191,26 +199,12 @@ func build(host: Node3D, cfg: Dictionary) -> void:
 	model_pivot.name = "ModelPivot"
 	host.add_child(model_pivot)
 
-	viewport = SubViewport.new()
-	viewport.name = "PolyViewport"
-	viewport.size = Vector2i(poly_px, poly_px)
-	viewport.transparent_bg = true
-	viewport.disable_3d = true
-	viewport.gui_disable_input = true
-	viewport.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
-	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	host.add_child(viewport)
-
 	var resolved: Array = resolve_species(str(cfg.get("kind", "")), str(cfg.get("model_id", "")))
 	species_key = str(resolved[1])
 	variant = str(resolved[2])
 	var rig_script: Script = resolved[0]
-	visual = rig_script.new()
-	visual.name = "PolyVisual"
 	var scale_f: float = float(poly_px) / 512.0
-	visual.scale = Vector2(scale_f, scale_f)
-	viewport.add_child(visual)
-	visual.build({
+	var rig_opts: Dictionary = {
 		"body_color": cfg.get("body_color", Color("#62e36b")),
 		"bar_color": cfg.get("bar_color", Color("#7dff8a")),
 		"accent_color": accent,
@@ -221,8 +215,28 @@ func build(host: Node3D, cfg: Dictionary) -> void:
 		"is_boss": bool(cfg.get("is_boss", false)),
 		"is_elite": bool(cfg.get("is_elite", false)),
 		"variant": variant,
-	}, scale_f)
-	sprite_tex = viewport.get_texture()
+	}
+	if use_flipbook:
+		visual = EnemyFlipbook.new()
+		visual.name = "PolyVisual"
+		visual.build(rig_opts, scale_f)
+		sprite_tex = load(fb_path) as Texture2D
+	else:
+		viewport = SubViewport.new()
+		viewport.name = "PolyViewport"
+		viewport.size = Vector2i(poly_px, poly_px)
+		viewport.transparent_bg = true
+		viewport.disable_3d = true
+		viewport.gui_disable_input = true
+		viewport.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
+		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		host.add_child(viewport)
+		visual = rig_script.new()
+		visual.name = "PolyVisual"
+		visual.scale = Vector2(scale_f, scale_f)
+		viewport.add_child(visual)
+		visual.build(rig_opts, scale_f)
+		sprite_tex = viewport.get_texture()
 
 	sprite = Sprite3D.new()
 	sprite.name = "MonsterSprite"
@@ -237,12 +251,17 @@ func build(host: Node3D, cfg: Dictionary) -> void:
 	sprite.modulate = Color(1, 1, 1, 1)
 	# Draw after any translucent base layers (priority 1..6).
 	sprite.render_priority = 7
+	if use_flipbook:
+		sprite.region_enabled = true
+		visual.setup_sprite(sprite)
 	model_pivot.add_child(sprite)
 
 	# Content fills 85% of canvas width -> scale so the rig spans the footprint width exactly.
 	tex_world_w = fw / 0.85
-	tex_world_h = tex_world_w * float(sprite_tex.get_height()) / float(maxi(1, sprite_tex.get_width()))
-	sprite.pixel_size = tex_world_w / float(maxi(1, sprite_tex.get_width()))
+	var tex_w: float = float(poly_px) if use_flipbook else float(sprite_tex.get_width())
+	var tex_h: float = float(poly_px) if use_flipbook else float(sprite_tex.get_height())
+	tex_world_h = tex_world_w * tex_h / maxf(1.0, tex_w)
+	sprite.pixel_size = tex_world_w / maxf(1.0, tex_w)
 	sprite.position = Vector3(0.0, tex_world_h * 0.5 - 0.03 * tex_world_h, 0.0)
 	visual_top_y = tex_world_h * 0.97
 	if use_stone_plate:
