@@ -183,7 +183,10 @@ func build(host: Node3D, cfg: Dictionary) -> void:
 		base_size = Vector2(fp) * float(cfg.get("tile_width", 1.885714))
 
 	# 2) 2D rig inside a transparent SubViewport -> billboard Sprite3D.
-	poly_px = 768 if maxi(fp.x, fp.y) >= 3 else 512
+	if OS.has_feature("web"):
+		poly_px = 384 if maxi(fp.x, fp.y) >= 3 else 256
+	else:
+		poly_px = 768 if maxi(fp.x, fp.y) >= 3 else 512
 	model_pivot = Node3D.new()
 	model_pivot.name = "ModelPivot"
 	host.add_child(model_pivot)

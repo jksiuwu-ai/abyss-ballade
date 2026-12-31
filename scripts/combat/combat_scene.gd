@@ -127,6 +127,12 @@ var _reactor_drop_ring: MeshInstance3D = null
 
 func _ready() -> void:
 	CombatInputScript.ensure_actions()
+	if OS.has_feature("web"):
+		# Mobile/web perf: desktop 1.5x supersampling + MSAA is far too costly on phones.
+		Engine.max_fps = 60
+		var vp: Viewport = get_viewport()
+		vp.scaling_3d_scale = 1.0
+		vp.msaa_3d = Viewport.MSAA_DISABLED
 	player = $Player
 	camera = $Camera3D
 	arena = $Arena

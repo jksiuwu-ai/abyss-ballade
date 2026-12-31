@@ -113,7 +113,7 @@ func setup(combat_ref, arena_ref, camera_ref = null, hud_ref = null) -> void:
 		_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 		_env.fog_enabled = true
-		_env.glow_enabled = true
+		_env.glow_enabled = not OS.has_feature("web")
 	if hud_ref != null:
 		var vig = hud_ref.get_node_or_null("Vignette")
 		if vig == null and hud_ref.get_parent() != null:
@@ -245,7 +245,7 @@ func apply_darkness(d: float) -> void:
 		_env.fog_light_energy = lerpf(1.0, 0.9, d)
 		_env.fog_sky_affect = lerpf(0.05, 0.35, d)
 		_env.fog_aerial_perspective = 0.0
-		_env.glow_enabled = true
+		_env.glow_enabled = not OS.has_feature("web")
 		_env.glow_intensity = _sample_float(d, "glow_intensity")
 		_env.glow_strength = _sample_float(d, "glow_strength")
 		_env.glow_bloom = _sample_float(d, "glow_bloom")
@@ -260,7 +260,7 @@ func apply_darkness(d: float) -> void:
 		_sun.light_color = _sample_color(d, "sun_col")
 		_sun.light_energy = _sample_float(d, "sun_energy")
 		_sun.rotation_degrees = Vector3(_sample_float(d, "sun_x"), _sample_float(d, "sun_y"), 0.0)
-		_sun.shadow_enabled = true
+		_sun.shadow_enabled = not OS.has_feature("web")
 		_sun.directional_shadow_max_distance = maxf(_base_sun_shadow, 130.0)
 	if _sky_mat != null:
 		_sky_mat.set_shader_parameter("depth", d)
